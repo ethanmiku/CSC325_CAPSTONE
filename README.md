@@ -43,6 +43,9 @@ Walking between rooms works without it.
   from each room's layout JSON. To change a room, edit the tables at the top of that
   script and run `python3 tools/build_rooms.py` (requires Pillow). Edits made directly
   to a room scene are overwritten the next time it runs.
+- **Evidence discovery:** run `game/maps/evidence_demo/evidence_demo.tscn` with **F6**
+  to try the standalone demo. See the [evidence discovery guide](game/docs/evidence-discovery.md)
+  for setup and testing.
 - **Tests:** headless test scenes live in `game/tests`. See
   [Run CI checks locally](#run-ci-checks-locally).
 - **AI agents:** [AGENTS.md](AGENTS.md) holds the conventions for AI coding agents;
@@ -132,7 +135,7 @@ Game-Test runs alongside it, with the same permissions and timeout:
 | --- | --- |
 | Setup | Checks out the repository and downloads Godot 4.7.2, cached between runs. |
 | Import | Runs `godot --headless --import` to build the import cache, which is not committed. Fails if any script has an error. |
-| Test | Runs every scene named `game/tests/<name>_test.tscn` headless. A test scene exits with a non-zero code when a check fails. Currently this is `room_walk_test.tscn`. |
+| Test | Runs every scene named `game/tests/<name>_test.tscn` headless. A test scene exits with a non-zero code when a check fails. This includes `room_walk_test.tscn` and `evidence_discovery_test.tscn`. |
 | Room data check | Installs Pillow and runs `python tools/build_rooms.py --check`, which validates door links and spawn points and compares each generated room with its preview image. |
 
 ### Run CI checks locally

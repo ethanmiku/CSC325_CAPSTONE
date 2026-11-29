@@ -1,8 +1,35 @@
 # Evidence discovery — Issue #25
 
+Authors: Ethan Mikucki (US-19 implementation); Codex (repository layout and test
+entry-point restructuring at Ethan's request).
+
 This feature implements local evidence investigation for the mobile game. Movement
 is being developed separately. The existing player scene and script are untouched.
 The stationary demo is a test fixture, not a replacement player controller.
+
+## Repository layout
+
+The discovery files follow the Godot project layout described in `AGENTS.md`.
+
+| Location under `game/` | Responsibility |
+| --- | --- |
+| `entities/evidence/` | Authored `EvidenceData` and investigable `EvidenceObject` scenes/scripts. |
+| `entities/player/interactor.gd` and `.tscn` | Reusable player interaction component. |
+| `services/evidence_state/` | `EvidenceState` AutoLoad and its in-memory discovery IDs. |
+| `ui/evidence_display/` | Evidence result panel and Interact control. |
+| `maps/evidence_demo/` | Standalone discovery demo scene and script. |
+| `tests/evidence_discovery_test.gd` and `.tscn` | Headless scene with the existing 95 checks. |
+
+The AutoLoad, UI, demo, and test script retain their original script UIDs. All
+resource paths, test loads, and documented commands were updated with the moves.
+The `EvidenceState` AutoLoad name and discovery signals/API remain unchanged.
+No discovery behavior, journal collection, room transitions, or backend contracts
+were changed by this restructuring.
+
+The old command-line `SceneTree` test runner is now a `Node` in an
+`evidence_discovery_test.tscn` scene. It calls `get_tree().quit(1)` on a failed
+check and `get_tree().quit(0)` on success, matching the repository's test-scene
+convention. The CI workflow discovers `game/tests/*_test.tscn` automatically.
 
 ## Responsibilities and behavior
 
@@ -36,7 +63,7 @@ or unlock evidence.
 1. Instance `res://entities/player/interactor.tscn` as a child of the actual 2D
    player. Its origin should match the player's interaction point; normally its
    local position is `(0, 0)`. Adjust `interaction_range` in the Inspector.
-2. Instance `res://ui/evidence_display.tscn` in the level or player scene. Assign
+2. Instance `res://ui/evidence_display/evidence_display.tscn` in the level or player scene. Assign
    its exported **Interactor** property to that player's Interactor node. Keep
    one evidence display and one active interactor per local player.
 3. Place evidence objects in the same world canvas. No player group, physics body,
@@ -91,8 +118,8 @@ to be an intentionally empty object. The demo note is sample content only.
 ## Manual acceptance test
 
 Open `game/project.godot` in Godot 4.7 and run
-`game/maps/evidence_demo.tscn` with **F6** (Run Current Scene). No main scene is
-assigned by this change. A desktop mouse can click the same controls as touch.
+`game/maps/evidence_demo/evidence_demo.tscn` with **F6** (Run Current Scene).
+A desktop mouse can click the same controls as touch.
 
 The player marker remains stationary. Use the scenario dropdown to arrange the
 test objects; these controls exist only in the demo.
@@ -125,13 +152,13 @@ Use a Godot 4.7 executable. From the repository root in PowerShell:
 
 ```powershell
 $godotExe = 'C:\path\to\Godot_v4.7.2-stable_win64_console.exe'
-& $godotExe --headless --path game --editor --import --rendering-method gl_compatibility
-& $godotExe --headless --path game --script res://tests/test_evidence.gd
+& $godotExe --headless --path game --import
+& $godotExe --headless --path game res://tests/evidence_discovery_test.tscn
 ```
 
 The import registers GDScript classes on a fresh checkout. The test command exits
 with status 1 on a failed check and 0 on success. No extra test plugin is required.
-The rendering override is only for headless import and does not change the project's
+The import must contain no `SCRIPT ERROR`. These commands keep the project's
 Mobile renderer setting.
 
 The suite instantiates the real scenes and autoload. It checks range boundaries,
@@ -145,6 +172,12 @@ of an open display. It performs no network calls or persistent game-state writes
 
 Verified with Godot **4.7.2**: **95 checks, 0 failures**. These are headless logic
 and input/layout checks, not a visual review or a physical-device test.
+
+After the restructuring, the final import completed without errors and the same
+95 checks passed through `evidence_discovery_test.tscn`. The relocated demo also
+passed a 120-frame headless startup check. The gameplay scripts and moved script
+UIDs were compared with the original versions, and the existing test assertions
+were preserved.
 
 Relevant Godot documentation:
 [touch input](https://docs.godotengine.org/en/stable/tutorials/inputs/input_examples.html#touch-events),

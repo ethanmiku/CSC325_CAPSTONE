@@ -1,9 +1,9 @@
-extends SceneTree
+extends Node
 ## Run after an editor import; see game/docs/evidence-discovery.md.
 
 const OBJECT_SCENE = preload("res://entities/evidence/evidence_object.tscn")
 const INTERACTOR_SCENE = preload("res://entities/player/interactor.tscn")
-const DISPLAY_SCENE = preload("res://ui/evidence_display.tscn")
+const DISPLAY_SCENE = preload("res://ui/evidence_display/evidence_display.tscn")
 
 var failures: int = 0
 var checks: int = 0
@@ -16,12 +16,12 @@ var display: EvidenceDisplay
 var state: Node
 
 
-func _initialize() -> void:
+func _ready() -> void:
 	_run.call_deferred()
 
 
 func _run() -> void:
-	state = root.get_node("EvidenceState")
+	state = get_tree().root.get_node("EvidenceState")
 	state.evidence_discovered.connect(_on_discovered)
 	_test_range_and_discovery()
 	_test_empty_and_invalid()
@@ -34,7 +34,7 @@ func _run() -> void:
 	await _test_demo()
 	_cleanup()
 	print("Evidence tests: %d checks, %d failures" % [checks, failures])
-	quit(1 if failures else 0)
+	get_tree().quit(1 if failures else 0)
 
 
 func _check(condition: bool, message: String) -> void:
@@ -50,7 +50,7 @@ func _fixture() -> void:
 	discoveries = 0
 	results = 0
 	world = Node2D.new()
-	root.add_child(world)
+	get_tree().root.add_child(world)
 	interactor = INTERACTOR_SCENE.instantiate()
 	world.add_child(interactor)
 	interactor.investigation_completed.connect(_on_result)
@@ -154,7 +154,7 @@ func _test_object_lifetime() -> void:
 	# Destroy the whole level, then recreate objects with the same authored ID.
 	world.free()
 	world = Node2D.new()
-	root.add_child(world)
+	get_tree().root.add_child(world)
 	interactor = INTERACTOR_SCENE.instantiate()
 	world.add_child(interactor)
 	object = OBJECT_SCENE.instantiate()
@@ -172,7 +172,7 @@ func _test_object_removed_during_investigation() -> void:
 		_fixture()
 		display = DISPLAY_SCENE.instantiate()
 		display.interactor = interactor
-		root.add_child(display)
+		get_tree().root.add_child(display)
 		# Immediate frees reproduce the review failure, unlike deferred queue_free().
 		var remove_object := func(_value): object.free()
 		if signal_name == "display_open_changed":
@@ -195,20 +195,20 @@ func _test_display_replacement() -> void:
 		_fixture()
 		display = DISPLAY_SCENE.instantiate()
 		display.interactor = interactor
-		root.add_child(display)
+		get_tree().root.add_child(display)
 		_check(interactor.investigate() and display.modal.visible, "Open evidence before replacing the display")
 		if deferred:
 			display.queue_free()
 		else:
 			display.free()
-		await process_frame
-		await process_frame
+		await get_tree().process_frame
+		await get_tree().process_frame
 		_check(not is_instance_valid(display), "The old display was freed")
 		_check(not interactor.is_display_open, "Removing the display releases the interaction lock")
 		_check(state.discovered_count() == 1, "Removing the display preserves discovery state")
 		display = DISPLAY_SCENE.instantiate()
 		display.interactor = interactor
-		root.add_child(display)
+		get_tree().root.add_child(display)
 		_check(not display.modal.visible and not display.interact_button.disabled, "Replacement display starts ready for interaction")
 		await _tap(display.interact_button)
 		_check(display.modal.visible and display.status_label.text == "Already discovered", "Replacement display can reread evidence")
@@ -221,9 +221,9 @@ func _test_display_input() -> void:
 	_fixture()
 	display = DISPLAY_SCENE.instantiate()
 	display.interactor = interactor
-	root.add_child(display)
-	await process_frame
-	await process_frame
+	get_tree().root.add_child(display)
+	await get_tree().process_frame
+	await get_tree().process_frame
 	_check(not display.interact_button.disabled, "UI enables Interact for an in-range target")
 	_check(display.target_label.text == "Investigate: Desk", "UI identifies the selected object")
 	await _click(display.interact_button)
@@ -245,7 +245,7 @@ func _test_display_input() -> void:
 	_check(not display.status_label.visible, "Empty result clears the previous repeat label")
 	await _click(display.close_button)
 	object.position.x = 500
-	await process_frame
+	await get_tree().process_frame
 	_check(display.interact_button.disabled, "Leaving range disables Interact")
 	world.free()
 	_check(not display.modal.visible and display.interact_button.disabled, "Removing player safely disables UI")
@@ -259,20 +259,20 @@ func _click(button: Button) -> void:
 		event.position = location
 		event.global_position = location
 		event.pressed = pressed
-		root.push_input(event, true)
-		await process_frame
+		get_tree().root.push_input(event, true)
+		await get_tree().process_frame
 
 
 func _test_touch_and_layout() -> void:
 	_fixture()
 	display = DISPLAY_SCENE.instantiate()
 	display.interactor = interactor
-	root.add_child(display)
-	var original_size := root.size
+	get_tree().root.add_child(display)
+	var original_size := get_tree().root.size
 	for viewport_size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390)]:
-		root.size = viewport_size
-		await process_frame
-		await process_frame
+		get_tree().root.size = viewport_size
+		await get_tree().process_frame
+		await get_tree().process_frame
 		var screen := Rect2(Vector2.ZERO, Vector2(viewport_size))
 		_check(screen.encloses(_screen_rect(display.interact_button)), "Interact fits viewport %s" % viewport_size)
 		_check(_screen_rect(display.interact_button).size.y >= 63, "Interact has a touch-sized target")
@@ -284,18 +284,18 @@ func _test_touch_and_layout() -> void:
 	_check(discoveries == 1, "Touch reread does not duplicate discovery")
 	object.evidence.description = "A long description for scroll testing. ".repeat(250)
 	await _tap(display.interact_button)
-	await process_frame
+	await get_tree().process_frame
 	_check(display.description_scroll.get_v_scroll_bar().max_value > display.description_scroll.size.y, "Long evidence text can scroll")
-	_check(_screen_rect(display.close_button).end.y <= root.size.y, "Long text keeps Close on screen")
+	_check(_screen_rect(display.close_button).end.y <= get_tree().root.size.y, "Long text keeps Close on screen")
 	await _tap(display.close_button)
-	root.size = original_size
-	await process_frame
+	get_tree().root.size = original_size
+	await get_tree().process_frame
 
 
 func _tap(button: Button) -> void:
 	# Containers finish relayout after a modal becomes visible or the window rotates.
-	await process_frame
-	await process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
 	var location := _screen_rect(button).get_center()
 	for pressed in [true, false]:
 		var event := InputEventScreenTouch.new()
@@ -303,21 +303,21 @@ func _tap(button: Button) -> void:
 		event.position = location
 		event.pressed = pressed
 		Input.parse_input_event(event)
-		await process_frame
-	await process_frame
-	await process_frame
+		await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
 
 
 func _screen_rect(control: Control) -> Rect2:
-	return root.get_final_transform() * control.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, control.size)
+	return get_tree().root.get_final_transform() * control.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, control.size)
 
 
 func _test_demo() -> void:
 	_cleanup()
 	state.reset()
-	world = load("res://maps/evidence_demo.tscn").instantiate()
-	root.add_child(world)
-	await process_frame
+	world = load("res://maps/evidence_demo/evidence_demo.tscn").instantiate()
+	get_tree().root.add_child(world)
+	await get_tree().process_frame
 	var demo_interactor: EvidenceInteractor = world.get_node("PlayerStandIn/Interactor")
 	_check(demo_interactor.investigate(), "Demo wires the player stand-in to evidence")
 	_check(world.get_node("EvidenceDisplay").modal.visible, "Demo wires interaction to UI")
