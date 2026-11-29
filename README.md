@@ -43,9 +43,6 @@ Walking between rooms works without it.
   from each room's layout JSON. To change a room, edit the tables at the top of that
   script and run `python3 tools/build_rooms.py` (requires Pillow). Edits made directly
   to a room scene are overwritten the next time it runs.
-- **Evidence discovery:** run `game/maps/evidence_demo/evidence_demo.tscn` with **F6**
-  to try the standalone demo. See the [evidence discovery guide](game/docs/evidence-discovery.md)
-  for setup and testing.
 - **Tests:** headless test scenes live in `game/tests`. See
   [Run CI checks locally](#run-ci-checks-locally).
 - **AI agents:** [AGENTS.md](AGENTS.md) holds the conventions for AI coding agents;
