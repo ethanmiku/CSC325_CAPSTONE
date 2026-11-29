@@ -1,8 +1,8 @@
 [gd_scene load_steps=7 format=3]
 
-[ext_resource type="Script" path="res://maps/evidence_demo.gd" id="1"]
+[ext_resource type="Script" path="res://maps/evidence_demo/evidence_demo.gd" id="1"]
 [ext_resource type="PackedScene" path="res://entities/player/interactor.tscn" id="2"]
-[ext_resource type="PackedScene" path="res://ui/evidence_display.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://ui/evidence_display/evidence_display.tscn" id="3"]
 [ext_resource type="Script" path="res://entities/evidence/evidence_object.gd" id="4"]
 [ext_resource type="Script" path="res://entities/evidence/evidence_data.gd" id="5"]
 
