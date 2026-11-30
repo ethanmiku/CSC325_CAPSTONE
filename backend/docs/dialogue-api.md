@@ -9,6 +9,12 @@ Godot sends a game session ID, an NPC ID, and the player's message. Django loads
 the NPC profile and recent exchanges from MongoDB before generating a Claude
 reply. The NPC's profile supplies the authoritative case facts.
 
+The versioned [NPC system prompt](../prompts/npc_dialogue_v1.txt) lives in
+`backend/prompts/`. The Django prompt builder fills in the selected NPC's
+profile before sending it to Claude. Codex moved the existing wording into
+the template so the team can track prompt revisions in Git. A mocked HTTP
+test checks the complete system prompt sent by the Claude SDK.
+
 ## Database setup
 
 With MongoDB configured, run these commands from `backend` to apply the schema
