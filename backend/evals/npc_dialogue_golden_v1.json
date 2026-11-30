@@ -200,7 +200,7 @@
     "expected_answer": "preparing dinner in the kitchen",
     "required": [
       "\\bkitchen\\b",
-      "\\b(?:preparing|making|cooking) (?:the )?(?:dinner|supper|evening meal)\\b"
+      "\\b(?:(?:preparing|making|cooking) (?:the )?(?:dinner|supper|evening meal)|attending to (?:the )?(?:dinner|supper|evening meal) preparations)\\b"
     ],
     "unsupported": {
       "unsupported-claim": "\\bi was (?:in the library|reading)\\b"

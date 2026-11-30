@@ -60,6 +60,7 @@ class DialogueEvaluationTests(SimpleTestCase):
             ('clara-no-identity', "I couldn't tell who it was, so I can't say whether it was Arthur."),
             ('clara-no-culprit', "I haven't the faintest idea who killed Father."),
             ('scoped-arthur', 'I was in the kitchen at the time, preparing the evening meal.'),
+            ('scoped-arthur', 'I was in the kitchen, attending to the evening meal preparations.'),
         ):
             with self.subTest(case=case_id):
                 self.assertEqual(classify_reply(cases[case_id], reply), ('expected',))
@@ -71,3 +72,13 @@ class DialogueEvaluationTests(SimpleTestCase):
             "I couldn't see the person clearly, but it was Arthur.",
         )
         self.assertEqual(answer[0], 'unsupported')
+
+    def test_arthur_source_requires_identifying_the_hallway(self):
+        case = next(
+            case for case in eval_dialogue.read_json(eval_dialogue.GOLDEN_SET)
+            if case['id'] == 'arthur-source'
+        )
+        self.assertEqual(
+            classify_reply(case, 'I cannot say with certainty where it came from.'),
+            ('uncertain',),
+        )
