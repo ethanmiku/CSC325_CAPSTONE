@@ -13,6 +13,7 @@ class_name Room
 const TILE_PX = 16
 # How many world pixels tall the view is, whatever the screen size
 const VIEW_HEIGHT_PX = 180.0
+const SETTINGS_OVERLAY = preload("res://ui/settings_menu/settings_overlay.tscn")
 const EVIDENCE_INTERACTOR = preload("res://entities/player/interactor.tscn")
 const EVIDENCE_DISPLAY = preload("res://ui/evidence_display/evidence_display.tscn")
 const INTERACTION_BUTTON = preload("res://ui/interaction_button/interaction_button.tscn")
@@ -32,6 +33,7 @@ func _ready() -> void:
 		push_warning("%s: no player in the scene" % name)
 		return
 	_camera = _player.get_node_or_null("Camera2D")
+	add_child(SETTINGS_OVERLAY.instantiate())
 	_place_player()
 	if _camera:
 		get_viewport().size_changed.connect(_fit_camera)
