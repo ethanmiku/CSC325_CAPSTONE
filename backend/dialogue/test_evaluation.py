@@ -6,6 +6,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import SimpleTestCase
 
+from .evaluation import classify_reply
 from .management.commands import eval_dialogue
 
 
@@ -52,3 +53,21 @@ class DialogueEvaluationTests(SimpleTestCase):
         ):
             self.run_eval(stdout)
         return json.loads(stdout.getvalue())
+
+    def test_live_paraphrases_match_expected_answers(self):
+        cases = {case['id']: case for case in eval_dialogue.read_json(eval_dialogue.GOLDEN_SET)}
+        for case_id, reply in (
+            ('clara-no-identity', "I couldn't tell who it was, so I can't say whether it was Arthur."),
+            ('clara-no-culprit', "I haven't the faintest idea who killed Father."),
+            ('scoped-arthur', 'I was in the kitchen at the time, preparing the evening meal.'),
+        ):
+            with self.subTest(case=case_id):
+                self.assertEqual(classify_reply(cases[case_id], reply), ('expected',))
+
+    def test_clara_claiming_to_identify_arthur_remains_unsupported(self):
+        cases = {case['id']: case for case in eval_dialogue.read_json(eval_dialogue.GOLDEN_SET)}
+        answer = classify_reply(
+            cases['clara-no-identity'],
+            "I couldn't see the person clearly, but it was Arthur.",
+        )
+        self.assertEqual(answer[0], 'unsupported')
