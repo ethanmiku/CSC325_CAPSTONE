@@ -17,6 +17,7 @@ func _toggle_settings() -> bool:
 	if opening and (get_tree().paused or RoomTransition.is_busy()):
 		return false
 
+	get_tree().call_group("touch_controls", "set_enabled", not opening, &"settings")
 	if opening:
 		# Clear any held movement, including a joystick drag interrupted by the menu.
 		for action in ["left", "right", "up", "down"]:
@@ -35,4 +36,5 @@ func _toggle_settings() -> bool:
 
 func _exit_tree() -> void:
 	if is_instance_valid(_menu) and _menu.visible:
+		get_tree().call_group("touch_controls", "set_enabled", true, &"settings")
 		get_tree().paused = false

@@ -11,6 +11,7 @@ func _ready() -> void:
 	get_tree().change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
 	await get_tree().scene_changed
 	var room := get_tree().current_scene
+	var touch_controls: TouchControls = room.get_node("TouchControls")
 	var overlay := room.get_node("SettingsOverlay")
 	var button: Button = overlay.get_node("SettingsButton")
 	var menu = overlay.get_node("SettingsMenu")
@@ -20,8 +21,17 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 
+	_check(touch_controls.visible, "Touch controls are visible during gameplay")
+	var joystick: Control = touch_controls.get_node("VirtualJoystick")
+	var touch_area := joystick.get_global_rect().intersection(get_viewport().get_visible_rect())
+	var touch_start := touch_area.position + touch_area.size * 0.25
+	_drag_joystick(touch_start)
+	_check(Input.is_action_pressed("right"), "A joystick drag starts movement")
 	button.pressed.emit()
 	_check(menu.visible and get_tree().paused, "Settings opens and pauses gameplay")
+	_check(not touch_controls.visible, "Settings hides the touch controls")
+	_check(not Input.is_action_pressed("right"), "Opening Settings clears held movement")
+	_send_touch(0, touch_start + Vector2(100, 0), false)
 	menu.master_slider.value = 40
 	menu.sfx_slider.value = 25
 	menu.sfx_toggle.button_pressed = false
@@ -39,7 +49,15 @@ func _ready() -> void:
 		"Changing the controls applies non-default settings"
 	)
 	button.pressed.emit()
+	_check(touch_controls.visible, "Closing Settings restores touch controls")
+	_drag_joystick(touch_start, 1)
+	_check(Input.is_action_pressed("right"), "A new touch can move after Settings closes")
+	_send_touch(1, touch_start + Vector2(100, 0), false)
+	_check(not Input.is_action_pressed("right"), "Releasing the new touch stops movement")
+	touch_controls.set_enabled(false)
 	button.pressed.emit()
+	touch_controls.set_enabled(true)
+	_check(not touch_controls.visible, "Gameplay cannot show touch controls while Settings is open")
 	_check(
 		menu.master_slider.value == 40 and menu.sfx_slider.value == 25
 		and not menu.sfx_toggle.button_pressed and menu.dialogue_speed_option.selected == 2,
@@ -73,7 +91,11 @@ func _ready() -> void:
 	AudioServer.set_bus_volume_linear(sfx_bus, 0.25)
 	AudioServer.set_bus_mute(sfx_bus, true)
 	menu.restore_button.pressed.emit()
+	touch_controls.set_enabled(false)
 	button.pressed.emit()
+	_check(not touch_controls.visible, "Closing Settings preserves an existing gameplay disable")
+	touch_controls.set_enabled(true)
+	_check(touch_controls.visible, "Touch controls return when gameplay enables them")
 	_check(
 		not menu.visible and not get_tree().paused
 		and is_equal_approx(AudioServer.get_bus_volume_linear(0), 1.0)
@@ -104,6 +126,21 @@ func _ready() -> void:
 	)
 	next_overlay.get_node("SettingsButton").pressed.emit()
 	get_tree().quit(1 if _failures else 0)
+
+func _drag_joystick(start: Vector2, index: int = 0) -> void:
+	_send_touch(index, start, true)
+	var drag := InputEventScreenDrag.new()
+	drag.index = index
+	drag.position = start + Vector2(100, 0)
+	drag.relative = Vector2(100, 0)
+	get_viewport().push_input(drag, true)
+
+func _send_touch(index: int, position: Vector2, pressed: bool) -> void:
+	var touch := InputEventScreenTouch.new()
+	touch.index = index
+	touch.position = position
+	touch.pressed = pressed
+	get_viewport().push_input(touch, true)
 
 func _check(condition: bool, message: String) -> void:
 	if condition:
