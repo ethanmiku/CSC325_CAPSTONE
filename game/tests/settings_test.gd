@@ -28,6 +28,10 @@ func _ready() -> void:
 	menu.dialogue_speed_option.select(2)
 	menu.dialogue_speed_option.item_selected.emit(2)
 	_check(
+		menu.get_node("%MasterPercent").text == "40%" and menu.get_node("%SFXPercent").text == "25%",
+		"Volume percentages follow the sliders"
+	)
+	_check(
 		is_equal_approx(AudioServer.get_bus_volume_linear(0), 0.4)
 		and is_equal_approx(AudioServer.get_bus_volume_linear(sfx_bus), 0.25)
 		and AudioServer.is_bus_mute(sfx_bus)
@@ -42,11 +46,11 @@ func _ready() -> void:
 		"Reopening the overlay still shows the changes"
 	)
 	_check(
-		menu.test_sfx_player.bus == &"SFX",
-		"Test Sound keeps its existing SFX routing"
+		menu.test_button.text == "Preview Sound" and menu.test_sfx_player.bus == &"SFX",
+		"Preview Sound keeps its existing SFX routing"
 	)
 	menu.test_button.pressed.emit()
-	_check(menu.test_sfx_player.playing, "Test Sound starts the existing clip")
+	_check(menu.test_sfx_player.playing, "Preview Sound starts the existing clip")
 
 	menu.restore_button.pressed.emit()
 	_check(
@@ -58,6 +62,10 @@ func _ready() -> void:
 		menu.master_slider.value == 100 and menu.sfx_slider.value == 100
 		and menu.sfx_toggle.button_pressed and menu.dialogue_speed_option.selected == 1,
 		"Settings immediately displays all four default values"
+	)
+	_check(
+		menu.get_node("%MasterPercent").text == "100%" and menu.get_node("%SFXPercent").text == "100%",
+		"Restore Defaults refreshes both volume percentages"
 	)
 
 	# A second reset must repair the mixer even when the controls already show defaults.
