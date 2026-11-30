@@ -4,6 +4,7 @@ on:
   push:
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,8 +12,9 @@ permissions:
 jobs:
   build-test-deploy:
     name: Build-Test-Deploy
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 30 || 10 }}
     defaults:
       run:
         working-directory: backend
@@ -39,12 +41,37 @@ jobs:
           python manage.py check
           python manage.py test --verbosity 2
 
+      - name: Eval
+        id: fixture-eval
+        if: github.event_name == 'pull_request'
+        run: python manage.py eval_dialogue --output dialogue-eval.json
+
+      - name: Eval (live Claude)
+        id: live-eval
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          DJANGO_SECRET_KEY: unused-for-dialogue-eval
+          MONGODB_URI: mongodb://127.0.0.1:27017
+          MONGODB_DATABASE: murder_mystery_ci
+        run: python manage.py eval_dialogue --live --settings=config.settings --output dialogue-eval.json
+
+      - name: Upload dialogue evaluation report
+        if: ${{ !cancelled() && (steps.fixture-eval.outcome == 'success' || steps.fixture-eval.outcome == 'failure' || steps.live-eval.outcome == 'success' || steps.live-eval.outcome == 'failure') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: dialogue-eval-results
+          path: backend/dialogue-eval.json
+          if-no-files-found: error
+
       - name: Deploy
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: echo "Deploying... (placeholder; no deployment configured)"
 
   game-test:
     name: Game-Test
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
