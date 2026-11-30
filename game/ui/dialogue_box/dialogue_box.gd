@@ -8,8 +8,6 @@ signal question_submitted(question: String)
 ### Variables ###
 const LOADING_DOT_INTERVAL = 0.4
 
-@export var characters_per_second := 30.0
-
 @onready var _panel: PanelContainer = $Panel
 @onready var _speaker: Label = $Panel/Margin/VBox/Speaker
 @onready var _body: Label = $Panel/Margin/VBox/Body
@@ -45,7 +43,7 @@ func _process(delta: float) -> void:
 		return
 
 	if _typing:
-		_typed += delta * characters_per_second
+		_typed += delta * GameSettings.dialogue_characters_per_second()
 		if _typed >= _body.text.length():
 			_finish_page()
 		else:

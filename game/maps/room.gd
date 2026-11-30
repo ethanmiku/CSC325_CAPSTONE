@@ -13,6 +13,7 @@ class_name Room
 const TILE_PX = 16
 # How many world pixels tall the view is, whatever the screen size
 const VIEW_HEIGHT_PX = 180.0
+const SETTINGS_OVERLAY = preload("res://ui/settings_menu/settings_overlay.tscn")
 
 @export var default_spawn := "start"
 # True in rooms small enough to show whole: the camera sits on the room's centre instead of
@@ -29,6 +30,7 @@ func _ready() -> void:
 		push_warning("%s: no player in the scene" % name)
 		return
 	_camera = _player.get_node_or_null("Camera2D")
+	add_child(SETTINGS_OVERLAY.instantiate())
 	_place_player()
 	if _camera:
 		get_viewport().size_changed.connect(_fit_camera)
