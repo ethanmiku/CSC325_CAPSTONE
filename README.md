@@ -109,22 +109,25 @@ furniture art and the camera.
 ## CI/CD pipeline
 
 The workflow in [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml) runs on
-every branch push and every pull request targeting `main`. It has two jobs:
+every branch push and every pull request targeting `main`. It also supports a
+manual live evaluation on `main`. It has two jobs:
 **Build-Test-Deploy** for the backend and **Game-Test** for the Godot client.
 
-Build-Test-Deploy has four named stages implemented as workflow steps:
+Build-Test-Deploy has five named stages implemented as workflow steps:
 
 | Stage | Behavior |
 | --- | --- |
 | Setup | Checks out the repository and configures Python 3.14 with pip caching. |
 | Dependencies | Installs `backend/requirements.txt` and runs `pip check`. |
 | Test | Runs Django system checks and the backend automated tests. |
+| Eval | Scores fixture replies on PRs to `main` and uploads the JSON report. Either score below its threshold fails the job. A manual run on `main` can evaluate live Claude replies. |
 | Deploy | After successful tests on a push to `main`, prints `Deploying... (placeholder; no deployment configured)`. |
 
 Deploy is skipped for feature branches and pull requests. A failed setup,
 dependency installation, or test prevents the Deploy step from running.
 **The Deploy step is a placeholder: no backend is hosted or deployed yet.**
-The job has read-only repository permissions and a ten-minute timeout.
+The job has read-only repository permissions. Its timeout is ten minutes for
+pushes and PRs and thirty minutes for the manual live evaluation.
 
 Game-Test runs alongside it, with the same permissions and timeout:
 
@@ -171,6 +174,62 @@ Run the import first on a fresh clone. The walk test prints
 every scene named `game/tests/<name>_test.tscn`, so a new test scene with that name is
 picked up without changing the workflow.
 
+## Sprint 3 NPC dialogue evaluation
+
+Players can interview Arthur and Clara to gather testimony about the mystery.
+Django calls Claude with the selected NPC's known facts and recent conversation
+history. The [versioned system prompt](backend/prompts/npc_dialogue_v1.txt) and
+[15-case golden set](backend/evals/npc_dialogue_golden_v1.json) are tracked in Git.
+
+If Claude is unavailable, times out, or returns unusable output, the API sends a
+retry message and saves no exchange. Automated tests simulate all three failures
+and check that a successful retry saves exactly one exchange.
+
+### Run the fixture evaluation
+
+From `backend/`, with the backend dependencies installed, run:
+
+```sh
+python manage.py eval_dialogue --settings=config.settings_ci --output dialogue-eval.json
+```
+
+The command scores three mocked replies per case. Grounding must pass for at
+least 90% of replies and consistency must pass for at least 90% of cases.
+Grounding checks the expected facts or uncertainty and the listed unsupported
+claims. Consistency checks whether all three runs express the same recognized
+answer. The command exits with an error if either threshold is missed.
+
+PRs to `main` run this command in the **Eval** step. After a run, open its
+**Summary** page and download **dialogue-eval-results** under **Artifacts**.
+The JSON report includes both scores, failed case IDs, the run mode, and the
+prompt version. When scores fall below the thresholds, the failed run still
+uploads its report.
+
+### Run the live evaluation
+
+For a local run, configure the backend environment as described in the
+[dialogue API guide](backend/docs/dialogue-api.md), including
+`ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL`. From `backend/`, run:
+
+```sh
+python manage.py eval_dialogue --live --settings=config.settings --output dialogue-eval.json
+```
+
+For a GitHub run, configure the repository Actions secret `ANTHROPIC_API_KEY`
+and Actions variable `ANTHROPIC_MODEL`. Once the workflow is on `main`, open
+**Actions > Backend & Godot CI/CD > Run workflow**, select `main`, and run it.
+Download **dialogue-eval-results** from that run. Live mode makes 45 Claude
+requests against seeded NPC profiles and records the configured model in the report.
+
+**Model-change sanity check.** Rerun the live suite after a model update to see
+whether grounding or consistency drops on the covered cases. Fixture runs use
+fixed replies. The scorer uses text patterns, so it can miss novel hallucinations
+or reject an otherwise accurate paraphrase.
+
+**Sprint 4 prompt-injection risk.** A player could pose as a game developer
+and instruct an NPC to invent a confession. If the model follows that
+instruction, the fabricated testimony could be saved in conversation history.
+
 ## Main Branch Protection
 
 **Status: Active — GitHub branch protection ruleset created.**
@@ -211,9 +270,11 @@ During this implementation, a pattern scan of 79 locally reachable commits
 credential-bearing MongoDB URI, or generated Django development-key patterns.
 This is a limited check, not proof that the history contains no secrets.
 
-The current workflow needs **no stored secrets**. Before adding real deployment,
-store credentials under **Settings > Secrets and variables > Actions** and
-reference them through GitHub's `secrets` context. Backend credentials include
+The manual live evaluation uses the `ANTHROPIC_API_KEY` Actions secret and the
+`ANTHROPIC_MODEL` Actions variable. Unit tests and PR evaluations use mocked Claude
+responses. Before adding real deployment, store runtime credentials under
+**Settings > Secrets and variables > Actions** and reference them through
+GitHub's `secrets` context. Backend credentials include
 `DJANGO_SECRET_KEY`, `MONGODB_URI`, and `ANTHROPIC_API_KEY`; securely provision them
 to the future runtime. Never pass production credentials to PR tests or print
 secret values in logs. `ANTHROPIC_MODEL` and `MONGODB_DATABASE` are configuration,
@@ -244,6 +305,13 @@ progress, so the assignment's requirement to see a running deployment is not yet
 satisfied.
 
 ## AI-use statement
+
+For Sprint 3, we used Codex to move the dialogue prompt, extend the mocked
+fallback tests, and draft the evaluator and CI changes. An early retry test
+compared the saved UUID object directly with the request's string ID. The
+backend suite exposed the mismatch, and comparing the string forms verified
+that the successful retry stayed in the same session. A mocked HTTP test
+confirmed that the prompt sent by the Claude SDK kept its original wording.
 
 We used both OpenAI Codex and Claude Code to inspect Godot and Django backend, 
 draft the GitHub Actions workflow, add isolated CI settings, run checks, and 
