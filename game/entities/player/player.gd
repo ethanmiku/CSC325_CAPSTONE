@@ -59,9 +59,11 @@ func set_controls_enabled(enabled: bool) -> void:
 			Input.action_release(action)
 
 # Returns the interactable node directly in front of the player, or null
-func get_interact_target() -> Node:
+func get_interact_target(refresh: bool = false) -> Node:
+	if refresh:
+		_interact_ray.force_raycast_update()
 	var collider := _interact_ray.get_collider()
-	if collider is Node and collider.is_in_group("interactable"):
+	if collider is Node and not collider.is_queued_for_deletion() and collider.is_in_group("interactable"):
 		return collider
 	return null
 

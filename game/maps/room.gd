@@ -14,6 +14,9 @@ const TILE_PX = 16
 # How many world pixels tall the view is, whatever the screen size
 const VIEW_HEIGHT_PX = 180.0
 const SETTINGS_OVERLAY = preload("res://ui/settings_menu/settings_overlay.tscn")
+const EVIDENCE_INTERACTOR = preload("res://entities/player/interactor.tscn")
+const EVIDENCE_DISPLAY = preload("res://ui/evidence_display/evidence_display.tscn")
+const INTERACTION_BUTTON = preload("res://ui/interaction_button/interaction_button.tscn")
 
 @export var default_spawn := "start"
 # True in rooms small enough to show whole: the camera sits on the room's centre instead of
@@ -36,6 +39,19 @@ func _ready() -> void:
 		get_viewport().size_changed.connect(_fit_camera)
 		_fit_camera()
 		_camera.reset_smoothing()
+	_setup_evidence_interaction()
+
+func _setup_evidence_interaction() -> void:
+	var button := get_node_or_null("InteractionButton") as InteractionButton
+	if button == null:
+		button = INTERACTION_BUTTON.instantiate()
+		add_child(button)
+	var interactor: EvidenceInteractor = EVIDENCE_INTERACTOR.instantiate()
+	add_child(interactor)
+	var display: EvidenceDisplay = EVIDENCE_DISPLAY.instantiate()
+	display.interactor = interactor
+	add_child(display)
+	interactor.bind_controls(_player as CharacterBody2D, button, get_node_or_null("TouchControls") as TouchControls)
 
 # The room's size in pixels, walls included
 func get_room_size() -> Vector2:
