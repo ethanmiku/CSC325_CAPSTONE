@@ -1,17 +1,11 @@
 class_name EvidenceObject
-extends Node2D
+extends StaticBody2D
 ## Place this node at the object's investigation point and add your own artwork.
 ## A null evidence resource deliberately represents an object with no useful clue.
-
-const GROUP: StringName = &"evidence_objects"
 
 @export var object_name: String = "Object"
 @export var evidence: EvidenceData
 @export var enabled: bool = true
-
-
-func _enter_tree() -> void:
-	add_to_group(GROUP)
 
 
 func _ready() -> void:

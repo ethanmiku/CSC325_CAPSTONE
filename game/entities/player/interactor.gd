@@ -1,52 +1,53 @@
 class_name EvidenceInteractor
-extends Node2D
-## Attach at the player's interaction origin. Movement remains owned by the player.
+extends Node
+## Completes an investigation on the evidence object selected by the player's ray.
 
-signal target_changed(target: EvidenceObject)
 signal investigation_completed(title: String, description: String, already_discovered: bool)
 signal display_open_changed(is_open: bool)
 
-@export_range(1.0, 1000.0, 1.0) var interaction_range: float = 96.0
-@export var enabled: bool = true
-
-var target: EvidenceObject
 var is_display_open: bool = false
+var _player: CharacterBody2D
+var _button: InteractionButton
+var _touch_controls: TouchControls
 
 
-func _process(_delta: float) -> void:
-	refresh_target()
+func bind_controls(player: CharacterBody2D, button: InteractionButton, touch_controls: TouchControls = null) -> void:
+	_player = player
+	_button = button
+	_touch_controls = touch_controls
+	_button.pressed.connect(investigate)
+	_update_button()
 
 
-func refresh_target() -> void:
-	var nearest: EvidenceObject = null
-	var nearest_distance: float = interaction_range * interaction_range
-	if enabled and not is_display_open:
-		for node in get_tree().get_nodes_in_group(EvidenceObject.GROUP):
-			var candidate := node as EvidenceObject
-			if candidate == null or not candidate.can_investigate():
-				continue
-			var distance := global_position.distance_squared_to(candidate.global_position)
-			if distance > nearest_distance:
-				continue
-			# Stable tie break: overlapping objects must not flicker between targets.
-			if distance == nearest_distance and nearest != null:
-				if String(candidate.get_path()) >= String(nearest.get_path()):
-					continue
-			nearest = candidate
-			nearest_distance = distance
-	if (target != null and not is_instance_valid(target)) or target != nearest:
-		target = nearest
-		target_changed.emit(target)
+func _physics_process(_delta: float) -> void:
+	_update_button()
+
+
+func _exit_tree() -> void:
+	if is_display_open:
+		dismiss()
+
+
+func _evidence_target(refresh: bool = false) -> EvidenceObject:
+	if is_display_open or RoomTransition.is_busy() or not is_instance_valid(_player):
+		return null
+	var target := _player.get_interact_target(refresh) as EvidenceObject
+	return target if target != null and target.can_investigate() else null
+
+
+func _update_button() -> void:
+	if not is_instance_valid(_button):
+		return
+	var available := _evidence_target() != null
+	_button.set_available(available)
+	_button.set_shown(available)
 
 
 func investigate() -> bool:
-	if is_display_open or not enabled:
+	# Recheck the existing ray at press time in case the player just turned or moved.
+	var selected := _evidence_target(true)
+	if selected == null:
 		return false
-	# Recheck range on the tap, including movement since the last frame.
-	refresh_target()
-	if not is_instance_valid(target):
-		return false
-	var selected := target
 	# Signal listeners may immediately remove the world object. Keep the resource
 	# and display text before notifying listeners, and don't read the node again.
 	var evidence := selected.evidence
@@ -72,5 +73,10 @@ func _set_display_open(value: bool) -> void:
 	if is_display_open == value:
 		return
 	is_display_open = value
-	refresh_target()
+	var controls_enabled := not value and not RoomTransition.is_busy()
+	if is_instance_valid(_player) and _player.is_inside_tree():
+		_player.set_controls_enabled(controls_enabled)
+	if is_instance_valid(_touch_controls) and _touch_controls.is_inside_tree():
+		_touch_controls.set_enabled(controls_enabled)
+	_update_button()
 	display_open_changed.emit(value)

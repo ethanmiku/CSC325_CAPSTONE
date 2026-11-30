@@ -4,13 +4,13 @@ extends Node
 signal evidence_discovered(evidence: EvidenceData)
 signal discoveries_reset
 
-var _discovered: Dictionary = {}
+var _discovered: Dictionary[StringName, EvidenceData] = {}
 
 
 func discover(evidence: EvidenceData) -> bool:
 	if evidence == null or not evidence.is_valid() or is_discovered(evidence.evidence_id):
 		return false
-	_discovered[evidence.evidence_id] = true
+	_discovered[evidence.evidence_id] = evidence
 	evidence_discovered.emit(evidence)
 	return true
 
@@ -21,6 +21,11 @@ func is_discovered(evidence_id: StringName) -> bool:
 
 func discovered_count() -> int:
 	return _discovered.size()
+
+
+## The array contains the authored clue resources in discovery order.
+func get_discovered() -> Array[EvidenceData]:
+	return _discovered.values()
 
 
 func reset() -> void:

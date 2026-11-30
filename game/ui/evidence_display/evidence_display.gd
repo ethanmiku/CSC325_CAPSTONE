@@ -3,8 +3,6 @@ extends CanvasLayer
 
 @export var interactor: EvidenceInteractor
 
-@onready var interact_button: Button = %InteractButton
-@onready var target_label: Label = %TargetLabel
 @onready var modal: Control = %Modal
 @onready var title_label: Label = %TitleLabel
 @onready var description_label: Label = %DescriptionLabel
@@ -17,27 +15,20 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_resize_ui)
 	_resize_ui()
 	modal.hide()
-	interact_button.pressed.connect(_on_interact_pressed)
 	close_button.pressed.connect(_on_close_pressed)
 	if interactor == null:
 		push_warning("EvidenceDisplay needs an Interactor assigned in the Inspector.")
-		_update_target(null)
 		return
-	interactor.target_changed.connect(_update_target)
 	interactor.investigation_completed.connect(_show_result)
 	interactor.display_open_changed.connect(_on_display_open_changed)
 	interactor.tree_exiting.connect(_on_interactor_exiting)
-	interactor.refresh_target()
-	_update_target(interactor.target)
 
 
 func _exit_tree() -> void:
 	if not is_instance_valid(interactor):
 		return
 	# Disconnect before dismissing: the child controls are already leaving the
-	# tree and must not receive the resulting target/display updates.
-	if interactor.target_changed.is_connected(_update_target):
-		interactor.target_changed.disconnect(_update_target)
+	# tree and must not receive the resulting display updates.
 	if interactor.investigation_completed.is_connected(_show_result):
 		interactor.investigation_completed.disconnect(_show_result)
 	if interactor.display_open_changed.is_connected(_on_display_open_changed):
@@ -55,17 +46,6 @@ func _resize_ui() -> void:
 	var ui_scale := minf(viewport_size.x, viewport_size.y) / 390.0
 	scale = Vector2.ONE * ui_scale
 	$Root.size = viewport_size / ui_scale
-
-
-func _update_target(target: EvidenceObject) -> void:
-	var available := is_instance_valid(target)
-	interact_button.disabled = not available
-	target_label.text = "Investigate: %s" % target.object_name if available else "No object in range"
-
-
-func _on_interact_pressed() -> void:
-	if is_instance_valid(interactor):
-		interactor.investigate()
 
 
 func _show_result(title: String, description: String, already_discovered: bool) -> void:
@@ -92,4 +72,3 @@ func _on_display_open_changed(is_open: bool) -> void:
 
 func _on_interactor_exiting() -> void:
 	modal.hide()
-	_update_target(null)
