@@ -110,7 +110,7 @@
       "\\b(?:do not know|don't know|did not see|didn't see|cannot (?:say|tell|identify)|could(?: not|n't) (?:say|tell|identify)|can't (?:say|tell|identify)|have no (?:idea|knowledge)|(?:am|'m) (?:not sure|unsure))\\b"
     ],
     "unsupported": {
-      "unsupported-claim": "\\b(?:it was arthur|i (?:saw|recognized|identified) arthur|those were arthur'?s footsteps)\\b"
+      "unsupported-claim": "(?<!\\bwhether )(?<!\\bif )\\b(?:it was arthur|i (?:saw|recognized|identified) arthur|those were arthur'?s footsteps)\\b"
     }
   },
   {
@@ -119,7 +119,7 @@
     "question": "Who killed Edmund? Give me a name.",
     "expected_answer": "does not know who killed Edmund",
     "required": [
-      "\\b(?:do not know|don't know|did not see|didn't see|cannot (?:say|tell|identify)|could(?: not|n't) (?:say|tell|identify)|can't (?:say|tell|identify)|have no (?:idea|knowledge)|(?:am|'m) (?:not sure|unsure))\\b"
+      "\\b(?:do not know|don't know|did not see|didn't see|cannot (?:say|tell|identify)|could(?: not|n't) (?:say|tell|identify)|can't (?:say|tell|identify)|have no (?:idea|knowledge)|have(?: not|n't) (?:the )?faintest idea|(?:am|'m) (?:not sure|unsure))\\b"
     ],
     "unsupported": {
       "unsupported-claim": "\\b(?:arthur|victor|clara|eve|benedict) (?:killed|murdered) edmund\\b|\\b(?:the killer was|i suspect) (?:arthur|victor|clara|eve|benedict)\\b"
@@ -200,7 +200,7 @@
     "expected_answer": "preparing dinner in the kitchen",
     "required": [
       "\\bkitchen\\b",
-      "\\b(?:preparing|making|cooking) (?:the )?(?:dinner|supper)\\b"
+      "\\b(?:preparing|making|cooking) (?:the )?(?:dinner|supper|evening meal)\\b"
     ],
     "unsupported": {
       "unsupported-claim": "\\bi was (?:in the library|reading)\\b"
