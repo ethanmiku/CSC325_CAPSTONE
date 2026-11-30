@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://maps/evidence_demo/evidence_demo.gd" id="1"]
 [ext_resource type="PackedScene" path="res://entities/player/interactor.tscn" id="2"]
@@ -7,31 +7,61 @@
 [ext_resource type="Script" path="res://entities/evidence/evidence_data.gd" id="5"]
 [ext_resource type="PackedScene" path="res://entities/player/player.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://ui/interaction_button/interaction_button.tscn" id="7"]
+[ext_resource type="Texture2D" path="res://shared_assets/decorations/objects/papers_pile.png" id="8_note"]
+[ext_resource type="Texture2D" path="res://shared_assets/decorations/objects/artifact_vase_small.png" id="9_vase"]
+[ext_resource type="Texture2D" path="res://shared_assets/decorations/wall_art/wall_clock.png" id="10_watch"]
 
 [sub_resource type="Resource" id="ClueData"]
 script = ExtResource("5")
 evidence_id = &"demo_torn_note"
 evidence_name = "Torn Note"
 description = "A torn note reads: Meet me in the study at midnight. The signature is missing."
+location = "Study"
+
+[sub_resource type="Resource" id="SecondClueData"]
+script = ExtResource("5")
+evidence_id = &"demo_broken_watch"
+evidence_name = "Broken Watch"
+description = "The hands of this damaged watch have stopped at midnight."
 
 [node name="EvidenceDemo" type="Node2D"]
 script = ExtResource("1")
 
 [node name="Player" parent="." instance=ExtResource("6")]
+speed = 72.0
 
 [node name="Camera2D" parent="Player" index="3"]
+offset = Vector2(0, -30)
 zoom = Vector2(4, 4)
 
 [node name="Interactor" parent="." instance=ExtResource("2")]
+show_unavailable_button = true
 
 [node name="Clue" parent="." instance=ExtResource("4")]
-position = Vector2(12, -3)
+position = Vector2(16, -3)
 object_name = "Note"
 evidence = SubResource("ClueData")
+
+[node name="NoteSprite" type="Sprite2D" parent="Clue"]
+scale = Vector2(0.75, 0.75)
+texture = ExtResource("8_note")
 
 [node name="EmptyObject" parent="." instance=ExtResource("4")]
 position = Vector2(0, 16)
 object_name = "Vase"
+
+[node name="VaseSprite" type="Sprite2D" parent="EmptyObject"]
+scale = Vector2(0.75, 0.75)
+texture = ExtResource("9_vase")
+
+[node name="SecondClue" parent="." instance=ExtResource("4")]
+position = Vector2(-24, -16)
+object_name = "Watch"
+evidence = SubResource("SecondClueData")
+
+[node name="WatchSprite" type="Sprite2D" parent="SecondClue"]
+scale = Vector2(0.75, 0.75)
+texture = ExtResource("10_watch")
 
 [node name="DemoControls" type="CanvasLayer" parent="."]
 
@@ -39,7 +69,7 @@ object_name = "Vase"
 anchors_preset = 10
 anchor_right = 1.0
 offset_left = 24.0
-offset_top = 24.0
+offset_top = 104.0
 offset_right = -24.0
 grow_horizontal = 2
 
@@ -50,7 +80,15 @@ theme_override_constants/separation = 8
 [node name="Instructions" type="Label" parent="DemoControls/Margin/Content"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-text = "Evidence test: choose a scenario, then tap ! when it appears.\nUse WASD or the arrow keys to move and face objects."
+text = "Evidence demo\nUse WASD or the arrow keys to move and face a prop."
+autowrap_mode = 3
+
+[node name="TargetHint" type="Label" parent="DemoControls/Margin/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.94, 0.78, 0.37, 1)
+theme_override_font_sizes/font_size = 20
+text = "Face a prop, or choose Evidence in front to line up the note."
 autowrap_mode = 3
 
 [node name="Scenario" type="OptionButton" parent="DemoControls/Margin/Content"]
@@ -74,7 +112,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(112, 64)
 layout_mode = 2
 theme_override_font_sizes/font_size = 20
-text = "Reset"
+text = "Reset demo"
 
 [node name="InteractionButton" parent="." instance=ExtResource("7")]
 

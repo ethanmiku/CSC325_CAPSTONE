@@ -33,15 +33,16 @@ func _ready() -> void:
 		push_warning("%s: no player in the scene" % name)
 		return
 	_camera = _player.get_node_or_null("Camera2D")
-	add_child(SETTINGS_OVERLAY.instantiate())
+	var settings_overlay := SETTINGS_OVERLAY.instantiate()
+	add_child(settings_overlay)
 	_place_player()
 	if _camera:
 		get_viewport().size_changed.connect(_fit_camera)
 		_fit_camera()
 		_camera.reset_smoothing()
-	_setup_evidence_interaction()
+	_setup_evidence_interaction(settings_overlay.get_node("SettingsButton") as Control)
 
-func _setup_evidence_interaction() -> void:
+func _setup_evidence_interaction(settings_button: Control) -> void:
 	var button := get_node_or_null("InteractionButton") as InteractionButton
 	if button == null:
 		button = INTERACTION_BUTTON.instantiate()
@@ -50,6 +51,7 @@ func _setup_evidence_interaction() -> void:
 	add_child(interactor)
 	var display: EvidenceDisplay = EVIDENCE_DISPLAY.instantiate()
 	display.interactor = interactor
+	display.journal_header = settings_button
 	add_child(display)
 	interactor.bind_controls(_player as CharacterBody2D, button, get_node_or_null("TouchControls") as TouchControls)
 

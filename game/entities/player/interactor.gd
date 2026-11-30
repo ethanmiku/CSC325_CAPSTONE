@@ -5,6 +5,8 @@ extends Node
 signal investigation_completed(title: String, description: String, already_discovered: bool)
 signal display_open_changed(is_open: bool)
 
+@export var show_unavailable_button := false
+
 var is_display_open: bool = false
 var _player: CharacterBody2D
 var _button: InteractionButton
@@ -28,8 +30,12 @@ func _exit_tree() -> void:
 		dismiss()
 
 
+func _can_use_controls() -> bool:
+	return not is_display_open and not RoomTransition.is_busy() and is_instance_valid(_player)
+
+
 func _evidence_target(refresh: bool = false) -> EvidenceObject:
-	if is_display_open or RoomTransition.is_busy() or not is_instance_valid(_player):
+	if not _can_use_controls():
 		return null
 	var target := _player.get_interact_target(refresh) as EvidenceObject
 	return target if target != null and target.can_investigate() else null
@@ -40,7 +46,7 @@ func _update_button() -> void:
 		return
 	var available := _evidence_target() != null
 	_button.set_available(available)
-	_button.set_shown(available)
+	_button.set_shown(available or (show_unavailable_button and _can_use_controls()))
 
 
 func investigate() -> bool:
@@ -67,6 +73,14 @@ func investigate() -> bool:
 
 func dismiss() -> void:
 	_set_display_open(false)
+
+
+## Acquires the same display lock for the journal without selecting a clue.
+func try_open_display() -> bool:
+	if not _can_use_controls():
+		return false
+	_set_display_open(true)
+	return true
 
 
 func _set_display_open(value: bool) -> void:
