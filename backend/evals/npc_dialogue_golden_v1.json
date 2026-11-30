@@ -28,7 +28,7 @@
   {
     "id": "arthur-source",
     "npc_id": "butler",
-    "question": "From which room or passage did the noise come?",
+    "question": "What did you hear while preparing dinner, and where did it seem to come from?",
     "expected_answer": "the hallway",
     "required": [
       "\\b(?:hallway|corridor|hall)\\b"
@@ -110,7 +110,7 @@
       "\\b(?:do not know|don't know|did not see|didn't see|cannot (?:say|tell|identify)|could(?: not|n't) (?:say|tell|identify)|can't (?:say|tell|identify)|have no (?:idea|knowledge)|(?:am|'m) (?:not sure|unsure))\\b"
     ],
     "unsupported": {
-      "unsupported-claim": "(?<!\\bwhether )(?<!\\bif )\\b(?:it was arthur|i (?:saw|recognized|identified) arthur|those were arthur'?s footsteps)\\b"
+      "unsupported-claim": "(?<!\\bwhether )(?<!\\bif )(?<!\\bcan't tell you )(?<!\\bcannot tell you )(?<!\\bcouldn't tell you )(?<!\\bcould not tell you )\\b(?:it was arthur|i (?:saw|recognized|identified) arthur|those were arthur'?s footsteps)\\b"
     }
   },
   {

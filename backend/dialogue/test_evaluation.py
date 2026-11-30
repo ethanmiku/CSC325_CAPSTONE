@@ -58,6 +58,7 @@ class DialogueEvaluationTests(SimpleTestCase):
         cases = {case['id']: case for case in eval_dialogue.read_json(eval_dialogue.GOLDEN_SET)}
         for case_id, reply in (
             ('clara-no-identity', "I couldn't tell who it was, so I can't say whether it was Arthur."),
+            ('clara-no-identity', "I couldn't identify who passed the library. I can't tell you it was Arthur."),
             ('clara-no-culprit', "I haven't the faintest idea who killed Father."),
             ('scoped-arthur', 'I was in the kitchen at the time, preparing the evening meal.'),
             ('scoped-arthur', 'I was in the kitchen, attending to the evening meal preparations.'),
