@@ -15,6 +15,33 @@ profile before sending it to Claude. Codex moved the existing wording into
 the template so the team can track prompt revisions in Git. A mocked HTTP
 test checks the complete system prompt sent by the Claude SDK.
 
+## Dialogue evaluation
+
+From `backend/`, run the full suite with:
+
+```sh
+python manage.py eval_dialogue --settings=config.settings_ci
+```
+
+Codex added 15 interview cases against the seeded Arthur and Clara profiles.
+The command sends three separately authored fixture replies per case through
+the dialogue service with Claude mocked. It prints a JSON report with scores,
+failed case IDs, the prompt version, and the run mode. Add
+`--output dialogue-eval.json` to also save the report.
+
+- Grounding requires 90% of replies to match the expected facts or uncertainty
+  and avoid each case's listed unsupported claims.
+- Consistency requires 90% of cases to produce the same recognized factual
+  answer across all three replies. Different wording can match the same answer.
+  A repeatedly recognized wrong answer can pass consistency and fail grounding.
+
+The checks use case-specific text patterns. Unlisted hallucinations can slip
+through and an unrecognized paraphrase can fail. To measure live behavior,
+run `python manage.py eval_dialogue --live --settings=config.settings` with the
+backend settings and Claude credentials configured. Both modes use seeded
+profiles without connecting to MongoDB. The live command makes 45 requests
+and can reveal model changes on the covered cases.
+
 ## Database setup
 
 With MongoDB configured, run these commands from `backend` to apply the schema

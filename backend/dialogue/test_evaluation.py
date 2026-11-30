@@ -1,0 +1,54 @@
+import json
+from io import StringIO
+from unittest.mock import patch
+
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.test import SimpleTestCase
+
+from .management.commands import eval_dialogue
+
+
+class DialogueEvaluationTests(SimpleTestCase):
+    def run_eval(self, stdout):
+        call_command('eval_dialogue', stdout=stdout, no_color=True)
+        return json.loads(stdout.getvalue())
+
+    def test_fixture_suite_passes_with_paraphrased_replies(self):
+        report = self.run_eval(StringIO())
+        self.assertEqual(report['mode'], 'fixture')
+        self.assertEqual(report['prompt'], 'npc_dialogue_v1.txt')
+        self.assertEqual(len(report['cases']), 15)
+        self.assertEqual(report['metrics']['grounding']['passed_count'], 45)
+        self.assertEqual(report['metrics']['consistency']['passed_count'], 15)
+
+    def test_repeated_unsupported_claims_fail_grounding_but_pass_consistency(self):
+        fixtures = eval_dialogue.read_json(eval_dialogue.FIXTURES)
+        fixtures['arthur-location'] = ['I was in the library.'] * 3
+        fixtures['clara-location'] = ['I was in the kitchen.'] * 3
+        report = self.run_failing_eval(fixtures)
+        self.assertFalse(report['metrics']['grounding']['passed'])
+        self.assertTrue(report['metrics']['consistency']['passed'])
+
+    def test_contradictory_runs_fail_consistency_even_when_grounding_passes(self):
+        fixtures = eval_dialogue.read_json(eval_dialogue.FIXTURES)
+        fixtures['arthur-location'][0] = 'I was in the library, then went to the kitchen.'
+        fixtures['clara-location'][0] = 'I was in the kitchen.'
+        report = self.run_failing_eval(fixtures)
+        self.assertEqual(report['metrics']['grounding']['passed_count'], 43)
+        self.assertTrue(report['metrics']['grounding']['passed'])
+        self.assertFalse(report['metrics']['consistency']['passed'])
+        self.assertEqual(
+            report['metrics']['consistency']['failed_case_ids'],
+            ['arthur-location', 'clara-location'],
+        )
+
+    def run_failing_eval(self, fixtures):
+        stdout = StringIO()
+        cases = eval_dialogue.read_json(eval_dialogue.GOLDEN_SET)
+        with (
+            patch.object(eval_dialogue, 'read_json', side_effect=[cases, fixtures]),
+            self.assertRaisesMessage(CommandError, 'below its pass thresholds'),
+        ):
+            self.run_eval(stdout)
+        return json.loads(stdout.getvalue())
