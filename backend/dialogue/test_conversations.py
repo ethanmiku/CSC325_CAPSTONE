@@ -264,6 +264,50 @@ class ConversationIntegrationTests(SimpleTestCase):
                     response = self.post_message()
                 self.assert_error(response, 502, 'ai_invalid_response')
 
+    def test_failed_turns_are_not_saved_until_player_retries_successfully(self):
+        question = 'Where were you when you heard the noise?'
+        reply = 'I was preparing dinner in the kitchen.'
+        requests = []
+
+        def unavailable(request):
+            return httpx2.Response(529, json={'type': 'error', 'error': {
+                'type': 'overloaded_error', 'message': 'private-provider-details',
+            }})
+
+        def timeout(request):
+            raise httpx2.ReadTimeout('private-provider-details', request=request)
+
+        def invalid(request):
+            return self.provider_reply('   ')
+
+        outcomes = iter((unavailable, timeout, invalid, lambda request: self.provider_reply(reply)))
+
+        def respond(request):
+            requests.append(json.loads(request.content)['messages'])
+            return next(outcomes)(request)
+
+        with self.provider(respond):
+            for status, code in (
+                (503, 'ai_unavailable'),
+                (504, 'ai_timeout'),
+                (502, 'ai_invalid_response'),
+            ):
+                with self.subTest(code=code):
+                    self.assert_error(self.post_message(question), status, code)
+                    self.assertEqual(self.exchanges, [])
+
+            response = self.post_message(question)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'npc_id': 'butler', 'reply': reply})
+        self.assertEqual(requests, [[{'role': 'user', 'content': question}]] * 4)
+        self.assertEqual(len(self.exchanges), 1)
+        exchange = self.exchanges[0]
+        self.assertEqual(str(exchange.game_session_id), self.session_id)
+        self.assertEqual(exchange.npc_id, 'butler')
+        self.assertEqual(exchange.player_message, question)
+        self.assertEqual(exchange.npc_reply, reply)
+
     @patch('dialogue.services.anthropic.Anthropic')
     def test_health_still_works_with_missing_claude_configuration(self, constructor):
         with override_settings(ANTHROPIC_API_KEY='', ANTHROPIC_MODEL=''):
