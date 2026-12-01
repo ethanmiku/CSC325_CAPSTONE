@@ -1,5 +1,6 @@
 import os
 import re
+import sys
 from datetime import datetime, timezone
 from unittest import skipUnless
 from unittest.mock import patch
@@ -15,12 +16,15 @@ from django.core import mail
 from django.core.exceptions import ImproperlyConfigured
 from django.contrib.auth.models import User
 from django.core.cache import cache
-from django.test import Client, SimpleTestCase, TransactionTestCase, override_settings
+from django.db import DatabaseError
+from django.test import Client, RequestFactory, SimpleTestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
+from django.views.debug import ExceptionReporter
 
-from . import api_keys
+from . import api_keys, views
+from .checks import check_api_key_encryption
 from .backends import UsernameOrEmailBackend
 from .forms import SignupForm
 from .models import AnthropicKey
@@ -521,6 +525,21 @@ class ApiKeyStorageTests(SimpleTestCase):
         with self.assertRaisesMessage(ImproperlyConfigured, 'API_KEY_ENCRYPTION_KEY is not set'):
             api_keys.encrypt(API_KEY)
 
+    @override_settings(API_KEY_ENCRYPTION_KEY='not-a-fernet-key')
+    def test_malformed_encryption_key_is_a_clear_error_without_its_value(self):
+        with self.assertRaises(ImproperlyConfigured) as raised:
+            api_keys.encrypt(API_KEY)
+
+        self.assertIn("isn't a valid Fernet key", str(raised.exception))
+        self.assertNotIn('not-a-fernet-key', str(raised.exception))
+        self.assertTrue(raised.exception.__suppress_context__)
+
+    def test_startup_check(self):
+        self.assertEqual(check_api_key_encryption(), [])
+        for value, expected in (('', 'accounts.W001'), ('not-a-fernet-key', 'accounts.E001')):
+            with self.subTest(value=value), override_settings(API_KEY_ENCRYPTION_KEY=value):
+                self.assertEqual([message.id for message in check_api_key_encryption()], [expected])
+
 
 class AnthropicKeyCheckTests(SimpleTestCase):
     def test_accepted_key_lists_one_model(self):
@@ -557,6 +576,58 @@ class AnthropicKeyCheckTests(SimpleTestCase):
 
         with anthropic_responding(respond), self.assertRaises(api_keys.KeyCheckUnavailable):
             api_keys.check_with_anthropic(API_KEY)
+
+
+def error_report(request, call):
+    """Run call(), which must raise, and return Django's HTML and text reports for it."""
+    try:
+        call()
+    except Exception:
+        reporter = ExceptionReporter(request, *sys.exc_info())
+        return reporter.get_traceback_html() + reporter.get_traceback_text()
+    raise AssertionError('call() did not raise')
+
+
+@override_settings(CACHES=TEST_CACHES)
+class ErrorReportTests(SimpleTestCase):
+    """Django's error reports (the DEBUG page, admin emails) must not show a player's key.
+
+    Django only hides sensitive values when DEBUG is False, which is the
+    setting these tests run with.
+    """
+
+    def setUp(self):
+        cache.clear()
+
+    @patch('accounts.api_keys.check_with_anthropic')
+    def test_failed_save_does_not_show_the_key(self, check):
+        request = RequestFactory().post('/accounts/', {'api_key': API_KEY})
+        request.user = user_with_pk()
+
+        with patch.object(AnthropicKey, 'objects') as objects:
+            objects.update_or_create.side_effect = DatabaseError('database unavailable')
+            report = error_report(request, lambda: views.home_view(request))
+
+        self.assertIn('database unavailable', report)
+        self.assertIn('api_key', report)
+        self.assertNotIn(API_KEY, report)
+
+    def test_unexpected_sdk_failure_does_not_show_the_key(self):
+        request = RequestFactory().get('/')
+
+        def check():
+            with anthropic_responding(lambda request: httpx2.Response(200, json=MODELS_PAGE)), \
+                    patch('anthropic._base_client.SyncAPIClient._process_response',
+                          side_effect=RuntimeError('unexpected')):
+                api_keys.check_with_anthropic(API_KEY)
+
+        # With DEBUG on, Django shows everything: the key is in the report.
+        with override_settings(DEBUG=True):
+            self.assertIn(API_KEY, error_report(request, check))
+        report = error_report(request, check)
+
+        self.assertIn('unexpected', report)
+        self.assertNotIn(API_KEY, report)
 
 
 @override_settings(CACHES=TEST_CACHES)
@@ -641,6 +712,22 @@ class AccountPageViewTests(SimpleTestCase):
             self.assertContains(response, 'Too many attempts.', status_code=429)
             self.assertEqual(check.call_count, 5)
             self.assertEqual(self.client.get(self.url).status_code, 200)
+
+    @patch('accounts.api_keys.check_with_anthropic')
+    def test_missing_or_bad_encryption_key_is_a_form_error(self, check, get_saved_key):
+        for value in ('', 'not-a-fernet-key'):
+            with self.subTest(value=value), signed_in_as(self.user), \
+                    override_settings(API_KEY_ENCRYPTION_KEY=value), \
+                    patch.object(AnthropicKey, 'objects') as objects, \
+                    self.assertLogs('accounts.views', 'ERROR') as logs:
+                response = self.client.post(self.url, {'api_key': API_KEY})
+
+                self.assertContains(response, 'Saving API keys isn&#x27;t set up on this server yet.',
+                                    status_code=503)
+                self.assertNotContains(response, API_KEY, status_code=503)
+                objects.update_or_create.assert_not_called()
+                self.assertIn('API_KEY_ENCRYPTION_KEY', logs.output[0])
+                self.assertNotIn(API_KEY, logs.output[0])
 
 
 class ApiKeyRemoveTests(SimpleTestCase):

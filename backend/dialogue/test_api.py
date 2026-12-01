@@ -1,12 +1,14 @@
 import json
+import sys
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 from uuid import uuid4
 
 import anthropic
 import httpx2
-from django.test import SimpleTestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.urls import reverse
+from django.views.debug import ExceptionReporter
 from rest_framework.test import APIClient
 
 from .services import AIInvalidResponse, AITimeout, AIUnavailable, generate_reply
@@ -106,10 +108,35 @@ class DialogueEndpointTests(SimpleTestCase):
         self.assertEqual(response.json()['error']['code'], 'method_not_allowed')
 
 
+# A module constant, not a local: the report would show the test's own variables.
+REPORT_SECRET = 'sk-ant-dialogue-report-secret'
+
+
 @override_settings(ANTHROPIC_API_KEY='test-key', ANTHROPIC_MODEL='test-model')
 class ClaudeServiceTests(SimpleTestCase):
     def setUp(self):
         self.enterContext(mock_profile_lookup())
+
+    def test_error_report_does_not_show_the_api_key(self):
+        request = RequestFactory().post('/api/dialogue/')
+
+        def report():
+            try:
+                generate_reply('butler', 'Where were you?', [])
+            except RuntimeError:
+                reporter = ExceptionReporter(request, *sys.exc_info())
+                return reporter.get_traceback_html() + reporter.get_traceback_text()
+            raise AssertionError('generate_reply did not raise')
+
+        with override_settings(ANTHROPIC_API_KEY=REPORT_SECRET), \
+                patch('dialogue.services.build_npc_prompt', side_effect=RuntimeError('prompt failed')):
+            # With DEBUG on, Django shows everything: the key is in the report.
+            with override_settings(DEBUG=True):
+                self.assertIn(REPORT_SECRET, report())
+            text = report()
+
+        self.assertIn('prompt failed', text)
+        self.assertNotIn(REPORT_SECRET, text)
 
     def test_real_sdk_serializes_the_expected_messages_request(self):
         captured = []
