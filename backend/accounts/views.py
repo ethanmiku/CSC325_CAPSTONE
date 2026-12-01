@@ -1,6 +1,6 @@
 import logging
 
-from django.contrib import messages
+from django.contrib import admin, messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordResetForm
@@ -13,6 +13,7 @@ from django.contrib.auth.views import (
     PasswordResetView,
 )
 from django.core.exceptions import ImproperlyConfigured
+from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
 from django.views.decorators.cache import never_cache
@@ -135,11 +136,16 @@ def login_identifier(group, request):
     return request.POST.get('username', '').strip().lower()
 
 
+# The account login and the admin login share these counters, so trying
+# passwords on one page uses up the allowance on the other too.
+LOGIN_LIMIT_GROUP = 'accounts.login'
+
+
 # LoginView hides the password only once it runs, so a failure in the rate
 # limit (the cache being down, say) would show it without this.
 @sensitive_post_parameters('password')
-@ratelimit(key=login_identifier, rate='5/15m', method='POST', block=False)
-@ratelimit(key='ip', rate='30/h', method='POST', block=False)
+@ratelimit(group=LOGIN_LIMIT_GROUP, key=login_identifier, rate='5/15m', method='POST', block=False)
+@ratelimit(group=LOGIN_LIMIT_GROUP, key='ip', rate='30/h', method='POST', block=False)
 def login_view(request):
     if request.method == 'POST' and request.limited:
         # Unbound, so rendering it doesn't run authentication.
@@ -147,6 +153,18 @@ def login_view(request):
         context = {'form': form, 'limited': True, 'next': request.POST.get('next', '')}
         return render(request, 'accounts/login.html', context, status=429)
     return _login_page(request)
+
+
+# /admin/login/ is routed here ahead of admin.site.urls (config/urls.py), so
+# the admin login can't be used to get around the limits above.
+@sensitive_post_parameters('password')
+@ratelimit(group=LOGIN_LIMIT_GROUP, key=login_identifier, rate='5/15m', method='POST', block=False)
+@ratelimit(group=LOGIN_LIMIT_GROUP, key='ip', rate='30/h', method='POST', block=False)
+def admin_login_view(request):
+    if request.method == 'POST' and request.limited:
+        return HttpResponse('Too many login attempts. Try again later.',
+                            status=429, content_type='text/plain')
+    return admin.site.login(request)
 
 
 class _LogoutPost(LogoutView):
