@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'evidence',
     'dialogue.apps.DialogueConfig',
+    'accounts.apps.AccountsConfig',
 ]
 
 MIDDLEWARE = [

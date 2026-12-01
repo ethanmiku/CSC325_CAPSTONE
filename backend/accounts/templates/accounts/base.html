@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Account{% endblock %} | Blackwood Manor</title>
+</head>
+<body>
+    <nav>
+        <a href="{% url 'accounts:login' %}">Log in</a> |
+        <a href="{% url 'accounts:signup' %}">Sign up</a> |
+        <a href="{% url 'accounts:logout' %}">Log out</a> |
+        <a href="{% url 'accounts:password_reset' %}">Reset password</a>
+    </nav>
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>
