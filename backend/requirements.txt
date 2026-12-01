@@ -7,6 +7,7 @@ asgiref==3.12.1
 cffi==2.1.1
 Django==5.2.18
 django-mongodb-backend==5.2.4
+django-ratelimit==4.1.0
 djangorestframework==3.18.3
 dnspython==2.8.0
 docstring_parser==0.18.0

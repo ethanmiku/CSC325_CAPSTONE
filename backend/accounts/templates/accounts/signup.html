@@ -4,6 +4,9 @@
 
 {% block content %}
 <h1>Sign up</h1>
+{% if limited %}
+<p>Too many signup attempts. Try again later.</p>
+{% endif %}
 <form method="post">
     {% csrf_token %}
     {{ form.as_p }}
