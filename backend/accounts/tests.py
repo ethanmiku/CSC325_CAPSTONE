@@ -127,10 +127,10 @@ class SignupTests(SimpleTestCase):
 
     @patch('accounts.views.login')
     @patch.object(SignupForm, 'save')
-    def test_sixth_signup_in_an_hour_is_limited(self, save, login):
+    def test_twenty_first_signup_in_an_hour_is_limited(self, save, login):
         bad = signup_data(password2='something-else-42')
         with patch_lookups():
-            for attempt in range(5):
+            for attempt in range(20):
                 with self.subTest(attempt=attempt):
                     self.assertEqual(self.client.post(self.url, bad).status_code, 200)
 
