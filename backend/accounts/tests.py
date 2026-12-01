@@ -17,7 +17,7 @@ from django.core import mail
 from django.core.exceptions import ImproperlyConfigured
 from django.contrib.auth.models import User
 from django.core.cache import cache
-from django.db import DatabaseError
+from django.db import DatabaseError, IntegrityError
 from django.test import Client, RequestFactory, SimpleTestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils.encoding import force_bytes
@@ -1066,6 +1066,16 @@ class MongoDBSignupTests(TransactionTestCase):
 
         self.client.post('/accounts/api-key/remove/')
         self.assertFalse(AnthropicKey.objects.filter(user=user).exists())
+
+    def test_database_refuses_a_second_key_record_for_one_user(self):
+        self.client.post('/accounts/signup/', signup_data())
+        user = User.objects.get(username='detective')
+        AnthropicKey.objects.create(user=user, encrypted_key=api_keys.encrypt(API_KEY), last_four='abcd')
+
+        with self.assertRaises(IntegrityError):
+            AnthropicKey.objects.create(user=user, encrypted_key=api_keys.encrypt(API_KEY),
+                                        last_four='abcd')
+        self.assertEqual(AnthropicKey.objects.filter(user=user).count(), 1)
 
     def test_change_password_keeps_user_signed_in(self):
         self.client.post('/accounts/signup/', signup_data())
