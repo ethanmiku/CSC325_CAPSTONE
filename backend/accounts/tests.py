@@ -5,7 +5,7 @@ from unittest.mock import patch
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.models import User
 from django.core.cache import cache
-from django.test import SimpleTestCase, TransactionTestCase, override_settings
+from django.test import Client, SimpleTestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 
 from .backends import UsernameOrEmailBackend
@@ -279,6 +279,79 @@ class LoginTests(SimpleTestCase):
         self.assertEqual(authenticate.call_count, 30)
 
 
+def signed_in_as(user):
+    # AuthenticationMiddleware loads the user through auth.get_user(), so this
+    # makes every request in the block signed in without touching the database.
+    return patch('django.contrib.auth.get_user', return_value=user)
+
+
+@patch('django.contrib.auth.views.auth_logout')
+class LogoutTests(SimpleTestCase):
+    url = '/accounts/logout/'
+
+    def test_get_shows_button_and_does_not_log_out(self, auth_logout):
+        with signed_in_as(make_user()):
+            response = self.client.get(self.url)
+
+        self.assertContains(response, 'Log out of detective?')
+        self.assertContains(response, '<form method="post" action="/accounts/logout/">', count=2)
+        auth_logout.assert_not_called()
+
+    def test_get_when_signed_out(self, auth_logout):
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'You are not signed in.')
+        auth_logout.assert_not_called()
+
+    def test_post_logs_out_and_goes_to_login_with_message(self, auth_logout):
+        with signed_in_as(make_user()):
+            response = self.client.post(self.url)
+
+        self.assertRedirects(response, '/accounts/login/', fetch_redirect_response=False)
+        auth_logout.assert_called_once()
+        self.assertContains(self.client.get('/accounts/login/'), 'You have been logged out.')
+
+    def test_post_when_signed_out_has_no_message(self, auth_logout):
+        response = self.client.post(self.url)
+
+        self.assertRedirects(response, '/accounts/login/', fetch_redirect_response=False)
+        self.assertNotContains(self.client.get('/accounts/login/'), 'You have been logged out.')
+
+    def test_post_without_csrf_token_is_refused(self, auth_logout):
+        client = Client(enforce_csrf_checks=True)
+        with signed_in_as(make_user()):
+            response = client.post(self.url)
+
+        self.assertEqual(response.status_code, 403)
+        auth_logout.assert_not_called()
+
+    def test_other_methods_are_not_allowed(self, auth_logout):
+        with signed_in_as(make_user()):
+            response = self.client.put(self.url)
+
+        self.assertEqual(response.status_code, 405)
+        auth_logout.assert_not_called()
+
+
+class NavTests(SimpleTestCase):
+    def test_signed_out_nav(self):
+        response = self.client.get('/accounts/')
+
+        self.assertContains(response, '<a href="/accounts/login/">Log in</a>')
+        self.assertContains(response, '<a href="/accounts/signup/">Sign up</a>')
+        self.assertContains(response, '<a href="/accounts/password-reset/">Reset password</a>')
+        self.assertNotContains(response, 'action="/accounts/logout/"')
+
+    def test_signed_in_nav(self):
+        with signed_in_as(make_user()):
+            response = self.client.get('/accounts/')
+
+        self.assertContains(response, 'Signed in as detective |')
+        self.assertContains(response, '<form method="post" action="/accounts/logout/">')
+        self.assertNotContains(response, '<a href="/accounts/signup/">')
+        self.assertNotContains(response, '<a href="/accounts/login/">')
+
+
 class PasswordHashingTests(SimpleTestCase):
     def test_new_passwords_use_argon2(self):
         hashed = make_password('blackwood-manor-42')
@@ -342,3 +415,16 @@ class MongoDBSignupTests(TransactionTestCase):
             'username': 'detective', 'password': 'blackwood-manor-42'})
         self.assertEqual(response.status_code, 200)
         self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_logout_needs_post(self):
+        self.client.post('/accounts/signup/', signup_data())
+        user = User.objects.get(username='detective')
+
+        response = self.client.get('/accounts/logout/')
+        self.assertContains(response, 'Log out of detective?')
+        self.assertEqual(self.client.session['_auth_user_id'], str(user.pk))
+
+        response = self.client.post('/accounts/logout/')
+        self.assertRedirects(response, '/accounts/login/', fetch_redirect_response=False)
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertContains(self.client.get('/accounts/login/'), 'You have been logged out.')
