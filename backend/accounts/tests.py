@@ -724,6 +724,19 @@ class AccountPageViewTests(SimpleTestCase):
         check.assert_not_called()
 
     @patch('accounts.api_keys.check_with_anthropic')
+    def test_page_is_never_cached(self, check, get_saved_key):
+        with signed_in_as(self.user):
+            responses = {
+                'GET': self.client.get(self.url),
+                'invalid POST': self.client.post(self.url, {'api_key': 'not-a-key'}),
+                'password change': self.client.get('/accounts/password/'),
+            }
+        for name, response in responses.items():
+            with self.subTest(name):
+                self.assertIn('no-store', response['Cache-Control'])
+                self.assertIn('private', response['Cache-Control'])
+
+    @patch('accounts.api_keys.check_with_anthropic')
     def test_longest_allowed_key_is_accepted(self, check, get_saved_key):
         key = API_KEY + 'x' * (API_KEY_MAX_LENGTH - len(API_KEY))
 
