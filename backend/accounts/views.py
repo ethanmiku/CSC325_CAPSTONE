@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.views import (
     LoginView,
@@ -13,11 +14,47 @@ from django.urls import reverse_lazy
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
 
-from .forms import LoginForm, SignupForm
+from . import api_keys
+from .forms import ApiKeyForm, LoginForm, SignupForm
+from .models import AnthropicKey
 
 
+def get_saved_key(user):
+    return AnthropicKey.objects.filter(user=user).first()
+
+
+def _account_page(request, form, status=200, limited=False):
+    context = {'form': form, 'saved_key': get_saved_key(request.user), 'limited': limited}
+    return render(request, 'accounts/home.html', context, status=status)
+
+
+# Saving a key calls Anthropic, so it's limited per user: otherwise the page
+# could be used to test whether stolen keys work.
+@login_required
+@ratelimit(key='user', rate='5/h', method='POST', block=False)
 def home_view(request):
-    return render(request, 'accounts/home.html')
+    if request.method == 'POST' and request.limited:
+        return _account_page(request, ApiKeyForm(), status=429, limited=True)
+    if request.method == 'POST':
+        form = ApiKeyForm(request.POST)
+        if form.is_valid():
+            key = form.cleaned_data['api_key']
+            AnthropicKey.objects.update_or_create(
+                user=request.user,
+                defaults={'encrypted_key': api_keys.encrypt(key), 'last_four': key[-4:]},
+            )
+            messages.info(request, 'API key saved.')
+            return redirect('accounts:home')
+        return _account_page(request, form)
+    return _account_page(request, ApiKeyForm())
+
+
+@require_http_methods(['POST'])
+@login_required
+def api_key_remove_view(request):
+    AnthropicKey.objects.filter(user=request.user).delete()
+    messages.info(request, 'API key removed.')
+    return redirect('accounts:home')
 
 
 # Rate limits count POSTs in Django's cache. Behind a reverse proxy the 'ip'

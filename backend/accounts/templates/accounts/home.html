@@ -4,9 +4,26 @@
 
 {% block content %}
 <h1>Account</h1>
-{% if user.is_authenticated %}
 <p>Signed in as {{ user.username }}.</p>
-{% else %}
-<p>You are not signed in. <a href="{% url 'accounts:login' %}">Log in</a> or <a href="{% url 'accounts:signup' %}">sign up</a>.</p>
+
+<h2>Anthropic API key</h2>
+{% if limited %}
+<p>Too many attempts. Try again later.</p>
 {% endif %}
+{% if saved_key %}
+<p>Saved key: sk-ant-…{{ saved_key.last_four }} (updated {{ saved_key.updated_at|date:"Y-m-d H:i" }} UTC)</p>
+<form method="post" action="{% url 'accounts:api_key_remove' %}">
+    {% csrf_token %}
+    <button type="submit">Remove key</button>
+</form>
+<h3>Replace key</h3>
+{% else %}
+<p>No API key saved.</p>
+{% endif %}
+<form method="post" action="{% url 'accounts:home' %}">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">{% if saved_key %}Replace key{% else %}Save key{% endif %}</button>
+</form>
+<p>The key is checked with Anthropic before it's saved, stored encrypted, and never shown again in full.</p>
 {% endblock %}

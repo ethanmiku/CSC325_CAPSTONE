@@ -2,6 +2,8 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
 
+from . import api_keys
+
 
 class SignupForm(UserCreationForm):
     email = forms.EmailField(required=True)
@@ -22,3 +24,20 @@ class LoginForm(AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['username'].label = 'Username or email'
+
+
+class ApiKeyForm(forms.Form):
+    # PasswordInput doesn't echo the key back into the page after an error.
+    api_key = forms.CharField(label='Anthropic API key', widget=forms.PasswordInput, strip=True)
+
+    def clean_api_key(self):
+        key = self.cleaned_data['api_key']
+        if not key.startswith('sk-ant-'):
+            raise forms.ValidationError('Anthropic API keys start with "sk-ant-".')
+        try:
+            api_keys.check_with_anthropic(key)
+        except api_keys.KeyRejected:
+            raise forms.ValidationError("Anthropic didn't accept that key.") from None
+        except api_keys.KeyCheckUnavailable:
+            raise forms.ValidationError("Couldn't reach Anthropic to check the key. Try again.") from None
+        return key

@@ -44,8 +44,8 @@ def patch_lookups(found=False):
 
 class AccountPageTests(SimpleTestCase):
     # SimpleTestCase blocks database access, so these pages must render without it.
+    # The account page needs a signed-in user; AccountPageViewTests covers it.
     pages = {
-        'home': ('/accounts/', 'accounts/home.html'),
         'login': ('/accounts/login/', 'accounts/login.html'),
         'signup': ('/accounts/signup/', 'accounts/signup.html'),
         'logout': ('/accounts/logout/', 'accounts/logout.html'),
@@ -66,10 +66,13 @@ class AccountPageTests(SimpleTestCase):
                 self.assertTemplateUsed(response, template)
                 self.assertTemplateUsed(response, 'accounts/base.html')
 
-    def test_home_says_signed_out_for_anonymous_user(self):
+    def test_account_page_url(self):
+        self.assertEqual(reverse('accounts:home'), '/accounts/')
+
+    def test_account_page_needs_login(self):
         response = self.client.get('/accounts/')
 
-        self.assertContains(response, 'You are not signed in.')
+        self.assertRedirects(response, '/accounts/login/?next=/accounts/', fetch_redirect_response=False)
 
 
 @override_settings(CACHES=TEST_CACHES)
@@ -342,14 +345,15 @@ class LogoutTests(SimpleTestCase):
 
 class NavTests(SimpleTestCase):
     def test_signed_out_nav(self):
-        response = self.client.get('/accounts/')
+        response = self.client.get('/accounts/login/')
 
         self.assertContains(response, '<a href="/accounts/login/">Log in</a>')
         self.assertContains(response, '<a href="/accounts/signup/">Sign up</a>')
         self.assertContains(response, '<a href="/accounts/password-reset/">Reset password</a>')
         self.assertNotContains(response, 'action="/accounts/logout/"')
 
-    def test_signed_in_nav(self):
+    @patch('accounts.views.get_saved_key', return_value=None)
+    def test_signed_in_nav(self, get_saved_key):
         with signed_in_as(make_user()):
             response = self.client.get('/accounts/')
 
