@@ -146,6 +146,12 @@ else:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL', 'Blackwood Manor <noreply@localhost>')
 
+# Fernet key that encrypts players' saved Anthropic API keys (accounts.api_keys).
+# Generate one with:
+#   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+# Losing or changing it makes saved keys unreadable; players would re-enter them.
+API_KEY_ENCRYPTION_KEY = os.getenv('API_KEY_ENCRYPTION_KEY', '')
+
 
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/

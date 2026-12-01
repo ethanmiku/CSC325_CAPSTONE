@@ -4,6 +4,8 @@ import os
 import secrets
 from unittest.mock import patch
 
+from cryptography.fernet import Fernet
+
 # Supply configuration before importing settings.py, which also loads .env.
 # Explicit values prevent local or runner credentials from entering this suite.
 with patch.dict(os.environ, {
@@ -14,6 +16,7 @@ with patch.dict(os.environ, {
     'ANTHROPIC_API_KEY': '',
     'ANTHROPIC_MODEL': '',
     'EMAIL_HOST': '',
+    'API_KEY_ENCRYPTION_KEY': Fernet.generate_key().decode(),
 }):
     from .settings import *  # noqa: F403
 

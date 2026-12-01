@@ -1,0 +1,54 @@
+"""Encrypting players' Anthropic API keys and checking them with Anthropic.
+
+Nothing here logs or returns a key, or passes the SDK's error text along.
+"""
+
+import anthropic
+from cryptography.fernet import Fernet
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
+
+GENERATE_COMMAND = (
+    'python -c "from cryptography.fernet import Fernet; '
+    'print(Fernet.generate_key().decode())"'
+)
+
+
+class KeyRejected(Exception):
+    """Anthropic refused the key."""
+
+
+class KeyCheckUnavailable(Exception):
+    """Anthropic couldn't be reached, so the key wasn't checked."""
+
+
+def _fernet():
+    secret = settings.API_KEY_ENCRYPTION_KEY
+    if not secret:
+        raise ImproperlyConfigured(
+            f'API_KEY_ENCRYPTION_KEY is not set. Generate one with {GENERATE_COMMAND} '
+            'and add it to .env.'
+        )
+    return Fernet(secret)
+
+
+def encrypt(key):
+    return _fernet().encrypt(key.encode()).decode()
+
+
+def decrypt(token):
+    return _fernet().decrypt(token.encode()).decode()
+
+
+def check_with_anthropic(key):
+    """Raise KeyRejected or KeyCheckUnavailable unless Anthropic accepts the key.
+
+    Listing models uses no tokens.
+    """
+    try:
+        with anthropic.Anthropic(api_key=key, timeout=10.0, max_retries=0) as client:
+            client.models.list(limit=1)
+    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
+        raise KeyRejected() from None
+    except anthropic.APIError:
+        raise KeyCheckUnavailable() from None
