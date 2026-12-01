@@ -93,6 +93,9 @@ def api_key_remove_view(request):
 # Rate limits count POSTs in Django's cache. Behind a reverse proxy the 'ip'
 # key must use the forwarded client address instead of REMOTE_ADDR.
 # 20/h per IP leaves room for a class signing up from one campus network.
+# sensitive_post_parameters is outermost so the passwords are hidden from error
+# reports for anything that fails along the way, the rate limit included.
+@sensitive_post_parameters('password1', 'password2')
 @ratelimit(key='ip', rate='20/h', method='POST', block=False)
 def signup_view(request):
     if request.method == 'POST' and request.limited:
@@ -127,6 +130,9 @@ def login_identifier(group, request):
     return request.POST.get('username', '').strip().lower()
 
 
+# LoginView hides the password only once it runs, so a failure in the rate
+# limit (the cache being down, say) would show it without this.
+@sensitive_post_parameters('password')
 @ratelimit(key=login_identifier, rate='5/15m', method='POST', block=False)
 @ratelimit(key='ip', rate='30/h', method='POST', block=False)
 def login_view(request):
