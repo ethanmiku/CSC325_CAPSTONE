@@ -85,6 +85,8 @@ ANTHROPIC_MODEL=your-selected-available-model-id
 Use a model ID available to your Claude API account. Restart Django after changing
 the environment file. Missing or placeholder values produce `503 ai_unavailable`;
 the health endpoint remains usable. Never commit the actual API key.
+`generate_reply` is marked `@sensitive_variables()`, so with `DEBUG` off Django's
+error reports show stars instead of the key (see "Error reports" in `accounts.md`).
 
 The backend requests at most 300 output tokens, uses a 30-second SDK network
 timeout, and disables SDK retries. The Godot client's timeout should allow extra

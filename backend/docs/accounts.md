@@ -93,6 +93,8 @@ Saving a key (`ApiKeyForm`):
 2. `accounts.api_keys.check_with_anthropic` lists one model with the key (`GET /v1/models?limit=1`), which uses no tokens. A 401 or 403 shows "Anthropic didn't accept that key." Any other failure (rate limit, server error, no network) shows "Couldn't reach Anthropic to check the key. Try again." Nothing is saved in either case, and the SDK's error text is never shown or passed along.
 3. On success the key is encrypted and saved with `update_or_create`, so each player has at most one. The page shows "API key saved."
 
+If `API_KEY_ENCRYPTION_KEY` is missing or invalid at step 3, the page shows "Saving API keys isn't set up on this server yet." with status 503, saves nothing, and logs the configuration problem (without the key) to `accounts.views`.
+
 Saves are limited to **5 POSTs per hour per user**. Each save makes a call to Anthropic, and without a limit the page could be used to test whether stolen keys work. The 6th gets status 429 and "Too many attempts. Try again later." and makes no call.
 
 **Remove key** posts to `/accounts/api-key/remove/`. It's POST only, CSRF-protected and requires sign-in. GET gets 405. It deletes the player's key and shows "API key removed."
@@ -117,10 +119,25 @@ Encryption is in `accounts/api_keys.py` (`encrypt`, `decrypt`), keyed by the `AP
 - Generate it once per environment with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
 - A copy of the database alone doesn't reveal anyone's API key. Someone who has both the database and `.env` can still decrypt them, so keep `.env` out of backups you share.
 - If the setting is lost or changed, saved keys can't be decrypted, and players have to enter them again.
-- It isn't required at startup, so existing setups keep working. Saving or reading a key without it raises `ImproperlyConfigured` with the command above.
+- It isn't required at startup, so setups that don't save keys keep working. `manage.py check` and `runserver` report `accounts.W001` (a warning) when it's empty and `accounts.E001` (an error) when it isn't a valid Fernet key (`accounts/checks.py`).
+- Encrypting or decrypting without a valid one raises `ImproperlyConfigured` with the command above. The message never includes the setting's value. The account page turns this into the form error described under "Account page" rather than a 500.
 - `config/settings_ci.py` generates a fresh one for each test run.
 
 The full key is never rendered, logged or returned by the website. `AnthropicKey.get_api_key()` returns the decrypted key, ready for the dialogue endpoint. That endpoint still uses the server-wide `ANTHROPIC_API_KEY` and doesn't yet know which player is talking; connecting the two is separate work.
+
+### Error reports
+
+When a view raises, Django builds an error report: the yellow page when `DEBUG` is on, and the email to `ADMINS` (or anything else using Django's exception reporter) when it's off. The report lists the POST data and the local variables of every stack frame, so before this fix a failure while saving a key (a missing encryption key, a database error) put the plaintext key in it.
+
+What hides it:
+
+- `home_view` is marked `@sensitive_post_parameters('api_key')` and `@sensitive_variables('key')`; `ApiKeyForm.clean_api_key` is marked `@sensitive_variables('key')`.
+- `encrypt`, `decrypt`, `_fernet`, `check_with_anthropic` and `AnthropicKey.get_api_key` are marked `@sensitive_variables()`, which hides all their variables and those of every function they call, including the Anthropic SDK and httpx frames that hold the key in request headers.
+- `dialogue.services.generate_reply` is marked the same way for the server's `ANTHROPIC_API_KEY`.
+
+**Django only applies this when `DEBUG` is False.** With `DJANGO_DEBUG=True` (the default in `SETUP_MAC.md` and `SETUP_WIN.md`) the yellow page still shows everything, including a submitted key. That's acceptable on a developer's own machine; never run a shared or public server with `DJANGO_DEBUG=True`. The common trigger on a dev machine, a missing `API_KEY_ENCRYPTION_KEY`, is a form error rather than a 500, so it doesn't produce the page at all.
+
+When adding code that holds a player's key (such as passing it to the dialogue endpoint), mark that function `@sensitive_variables()` too.
 
 It needs `cryptography` (pinned in `requirements.txt`; its dependency `cffi` was already there). The model's migration is `accounts/migrations/0001_initial.py`. Run `python manage.py migrate` after pulling.
 
@@ -180,9 +197,10 @@ Limitations to fix before production:
 `accounts/tests.py`:
 
 - `AccountPageTests`: each URL name resolves to the path above, each signed-out page returns 200 with its template, and the account page redirects signed-out visitors to login.
-- `ApiKeyStorageTests`: encryption round-trips and hides the key; the model decrypts it; a missing `API_KEY_ENCRYPTION_KEY` gives a clear error.
+- `ApiKeyStorageTests`: encryption round-trips and hides the key; the model decrypts it; a missing `API_KEY_ENCRYPTION_KEY` gives a clear error, and a malformed one gives one without its value; the startup check returns W001, E001 or nothing.
 - `AnthropicKeyCheckTests`: the real SDK, pointed at a mock transport, sends `GET /v1/models?limit=1` with the key; 401 and 403 mean rejected; 429, 500 and network failures mean unavailable; no error text comes through.
-- `AccountPageViewTests`: no key saved, a saved key shown only by its last four, a key without `sk-ant-`, rejected and unchecked keys not saved, a valid key saved encrypted, and the 6th save in an hour returning 429. `get_saved_key`, `check_with_anthropic` and `AnthropicKey.objects` are mocked.
+- `ErrorReportTests`: Django's error report (HTML and text) for a database error while saving a key, and for an unexpected failure inside the SDK, doesn't contain the key. The SDK test also checks that with `DEBUG` on the key *is* in the report, which shows the test reaches a frame that holds it. `dialogue/test_api.py` has the same test for `generate_reply`.
+- `AccountPageViewTests`: no key saved, a saved key shown only by its last four, a key without `sk-ant-`, rejected and unchecked keys not saved, a valid key saved encrypted, a missing or malformed encryption key giving a 503 form error and saving nothing, and the 6th save in an hour returning 429. `get_saved_key`, `check_with_anthropic` and `AnthropicKey.objects` are mocked.
 - `ApiKeyRemoveTests`: POST removes, GET gets 405, a POST without a CSRF token gets 403, and signed-out visitors go to login.
 - `PasswordChangeTests`: login required, and the form asks for the current password and the new one twice.
 - `SignupTests`: the form's fields, mismatched passwords, missing email, duplicate email, a valid signup logging in and redirecting, and the 21st POST in an hour returning 429. Username and email lookups are mocked by patching `QuerySet.exists`, and `SignupForm.save` and `login` are mocked, so no database is needed.
