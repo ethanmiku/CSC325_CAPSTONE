@@ -27,15 +27,24 @@ class LoginForm(AuthenticationForm):
         self.fields['username'].label = 'Username or email'
 
 
+# A generous bound, not Anthropic's key format: it only stops oversized input
+# from being sent to Anthropic.
+API_KEY_MAX_LENGTH = 512
+
+
 class ApiKeyForm(forms.Form):
     # PasswordInput doesn't echo the key back into the page after an error.
-    api_key = forms.CharField(label='Anthropic API key', widget=forms.PasswordInput, strip=True)
+    # strip=True removes spaces around a pasted key; spaces inside it are an error.
+    api_key = forms.CharField(label='Anthropic API key', widget=forms.PasswordInput, strip=True,
+                              max_length=API_KEY_MAX_LENGTH)
 
     @sensitive_variables('key')
     def clean_api_key(self):
         key = self.cleaned_data['api_key']
         if not key.startswith('sk-ant-'):
             raise forms.ValidationError('Anthropic API keys start with "sk-ant-".')
+        if any(ch.isspace() or not ch.isprintable() for ch in key):
+            raise forms.ValidationError("API keys can't contain spaces or control characters.")
         try:
             api_keys.check_with_anthropic(key)
         except api_keys.KeyRejected:
