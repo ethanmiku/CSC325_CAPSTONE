@@ -1,12 +1,19 @@
 import os
+import re
 from unittest import skipUnless
 from unittest.mock import patch
 
+from bson import ObjectId
+from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
+from django.contrib.auth.tokens import default_token_generator
+from django.core import mail
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.test import Client, SimpleTestCase, TransactionTestCase, override_settings
 from django.urls import reverse
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 
 from .backends import UsernameOrEmailBackend
 from .forms import SignupForm
@@ -352,6 +359,123 @@ class NavTests(SimpleTestCase):
         self.assertNotContains(response, '<a href="/accounts/login/">')
 
 
+RESET_LINK = re.compile(r'https?://[^/\s]+(/accounts/password-reset/(?P<uid>[^/\s]+)/(?P<token>[^/\s]+)/)')
+
+
+def user_with_pk():
+    user = make_user()
+    user.pk = ObjectId('6b0e00000000000000000001')
+    return user
+
+
+@override_settings(CACHES=TEST_CACHES)
+class PasswordResetRequestTests(SimpleTestCase):
+    url = '/accounts/password-reset/'
+
+    def setUp(self):
+        cache.clear()
+        mail.outbox = []
+
+    def request_reset(self, email='detective@example.com', users=()):
+        with patch('django.contrib.auth.forms.PasswordResetForm.get_users', return_value=list(users)):
+            return self.client.post(self.url, {'email': email})
+
+    def test_known_email_gets_a_working_link(self):
+        user = user_with_pk()
+
+        response = self.request_reset(users=[user])
+
+        self.assertRedirects(response, '/accounts/password-reset/sent/', fetch_redirect_response=False)
+        self.assertEqual(len(mail.outbox), 1)
+        message = mail.outbox[0]
+        self.assertEqual(message.to, ['detective@example.com'])
+        self.assertEqual(message.subject, 'Reset your Blackwood Manor password')
+        self.assertIn('"detective"', message.body)
+        link = RESET_LINK.search(message.body)
+        self.assertIsNotNone(link)
+        self.assertEqual(link.group(1), reverse('accounts:password_reset_confirm', kwargs={
+            'uidb64': link['uid'], 'token': link['token']}))
+        self.assertTrue(default_token_generator.check_token(user, link['token']))
+
+    def test_unknown_email_looks_the_same_but_sends_nothing(self):
+        response = self.request_reset(email='nobody@example.com')
+
+        self.assertRedirects(response, '/accounts/password-reset/sent/', fetch_redirect_response=False)
+        self.assertEqual(mail.outbox, [])
+
+    def test_sent_page_does_not_say_whether_the_account_exists(self):
+        response = self.client.get('/accounts/password-reset/sent/')
+
+        self.assertContains(response, 'If an account uses that email')
+
+    def test_fourth_request_for_one_email_is_limited(self):
+        user = user_with_pk()
+        for attempt in range(3):
+            with self.subTest(attempt=attempt):
+                self.assertEqual(self.request_reset(users=[user]).status_code, 302)
+
+        response = self.request_reset(email=' Detective@Example.com ', users=[user])
+
+        self.assertContains(response, 'Too many reset requests.', status_code=429)
+        self.assertEqual(len(mail.outbox), 3)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+
+    def test_eleventh_request_from_one_ip_is_limited(self):
+        for attempt in range(10):
+            with self.subTest(attempt=attempt):
+                self.assertEqual(self.request_reset(email=f'player{attempt}@example.com').status_code, 302)
+
+        response = self.request_reset(email='someone-new@example.com')
+
+        self.assertContains(response, 'Too many reset requests.', status_code=429)
+
+    def test_links_last_one_hour(self):
+        self.assertEqual(settings.PASSWORD_RESET_TIMEOUT, 60 * 60)
+
+    def test_login_page_links_here(self):
+        self.assertContains(self.client.get('/accounts/login/'),
+                            '<a href="/accounts/password-reset/">Forgot your password?</a>')
+
+
+# The confirm view keeps the token in the session; signed-cookie sessions keep
+# that out of the database.
+@override_settings(SESSION_ENGINE='django.contrib.sessions.backends.signed_cookies')
+class PasswordResetConfirmTests(SimpleTestCase):
+    def test_bad_link_shows_invalid_page(self):
+        response = self.client.get('/accounts/password-reset/bad/bad-token/')
+
+        self.assertContains(response, 'This reset link is invalid, has expired or was already used.')
+        self.assertContains(response, '<a href="/accounts/password-reset/">Request a new link</a>')
+
+    @patch.object(User, 'save')
+    def test_good_link_sets_new_password_and_goes_to_login(self, save):
+        user = user_with_pk()
+        token = default_token_generator.make_token(user)
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        link = f'/accounts/password-reset/{uid}/{token}/'
+        form_url = f'/accounts/password-reset/{uid}/set-password/'
+
+        with patch('django.contrib.auth.views.PasswordResetConfirmView.get_user', return_value=user):
+            # The token moves from the URL into the session.
+            self.assertRedirects(self.client.get(link), form_url, fetch_redirect_response=False)
+            self.assertContains(self.client.get(form_url), 'new_password2')
+
+            mismatch = self.client.post(form_url, {
+                'new_password1': 'a-new-manor-key-77', 'new_password2': 'something-else-77'})
+            self.assertEqual(mismatch.status_code, 200)
+            self.assertIn('new_password2', mismatch.context['form'].errors)
+            save.assert_not_called()
+
+            response = self.client.post(form_url, {
+                'new_password1': 'a-new-manor-key-77', 'new_password2': 'a-new-manor-key-77'})
+
+        self.assertRedirects(response, '/accounts/login/', fetch_redirect_response=False)
+        save.assert_called_once()
+        self.assertTrue(user.check_password('a-new-manor-key-77'))
+        self.assertContains(self.client.get('/accounts/login/'),
+                            'Your password has been reset. Log in with your new password.')
+
+
 class PasswordHashingTests(SimpleTestCase):
     def test_new_passwords_use_argon2(self):
         hashed = make_password('blackwood-manor-42')
@@ -428,3 +552,30 @@ class MongoDBSignupTests(TransactionTestCase):
         self.assertRedirects(response, '/accounts/login/', fetch_redirect_response=False)
         self.assertNotIn('_auth_user_id', self.client.session)
         self.assertContains(self.client.get('/accounts/login/'), 'You have been logged out.')
+
+    def test_password_reset_by_email(self):
+        mail.outbox = []
+        self.client.post('/accounts/signup/', signup_data())
+        self.client.post('/accounts/logout/')
+
+        self.client.post('/accounts/password-reset/', {'email': 'DETECTIVE@example.com'})
+        self.assertEqual(len(mail.outbox), 1)
+        link = RESET_LINK.search(mail.outbox[0].body).group(1)
+
+        response = self.client.get(link, follow=True)
+        form_url = response.redirect_chain[-1][0]
+        self.assertContains(response, 'new_password2')
+        response = self.client.post(form_url, {
+            'new_password1': 'a-new-manor-key-77', 'new_password2': 'a-new-manor-key-77'})
+        self.assertRedirects(response, '/accounts/login/', fetch_redirect_response=False)
+
+        response = self.client.post('/accounts/login/', {
+            'username': 'detective', 'password': 'blackwood-manor-42'})
+        self.assertContains(response, 'Please enter a correct username and password.')
+        response = self.client.post('/accounts/login/', {
+            'username': 'detective', 'password': 'a-new-manor-key-77'})
+        self.assertRedirects(response, '/accounts/', fetch_redirect_response=False)
+
+        self.client.post('/accounts/logout/')
+        self.assertContains(self.client.get(link),
+                            'This reset link is invalid, has expired or was already used.')
