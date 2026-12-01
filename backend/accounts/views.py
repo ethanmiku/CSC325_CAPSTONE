@@ -1,7 +1,14 @@
 from django.contrib import messages
 from django.contrib.auth import login
-from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.views import (
+    LoginView,
+    LogoutView,
+    PasswordResetConfirmView,
+    PasswordResetDoneView,
+    PasswordResetView,
+)
 from django.shortcuts import redirect, render
+from django.urls import reverse_lazy
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
 
@@ -85,8 +92,32 @@ def logout_view(request):
     return render(request, 'accounts/logout.html')
 
 
-# Placeholder page. Password reset comes later.
+_reset_request_page = PasswordResetView.as_view(
+    template_name='accounts/password_reset.html',
+    email_template_name='accounts/password_reset_email.txt',
+    subject_template_name='accounts/password_reset_subject.txt',
+    success_url=reverse_lazy('accounts:password_reset_done'),
+)
 
 
 def password_reset_view(request):
-    return render(request, 'accounts/password_reset.html')
+    return _reset_request_page(request)
+
+
+password_reset_done_view = PasswordResetDoneView.as_view(
+    template_name='accounts/password_reset_done.html',
+)
+
+
+class _ResetConfirm(PasswordResetConfirmView):
+    # The user isn't logged in afterwards: they log in with the new password.
+    template_name = 'accounts/password_reset_confirm.html'
+    success_url = reverse_lazy('accounts:login')
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.info(self.request, 'Your password has been reset. Log in with your new password.')
+        return response
+
+
+password_reset_confirm_view = _ResetConfirm.as_view()

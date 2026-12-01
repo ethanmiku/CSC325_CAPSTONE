@@ -129,6 +129,9 @@ AUTHENTICATION_BACKENDS = ['accounts.backends.UsernameOrEmailBackend']
 
 LOGIN_REDIRECT_URL = 'accounts:home'
 
+# Password reset links work for 1 hour (Django's default is 3 days).
+PASSWORD_RESET_TIMEOUT = 60 * 60
+
 
 # Email: printed to the console (the runserver terminal) unless EMAIL_HOST is
 # set in .env, which switches to SMTP with the values below.
