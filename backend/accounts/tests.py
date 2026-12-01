@@ -26,7 +26,7 @@ from django.views.debug import ExceptionReporter
 from . import api_keys, views
 from .checks import check_api_key_encryption
 from .backends import UsernameOrEmailBackend
-from .forms import SignupForm
+from .forms import API_KEY_MAX_LENGTH, SignupForm
 from .models import AnthropicKey
 
 RUN_MONGODB_TESTS = os.environ.get('RUN_MONGODB_TESTS') == '1'
@@ -702,6 +702,37 @@ class AccountPageViewTests(SimpleTestCase):
 
         self.assertContains(response, 'Anthropic API keys start with')
         check.assert_not_called()
+
+    @patch('accounts.api_keys.check_with_anthropic')
+    def test_oversized_or_malformed_key_is_rejected_before_anthropic(self, check, get_saved_key):
+        cases = {
+            'too long': (API_KEY + 'x' * API_KEY_MAX_LENGTH, 'at most 512 characters'),
+            'space inside': ('sk-ant-abc def', 'spaces or control characters'),
+            'tab inside': ('sk-ant-abc\tdef', 'spaces or control characters'),
+            'newline inside': ('sk-ant-abc\ndef', 'spaces or control characters'),
+            'control character': ('sk-ant-abc\x07def', 'spaces or control characters'),
+            'null character': ('sk-ant-abc\x00def', 'Null characters are not allowed'),
+        }
+        for name, (value, error) in cases.items():
+            with self.subTest(name), signed_in_as(self.user), \
+                    patch.object(AnthropicKey, 'objects') as objects:
+                cache.clear()  # More cases than the 5-an-hour save limit.
+                response = self.client.post(self.url, {'api_key': value})
+
+                self.assertContains(response, error)
+                objects.update_or_create.assert_not_called()
+        check.assert_not_called()
+
+    @patch('accounts.api_keys.check_with_anthropic')
+    def test_longest_allowed_key_is_accepted(self, check, get_saved_key):
+        key = API_KEY + 'x' * (API_KEY_MAX_LENGTH - len(API_KEY))
+
+        with signed_in_as(self.user), patch.object(AnthropicKey, 'objects') as objects:
+            response = self.client.post(self.url, {'api_key': key})
+
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        check.assert_called_once_with(key)
+        objects.update_or_create.assert_called_once()
 
     def test_rejected_or_unchecked_key_is_not_saved(self, get_saved_key):
         for error, text in ((api_keys.KeyRejected, "Anthropic didn&#x27;t accept that key."),
