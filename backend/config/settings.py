@@ -127,6 +127,8 @@ PASSWORD_HASHERS = [
 # login(request, user) after signup would need an explicit backend argument.
 AUTHENTICATION_BACKENDS = ['accounts.backends.UsernameOrEmailBackend']
 
+LOGIN_REDIRECT_URL = 'accounts:home'
+
 
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/

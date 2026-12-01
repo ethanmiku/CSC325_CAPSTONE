@@ -1,8 +1,9 @@
 from django.contrib.auth import login
+from django.contrib.auth.views import LoginView
 from django.shortcuts import redirect, render
 from django_ratelimit.decorators import ratelimit
 
-from .forms import SignupForm
+from .forms import LoginForm, SignupForm
 
 
 def home_view(request):
@@ -32,11 +33,14 @@ def signup_view(request):
     return render(request, 'accounts/signup.html', {'form': form})
 
 
+login_view = LoginView.as_view(
+    template_name='accounts/login.html',
+    authentication_form=LoginForm,
+    redirect_authenticated_user=True,
+)
+
+
 # Placeholder pages. Forms and authentication come later.
-
-def login_view(request):
-    return render(request, 'accounts/login.html')
-
 
 def logout_view(request):
     # The real logout must only act on POST, as Django's LogoutView does.
