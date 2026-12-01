@@ -13,6 +13,8 @@ The `accounts` Django app serves the web pages for account management: signing i
 | `/accounts/signup/` | `accounts:signup` | `accounts/signup.html` |
 | `/accounts/logout/` | `accounts:logout` | `accounts/logout.html` |
 | `/accounts/password-reset/` | `accounts:password_reset` | `accounts/password_reset.html` |
+| `/accounts/password-reset/sent/` | `accounts:password_reset_done` | `accounts/password_reset_done.html` |
+| `/accounts/password-reset/<uidb64>/<token>/` | `accounts:password_reset_confirm` | `accounts/password_reset_confirm.html` |
 
 Use the URL names with `reverse()` or `{% url %}` rather than writing the paths out.
 
@@ -22,15 +24,13 @@ The names follow Django's own auth views (`login`, `logout`, `password_reset`), 
 
 ## Current state
 
-Signup, login and logout work. Password reset is still a placeholder. Every page extends `accounts/base.html`, which holds the nav and shows any Django messages. The pages are plain HTML with no styling yet.
+Signup, login, logout and password reset work. Every page extends `accounts/base.html`, which holds the nav and shows any Django messages. The pages are plain HTML with no styling yet.
 
 The nav follows sign-in state. Signed out, it links to Log in, Sign up and Reset password. Signed in, it shows "Signed in as <name>", an Account link and a Log out button.
 
 `/accounts/` shows who is signed in, or links to log in and sign up. Signup and login send people there.
 
-When the remaining pages are built:
-
-- Use the built-in `User` model, registered through `config.apps.MongoAuthConfig`, rather than adding a custom one.
+All of it uses the built-in `User` model, registered through `config.apps.MongoAuthConfig`. Keep it that way rather than adding a custom model.
 
 ## Signup
 
@@ -62,6 +62,36 @@ Google sign-in is left for later. It would mean adding `django-allauth` and Djan
 - **The message.** If someone was signed in, it adds "You have been logged out." through Django's messages framework. The message is stored in a cookie, so it survives the cleared session, and `base.html` shows it on the login page.
 - **Why `next_page`.** The redirect is set as `next_page` on the view, not as the `LOGOUT_REDIRECT_URL` setting, so logging out of `/admin/` still shows the admin's own page.
 
+## Password reset
+
+Built on Django's reset views, with the templates in `accounts/templates/accounts/`:
+
+1. **Request.** `/accounts/password-reset/` asks for an email (`PasswordResetView`). Every active account with that email and a usable password gets a message (`password_reset_subject.txt`, `password_reset_email.txt`) with a one-time link.
+2. **Sent.** The browser goes to `/accounts/password-reset/sent/`, which says "If an account uses that email, we've sent it a link…". It reads the same whether or not the account exists, so the page can't be used to find out which emails are registered.
+3. **Set a new password.** The link opens `/accounts/password-reset/<uidb64>/<token>/` (`_ResetConfirm`, a subclass of `PasswordResetConfirmView`). Django moves the token from the URL into the session and redirects to `.../set-password/`, so the token doesn't leak through the `Referer` header. The new password goes through the same `AUTH_PASSWORD_VALIDATORS` as signup.
+4. **Log in.** The browser goes to the login page with "Your password has been reset. Log in with your new password." The user isn't logged in automatically, so they prove they know the new password.
+
+About the link:
+
+- **What it encodes.** `uidb64` is the user's MongoDB ObjectId, base64-encoded. The view converts it back with the primary key field's `to_python`. A malformed one is caught and shows the invalid-link page without a database query.
+- **How long it works.** `PASSWORD_RESET_TIMEOUT` is 1 hour (Django's default is 3 days). The link also stops working once it has been used, once the password changes another way, or once the user logs in, because Django's token is signed over the password hash and `last_login`. An invalid link shows "This reset link is invalid, has expired or was already used." and a link to request a new one.
+- **Its address.** The link uses the host and scheme of the request that asked for it. `ALLOWED_HOSTS` stops a forged `Host` header from pointing the link elsewhere. When deployed behind a proxy, set `ALLOWED_HOSTS` and `SECURE_PROXY_SSL_HEADER` correctly, or links will start with `http://`.
+
+## Email
+
+`config/settings.py` prints email to the console (the `runserver` terminal) unless `EMAIL_HOST` is set. Setting it switches to SMTP with no code change. The variables, all read from `.env`:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `EMAIL_HOST` | empty (console) | SMTP server, such as `smtp.gmail.com` |
+| `EMAIL_PORT` | `587` | SMTP port |
+| `EMAIL_HOST_USER` | empty | SMTP login |
+| `EMAIL_HOST_PASSWORD` | empty | SMTP password or app password |
+| `EMAIL_USE_TLS` | `True` | STARTTLS on the connection |
+| `DEFAULT_FROM_EMAIL` | `Blackwood Manor <noreply@localhost>` | The sender address |
+
+These should also be listed in `backend/.env.example`, which this change didn't edit. `config/settings_ci.py` forces `EMAIL_HOST` to empty so a local `.env` can't make tests send real mail; Django's test runner also swaps in its in-memory backend (`django.core.mail.outbox`).
+
 ## Passwords and rate limiting
 
 ### Argon2
@@ -74,13 +104,17 @@ It needs `argon2-cffi` (and its dependencies `argon2-cffi-bindings`, `cffi` and 
 
 ### Rate limits
 
-Django has no rate limiting of its own. Both pages use `django-ratelimit` with `block=False`. When a limit is hit, the view skips the work and re-renders the form with status 429 and a "Too many … attempts. Try again later." message. Viewing a form (GET) is never limited.
+Django has no rate limiting of its own. Signup, login and the reset request page use `django-ratelimit` with `block=False`. When a limit is hit, the view skips the work and re-renders the form with status 429 and a "Too many … attempts. Try again later." message. Viewing a form (GET) is never limited.
 
 | Page | Key | Limit | Why |
 | --- | --- | --- | --- |
 | Signup | client IP | 20 POSTs per hour | Slows mass account creation. Not lower, because a class on one campus network shares one IP. |
 | Login | typed username or email (trimmed, lower-cased) | 5 POSTs per 15 minutes | Stops guessing one account's password, however many IPs it comes from. |
 | Login | client IP | 30 POSTs per hour | Stops one IP trying many accounts, with room for a shared network. |
+| Password reset | typed email (trimmed, lower-cased) | 3 POSTs per hour | Stops someone flooding one inbox with reset emails. |
+| Password reset | client IP | 10 POSTs per hour | Stops one IP sending resets to many addresses. |
+
+The reset limits apply whether or not the email has an account, so hitting one reveals nothing. The link page itself isn't limited: its token is signed, so guessing one isn't practical.
 
 Known tradeoffs of the login limits:
 
@@ -103,6 +137,8 @@ Limitations to fix before production:
 - `LogoutTests`: a GET shows the button and doesn't log out; a POST logs out, redirects to the login page and shows the message; a signed-out POST shows no message; a POST without a CSRF token gets 403; PUT gets 405. A signed-in user is simulated by patching `django.contrib.auth.get_user`, which the auth middleware calls, and `auth_logout` is mocked.
 - `NavTests`: the nav's signed-out links, and the signed-in name and logout form.
 - `LoginTests`: the form label, the generic error, a good login redirecting, safe and unsafe `next`, the 6th try for one account and the 31st from one IP returning 429. `authenticate` and Django's `auth_login` are mocked.
+- `PasswordResetRequestTests`: a known email gets one message whose link matches `password_reset_confirm` and carries a valid token; an unknown email gets the same redirect and no message; the 4th request for one email and the 11th from one IP return 429; the timeout is 1 hour; the login page links to the reset page. `PasswordResetForm.get_users` is mocked.
+- `PasswordResetConfirmTests`: a malformed link shows the invalid page; a good link moves to `set-password`, rejects mismatched passwords, then saves the new password and goes to the login page with the message. Sessions use signed cookies here and `get_user` and `User.save` are mocked, so no database is needed.
 - `PasswordHashingTests`: new hashes start with `argon2$` and verify.
 
 These use `SimpleTestCase`, so they need no MongoDB and run in CI. Run them from `backend/`:
@@ -111,7 +147,7 @@ These use `SimpleTestCase`, so they need no MongoDB and run in CI. Run them from
 python manage.py test accounts --settings=config.settings_ci --verbosity 2
 ```
 
-`MongoDBSignupTests` runs against a real MongoDB: signup creates the user with an Argon2 hash and signs them in; the same email in different case is rejected; login works with the username and with the email in different case, while a wrong password or an inactive account doesn't; and logout needs a POST, clears the session and shows its message. It is skipped unless `RUN_MONGODB_TESTS=1`, like `dialogue/test_profiles.py`. With `config.settings_ci` it uses `mongodb://127.0.0.1:27017`, so a throwaway local server works:
+`MongoDBSignupTests` runs against a real MongoDB: signup creates the user with an Argon2 hash and signs them in; the same email in different case is rejected; login works with the username and with the email in different case, while a wrong password or an inactive account doesn't; logout needs a POST, clears the session and shows its message; and a full password reset by email works, the old password stops working, and the used link is refused. It is skipped unless `RUN_MONGODB_TESTS=1`, like `dialogue/test_profiles.py`. With `config.settings_ci` it uses `mongodb://127.0.0.1:27017`, so a throwaway local server works:
 
 ```sh
 podman run -d --rm --name accounts-test-mongo -p 127.0.0.1:27017:27017 docker.io/library/mongo:8.0
