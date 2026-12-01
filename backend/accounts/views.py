@@ -1,3 +1,5 @@
+import logging
+
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
@@ -10,6 +12,7 @@ from django.contrib.auth.views import (
     PasswordResetDoneView,
     PasswordResetView,
 )
+from django.core.exceptions import ImproperlyConfigured
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
@@ -19,6 +22,8 @@ from django_ratelimit.decorators import ratelimit
 from . import api_keys
 from .forms import ApiKeyForm, LoginForm, SignupForm
 from .models import AnthropicKey
+
+logger = logging.getLogger(__name__)
 
 
 def get_saved_key(user):
@@ -44,9 +49,17 @@ def home_view(request):
         form = ApiKeyForm(request.POST)
         if form.is_valid():
             key = form.cleaned_data['api_key']
+            try:
+                encrypted_key = api_keys.encrypt(key)
+            except ImproperlyConfigured as error:
+                # A form error rather than a 500, so no error page (which shows
+                # the key when DEBUG is on) is ever produced for it.
+                logger.error("Couldn't save an API key: %s", error)
+                form.add_error(None, "Saving API keys isn't set up on this server yet.")
+                return _account_page(request, form, status=503)
             AnthropicKey.objects.update_or_create(
                 user=request.user,
-                defaults={'encrypted_key': api_keys.encrypt(key), 'last_four': key[-4:]},
+                defaults={'encrypted_key': encrypted_key, 'last_four': key[-4:]},
             )
             messages.info(request, 'API key saved.')
             return redirect('accounts:home')

@@ -27,6 +27,7 @@ class KeyCheckUnavailable(Exception):
     """Anthropic couldn't be reached, so the key wasn't checked."""
 
 
+@sensitive_variables()
 def _fernet():
     secret = settings.API_KEY_ENCRYPTION_KEY
     if not secret:
@@ -34,7 +35,14 @@ def _fernet():
             f'API_KEY_ENCRYPTION_KEY is not set. Generate one with {GENERATE_COMMAND} '
             'and add it to .env.'
         )
-    return Fernet(secret)
+    try:
+        return Fernet(secret)
+    except (TypeError, ValueError):
+        # The message leaves the setting's value out.
+        raise ImproperlyConfigured(
+            "API_KEY_ENCRYPTION_KEY isn't a valid Fernet key. Generate one with "
+            f'{GENERATE_COMMAND} and put it in .env.'
+        ) from None
 
 
 @sensitive_variables()
