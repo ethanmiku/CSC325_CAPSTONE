@@ -8,6 +8,7 @@ from django.core.cache import cache
 from django.test import SimpleTestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 
+from .backends import UsernameOrEmailBackend
 from .forms import SignupForm
 
 RUN_MONGODB_TESTS = os.environ.get('RUN_MONGODB_TESTS') == '1'
@@ -144,6 +145,140 @@ class SignupTests(SimpleTestCase):
         self.assertEqual(self.client.get(self.url).status_code, 200)
 
 
+PASSWORD = 'blackwood-manor-42'
+PASSWORD_HASH = make_password(PASSWORD)
+
+
+def make_user(username='detective', email='detective@example.com', is_active=True):
+    return User(username=username, email=email, password=PASSWORD_HASH, is_active=is_active)
+
+
+def fake_user_lookups(*users):
+    # Stands in for User.objects.filter() with the two lookups the backend makes.
+    def filter(**kwargs):
+        if 'username' in kwargs:
+            return [u for u in users if u.username == kwargs['username']]
+        email = kwargs['email__iexact'].lower()
+        return [u for u in users if u.email.lower() == email]
+
+    manager = patch('accounts.backends.User.objects')
+    return manager, filter
+
+
+class UsernameOrEmailBackendTests(SimpleTestCase):
+    def authenticate(self, users, username, password=PASSWORD):
+        manager, filter = fake_user_lookups(*users)
+        with manager as objects:
+            objects.filter.side_effect = filter
+            return UsernameOrEmailBackend().authenticate(None, username=username, password=password)
+
+    def test_username_logs_in(self):
+        user = make_user()
+        self.assertIs(self.authenticate([user], 'detective'), user)
+
+    def test_email_logs_in_ignoring_case(self):
+        user = make_user()
+        self.assertIs(self.authenticate([user], ' DETECTIVE@Example.com '), user)
+
+    def test_username_is_tried_before_email(self):
+        by_email = make_user(username='someone', email='a@b.com')
+        by_name = make_user(username='a@b.com', email='other@example.com')
+        self.assertIs(self.authenticate([by_email, by_name], 'a@b.com'), by_name)
+
+    def test_wrong_password_fails(self):
+        self.assertIsNone(self.authenticate([make_user()], 'detective', 'wrong-password'))
+
+    def test_inactive_user_fails(self):
+        self.assertIsNone(self.authenticate([make_user(is_active=False)], 'detective'))
+
+    def test_email_shared_by_two_accounts_fails(self):
+        users = [make_user(username='one'), make_user(username='two')]
+        self.assertIsNone(self.authenticate(users, 'detective@example.com'))
+
+    def test_unknown_account_fails_but_still_hashes(self):
+        with patch.object(User, 'set_password') as set_password:
+            self.assertIsNone(self.authenticate([], 'nobody'))
+        set_password.assert_called_once_with(PASSWORD)
+
+    def test_missing_credentials_fail(self):
+        self.assertIsNone(UsernameOrEmailBackend().authenticate(None, username=None, password=PASSWORD))
+        self.assertIsNone(UsernameOrEmailBackend().authenticate(None, username='detective', password=None))
+
+
+@override_settings(CACHES=TEST_CACHES)
+@patch('django.contrib.auth.views.auth_login')
+@patch('django.contrib.auth.forms.authenticate', return_value=None)
+class LoginTests(SimpleTestCase):
+    url = '/accounts/login/'
+
+    def setUp(self):
+        cache.clear()
+
+    def post(self, username='detective', password=PASSWORD, url=None, **extra):
+        return self.client.post(url or self.url, {'username': username, 'password': password, **extra})
+
+    def test_form_asks_for_username_or_email(self, authenticate, auth_login):
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'Username or email')
+        self.assertContains(response, 'csrfmiddlewaretoken')
+
+    def test_bad_credentials_show_generic_error(self, authenticate, auth_login):
+        response = self.post(password='wrong-password')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Please enter a correct username and password.')
+        auth_login.assert_not_called()
+
+    def test_good_credentials_log_in_and_redirect(self, authenticate, auth_login):
+        user = make_user()
+        authenticate.return_value = user
+
+        response = self.post()
+
+        self.assertRedirects(response, '/accounts/', fetch_redirect_response=False)
+        self.assertIs(auth_login.call_args.args[1], user)
+
+    def test_safe_next_is_followed(self, authenticate, auth_login):
+        authenticate.return_value = make_user()
+
+        response = self.post(url=self.url + '?next=/accounts/signup/')
+
+        self.assertRedirects(response, '/accounts/signup/', fetch_redirect_response=False)
+
+    def test_next_to_another_site_is_ignored(self, authenticate, auth_login):
+        authenticate.return_value = make_user()
+
+        response = self.post(url=self.url + '?next=https://evil.example/')
+
+        self.assertRedirects(response, '/accounts/', fetch_redirect_response=False)
+
+    def test_sixth_try_for_one_account_is_limited(self, authenticate, auth_login):
+        for attempt in range(5):
+            with self.subTest(attempt=attempt):
+                self.assertEqual(self.post(password='wrong-password').status_code, 200)
+
+        # Case and spaces don't start a new count.
+        response = self.post(username=' Detective ')
+
+        self.assertContains(response, 'Too many login attempts.', status_code=429)
+        self.assertEqual(authenticate.call_count, 5)
+        auth_login.assert_not_called()
+        # Other accounts and viewing the form are unaffected.
+        self.assertEqual(self.post(username='inspector').status_code, 200)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+
+    def test_thirty_first_try_from_one_ip_is_limited(self, authenticate, auth_login):
+        for attempt in range(30):
+            with self.subTest(attempt=attempt):
+                self.assertEqual(self.post(username=f'player{attempt}').status_code, 200)
+
+        response = self.post(username='someone-new')
+
+        self.assertContains(response, 'Too many login attempts.', status_code=429)
+        self.assertEqual(authenticate.call_count, 30)
+
+
 class PasswordHashingTests(SimpleTestCase):
     def test_new_passwords_use_argon2(self):
         hashed = make_password('blackwood-manor-42')
@@ -181,3 +316,29 @@ class MongoDBSignupTests(TransactionTestCase):
 
         self.assertContains(response, 'An account with this email already exists.')
         self.assertEqual(User.objects.count(), 1)
+
+    def test_log_in_with_username_or_email(self):
+        self.client.post('/accounts/signup/', signup_data())
+        user = User.objects.get(username='detective')
+
+        for identifier in ('detective', 'DETECTIVE@Example.com'):
+            with self.subTest(identifier=identifier):
+                self.client.logout()
+                response = self.client.post('/accounts/login/', {
+                    'username': identifier, 'password': 'blackwood-manor-42'})
+
+                self.assertRedirects(response, '/accounts/', fetch_redirect_response=False)
+                self.assertEqual(self.client.session['_auth_user_id'], str(user.pk))
+
+        self.client.logout()
+        response = self.client.post('/accounts/login/', {
+            'username': 'detective', 'password': 'wrong-password'})
+        self.assertContains(response, 'Please enter a correct username and password.')
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+        user.is_active = False
+        user.save()
+        response = self.client.post('/accounts/login/', {
+            'username': 'detective', 'password': 'blackwood-manor-42'})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('_auth_user_id', self.client.session)
