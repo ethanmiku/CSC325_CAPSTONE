@@ -123,6 +123,10 @@ PASSWORD_HASHERS = [
     'django.contrib.auth.hashers.ScryptPasswordHasher',
 ]
 
+# Replaces ModelBackend rather than adding to it: with more than one backend,
+# login(request, user) after signup would need an explicit backend argument.
+AUTHENTICATION_BACKENDS = ['accounts.backends.UsernameOrEmailBackend']
+
 
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
