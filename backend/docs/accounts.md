@@ -89,13 +89,15 @@ About the link:
 
 Saving a key (`ApiKeyForm`):
 
-1. The value is trimmed and must start with `sk-ant-`. Anything else gets a form error without contacting Anthropic.
+1. The value is trimmed and must start with `sk-ant-`, be at most 512 characters, and contain no spaces, tabs, newlines or other control characters. Anything else gets a form error without contacting Anthropic. 512 is a generous bound of our own, not Anthropic's key format; it keeps oversized input away from the SDK.
 2. `accounts.api_keys.check_with_anthropic` lists one model with the key (`GET /v1/models?limit=1`), which uses no tokens. A 401 or 403 shows "Anthropic didn't accept that key." Any other failure (rate limit, server error, no network) shows "Couldn't reach Anthropic to check the key. Try again." Nothing is saved in either case, and the SDK's error text is never shown or passed along.
 3. On success the key is encrypted and saved with `update_or_create`, so each player has at most one. The page shows "API key saved."
 
 If `API_KEY_ENCRYPTION_KEY` is missing or invalid at step 3, the page shows "Saving API keys isn't set up on this server yet." with status 503, saves nothing, and logs the configuration problem (without the key) to `accounts.views`.
 
 Saves are limited to **5 POSTs per hour per user**. Each save makes a call to Anthropic, and without a limit the page could be used to test whether stolen keys work. The 6th gets status 429 and "Too many attempts. Try again later." and makes no call.
+
+The account page and the change password page are marked `@never_cache` (`Cache-Control: max-age=0, no-cache, no-store, must-revalidate, private`), error responses included, so a browser or proxy doesn't keep a copy of a signed-in page.
 
 **Remove key** posts to `/accounts/api-key/remove/`. It's POST only, CSRF-protected and requires sign-in. GET gets 405. It deletes the player's key and shows "API key removed."
 
@@ -134,6 +136,7 @@ What hides it:
 - `home_view` is marked `@sensitive_post_parameters('api_key')` and `@sensitive_variables('key')`; `ApiKeyForm.clean_api_key` is marked `@sensitive_variables('key')`.
 - `encrypt`, `decrypt`, `_fernet`, `check_with_anthropic` and `AnthropicKey.get_api_key` are marked `@sensitive_variables()`, which hides all their variables and those of every function they call, including the Anthropic SDK and httpx frames that hold the key in request headers.
 - `dialogue.services.generate_reply` is marked the same way for the server's `ANTHROPIC_API_KEY`.
+- Passwords: `signup_view` is marked `@sensitive_post_parameters('password1', 'password2')`, and `login_view` and `admin_login_view` `@sensitive_post_parameters('password')`, each as the outermost decorator so the rate-limit wrapper is covered too. Django's own `LoginView`, `PasswordChangeView` and `PasswordResetConfirmView` mark their passwords only once they run, so without this a failure before that (a database error during signup, the cache failing in the rate limit) put the plaintext password in the report.
 
 **Django only applies this when `DEBUG` is False.** With `DJANGO_DEBUG=True` (the default in `SETUP_MAC.md` and `SETUP_WIN.md`) the yellow page still shows everything, including a submitted key. That's acceptable on a developer's own machine; never run a shared or public server with `DJANGO_DEBUG=True`. The common trigger on a dev machine, a missing `API_KEY_ENCRYPTION_KEY`, is a form error rather than a 500, so it doesn't produce the page at all.
 
@@ -178,6 +181,9 @@ Django has no rate limiting of its own. Signup, login, the reset request page an
 | Password reset | typed email (trimmed, lower-cased) | 3 POSTs per hour | Stops someone flooding one inbox with reset emails. |
 | Password reset | client IP | 10 POSTs per hour | Stops one IP sending resets to many addresses. |
 | Save API key | signed-in user | 5 POSTs per hour | Each save calls Anthropic; stops the page being used to test stolen keys. |
+| Admin login | same as Login, same counters | same as Login | Without it, `/admin/login/` was a way around the login limits. |
+
+`/admin/login/` is routed to `accounts.views.admin_login_view` in `config/urls.py`, ahead of `admin.site.urls`. It applies the login limits with the same `group` (`LOGIN_LIMIT_GROUP`) as `login_view` and then hands over to `admin.site.login`, so tries on either page count toward one allowance. When limited it returns a plain-text 429.
 
 The reset limits apply whether or not the email has an account, so hitting one reveals nothing. The link page itself isn't limited: its token is signed, so guessing one isn't practical.
 
@@ -192,22 +198,33 @@ Limitations to fix before production:
 - **The counts live in Django's cache.** No `CACHES` is configured, so that's the default per-process `LocMemCache`: each server process counts separately and counts reset on restart. Production should use a shared cache such as Redis. For that reason `django_ratelimit` is not in `INSTALLED_APPS`: its system check fails on `LocMemCache` (`django_ratelimit.E003`), which would fail `manage.py check` in CI. The decorator works without it. Add it once a shared cache is configured.
 - **Behind a reverse proxy** (Cloudflare, a tunnel, nginx) `REMOTE_ADDR` is the proxy's address, so every visitor would share one limit. The key must then use the forwarded client IP. Decide this when hosting is chosen.
 
+## Security review fixes
+
+A security review of this PR found the following; each is fixed here and described in the section named:
+
+- Passwords could appear in Django's error reports for signup and login (Error reports).
+- `/admin/login/` wasn't covered by the login rate limits (Rate limits).
+- An API key had no length bound and could contain whitespace or control characters (Account page).
+- The account and change password pages didn't tell browsers and proxies not to cache them (Account page).
+- Tests added for signed-out and CSRF-less saves, another user's id in the form, tampered ciphertext, and MongoDB refusing a second key record (Tests).
+
 ## Tests
 
 `accounts/tests.py`:
 
 - `AccountPageTests`: each URL name resolves to the path above, each signed-out page returns 200 with its template, and the account page redirects signed-out visitors to login.
-- `ApiKeyStorageTests`: encryption round-trips and hides the key; the model decrypts it; a missing `API_KEY_ENCRYPTION_KEY` gives a clear error, and a malformed one gives one without its value; the startup check returns W001, E001 or nothing.
+- `ApiKeyStorageTests`: encryption round-trips and hides the key; the model decrypts it; a missing `API_KEY_ENCRYPTION_KEY` gives a clear error, and a malformed one gives one without its value; the startup check returns W001, E001 or nothing; tampered ciphertext, or ciphertext from another server's key, raises `InvalidToken`.
 - `AnthropicKeyCheckTests`: the real SDK, pointed at a mock transport, sends `GET /v1/models?limit=1` with the key; 401 and 403 mean rejected; 429, 500 and network failures mean unavailable; no error text comes through.
-- `ErrorReportTests`: Django's error report (HTML and text) for a database error while saving a key, and for an unexpected failure inside the SDK, doesn't contain the key. The SDK test also checks that with `DEBUG` on the key *is* in the report, which shows the test reaches a frame that holds it. `dialogue/test_api.py` has the same test for `generate_reply`.
-- `AccountPageViewTests`: no key saved, a saved key shown only by its last four, a key without `sk-ant-`, rejected and unchecked keys not saved, a valid key saved encrypted, a missing or malformed encryption key giving a 503 form error and saving nothing, and the 6th save in an hour returning 429. `get_saved_key`, `check_with_anthropic` and `AnthropicKey.objects` are mocked.
-- `ApiKeyRemoveTests`: POST removes, GET gets 405, a POST without a CSRF token gets 403, and signed-out visitors go to login.
+- `ErrorReportTests`: Django's error report (HTML and text) for a database error while saving a key, and for an unexpected failure inside the SDK, doesn't contain the key. A database error during signup doesn't show either password, and the cache failing inside the login rate limit doesn't show the login password. Those passwords are module constants (`SIGNUP_PASSWORD_1`, `SIGNUP_PASSWORD_2`) at the top of the file, because the report quotes the source lines around each frame and would show a literal written in the test. The SDK test also checks that with `DEBUG` on the key *is* in the report, which shows the test reaches a frame that holds it. `dialogue/test_api.py` has the same test for `generate_reply`.
+- `AccountPageViewTests`: no key saved, a saved key shown only by its last four, a key without `sk-ant-`, rejected and unchecked keys not saved, a valid key saved encrypted, a missing or malformed encryption key giving a 503 form error and saving nothing, the 6th save in an hour returning 429, an over-long key or one with a space, tab, newline, control or null character rejected without calling Anthropic or saving, a 512-character key accepted, a signed-out save going to login with no call or save, a save without a CSRF token getting 403, a `user`, `user_id` or `pk` field in the form being ignored (the save is always for the signed-in user), and the account and change password pages carrying `no-store`. `get_saved_key`, `check_with_anthropic` and `AnthropicKey.objects` are mocked.
+- `ApiKeyRemoveTests`: POST removes, GET gets 405, a POST without a CSRF token gets 403, signed-out visitors go to login, and another user's id in the form is ignored.
 - `PasswordChangeTests`: login required, and the form asks for the current password and the new one twice.
 - `SignupTests`: the form's fields, mismatched passwords, missing email, duplicate email, a valid signup logging in and redirecting, and the 21st POST in an hour returning 429. Username and email lookups are mocked by patching `QuerySet.exists`, and `SignupForm.save` and `login` are mocked, so no database is needed.
 - `UsernameOrEmailBackendTests`: username, email ignoring case, username tried before email, wrong password, inactive user, an email shared by two accounts, an unknown account still running the hasher. `User.objects` is patched with a fake lookup.
 - `LogoutTests`: a GET shows the button and doesn't log out; a POST logs out, redirects to the login page and shows the message; a signed-out POST shows no message; a POST without a CSRF token gets 403; PUT gets 405. A signed-in user is simulated by patching `django.contrib.auth.get_user`, which the auth middleware calls, and `auth_logout` is mocked.
 - `NavTests`: the nav's signed-out links, and the signed-in name and logout form.
 - `LoginTests`: the form label, the generic error, a good login redirecting, safe and unsafe `next`, the 6th try for one account and the 31st from one IP returning 429. `authenticate` and Django's `auth_login` are mocked.
+- `AdminLoginLimitTests`: `admin:login` resolves to the rate-limited view and loads, the 6th admin login try for one account returns 429, and tries on `/accounts/login/` count toward the admin limit and the reverse.
 - `PasswordResetRequestTests`: a known email gets one message whose link matches `password_reset_confirm` and carries a valid token; an unknown email gets the same redirect and no message; the 4th request for one email and the 11th from one IP return 429; the timeout is 1 hour; the login page links to the reset page. `PasswordResetForm.get_users` is mocked.
 - `PasswordResetConfirmTests`: a malformed link shows the invalid page; a good link moves to `set-password`, rejects mismatched passwords, then saves the new password and goes to the login page with the message. Sessions use signed cookies here and `get_user` and `User.save` are mocked, so no database is needed.
 - `PasswordHashingTests`: new hashes start with `argon2$` and verify.
@@ -218,7 +235,7 @@ These use `SimpleTestCase`, so they need no MongoDB and run in CI. Run them from
 python manage.py test accounts --settings=config.settings_ci --verbosity 2
 ```
 
-`MongoDBSignupTests` runs against a real MongoDB: signup creates the user with an Argon2 hash and signs them in; the same email in different case is rejected; login works with the username and with the email in different case, while a wrong password or an inactive account doesn't; logout needs a POST, clears the session and shows its message; a full password reset by email works, the old password stops working, and the used link is refused; an API key is saved encrypted, replaced (still one record) and removed; and change password keeps the player signed in while the old password stops working. It is skipped unless `RUN_MONGODB_TESTS=1`, like `dialogue/test_profiles.py`. With `config.settings_ci` it uses `mongodb://127.0.0.1:27017`, so a throwaway local server works:
+`MongoDBSignupTests` runs against a real MongoDB: signup creates the user with an Argon2 hash and signs them in; the same email in different case is rejected; login works with the username and with the email in different case, while a wrong password or an inactive account doesn't; logout needs a POST, clears the session and shows its message; a full password reset by email works, the old password stops working, and the used link is refused; an API key is saved encrypted, replaced (still one record) and removed; the database refuses a second key record for one user (`IntegrityError`, from the `OneToOneField`'s unique index); and change password keeps the player signed in while the old password stops working. It is skipped unless `RUN_MONGODB_TESTS=1`, like `dialogue/test_profiles.py`. With `config.settings_ci` it uses `mongodb://127.0.0.1:27017`, so a throwaway local server works:
 
 ```sh
 podman run -d --rm --name accounts-test-mongo -p 127.0.0.1:27017:27017 docker.io/library/mongo:8.0
