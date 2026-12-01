@@ -22,14 +22,15 @@ The names follow Django's own auth views (`login`, `logout`, `password_reset`), 
 
 ## Current state
 
-Signup and login work. Logout and password reset are still placeholders that render a template extending `accounts/base.html`, which links the pages together. The pages are plain HTML with no styling yet.
+Signup, login and logout work. Password reset is still a placeholder. Every page extends `accounts/base.html`, which holds the nav and shows any Django messages. The pages are plain HTML with no styling yet.
+
+The nav follows sign-in state. Signed out, it links to Log in, Sign up and Reset password. Signed in, it shows "Signed in as <name>", an Account link and a Log out button.
 
 `/accounts/` shows who is signed in, or links to log in and sign up. Signup and login send people there.
 
 When the remaining pages are built:
 
 - Use the built-in `User` model, registered through `config.apps.MongoAuthConfig`, rather than adding a custom one.
-- Make logout act only on POST, as Django's `LogoutView` does, so a link or prefetch can't sign someone out.
 
 ## Signup
 
@@ -51,6 +52,15 @@ Google sign-in is left for later. It would mean adding `django-allauth` and Djan
 - **No hints.** A wrong password and an unknown account get the same message ("Please enter a correct username and password…"), and the backend runs the password hasher even when no account matches, as Django's `ModelBackend` does, so response time doesn't reveal which accounts exist.
 - **Where it goes after.** `LOGIN_REDIRECT_URL` is `accounts:home`. A `?next=` on the login URL is followed only if it points at this site; anything else falls back to `/accounts/`. Someone already signed in who opens the login page is sent straight on (`redirect_authenticated_user`).
 - **One backend.** `AUTHENTICATION_BACKENDS` lists only `UsernameOrEmailBackend`, which replaces Django's `ModelBackend` rather than adding to it. With two backends, the `login(request, user)` call after signup would need an explicit `backend=` argument. It subclasses `ModelBackend`, so permissions and the `/admin/` login keep working.
+
+## Logout
+
+- **POST only.** Only a POST to `/accounts/logout/` logs someone out, so a link, an image tag on another site, or a browser preloading pages can't do it. The POST needs a CSRF token like any other form here.
+- **The button.** It's a small form in the nav, so it works from every page.
+- **GET.** A GET to `/accounts/logout/` shows a "Log out of <name>?" page with the same button, or "You are not signed in". It never logs out. Other methods get 405.
+- **What it runs.** The POST is handled by `_LogoutPost`, a subclass of Django's `LogoutView`, which runs `auth_logout` (clearing the session) and redirects to the login page.
+- **The message.** If someone was signed in, it adds "You have been logged out." through Django's messages framework. The message is stored in a cookie, so it survives the cleared session, and `base.html` shows it on the login page.
+- **Why `next_page`.** The redirect is set as `next_page` on the view, not as the `LOGOUT_REDIRECT_URL` setting, so logging out of `/admin/` still shows the admin's own page.
 
 ## Passwords and rate limiting
 
@@ -90,6 +100,8 @@ Limitations to fix before production:
 - `AccountPageTests`: each URL name resolves to the path above and each page returns 200 with its template.
 - `SignupTests`: the form's fields, mismatched passwords, missing email, duplicate email, a valid signup logging in and redirecting, and the 21st POST in an hour returning 429. Username and email lookups are mocked by patching `QuerySet.exists`, and `SignupForm.save` and `login` are mocked, so no database is needed.
 - `UsernameOrEmailBackendTests`: username, email ignoring case, username tried before email, wrong password, inactive user, an email shared by two accounts, an unknown account still running the hasher. `User.objects` is patched with a fake lookup.
+- `LogoutTests`: a GET shows the button and doesn't log out; a POST logs out, redirects to the login page and shows the message; a signed-out POST shows no message; a POST without a CSRF token gets 403; PUT gets 405. A signed-in user is simulated by patching `django.contrib.auth.get_user`, which the auth middleware calls, and `auth_logout` is mocked.
+- `NavTests`: the nav's signed-out links, and the signed-in name and logout form.
 - `LoginTests`: the form label, the generic error, a good login redirecting, safe and unsafe `next`, the 6th try for one account and the 31st from one IP returning 429. `authenticate` and Django's `auth_login` are mocked.
 - `PasswordHashingTests`: new hashes start with `argon2$` and verify.
 
@@ -99,7 +111,7 @@ These use `SimpleTestCase`, so they need no MongoDB and run in CI. Run them from
 python manage.py test accounts --settings=config.settings_ci --verbosity 2
 ```
 
-`MongoDBSignupTests` runs against a real MongoDB: signup creates the user with an Argon2 hash and signs them in; the same email in different case is rejected; and login works with the username and with the email in different case, while a wrong password or an inactive account doesn't. It is skipped unless `RUN_MONGODB_TESTS=1`, like `dialogue/test_profiles.py`. With `config.settings_ci` it uses `mongodb://127.0.0.1:27017`, so a throwaway local server works:
+`MongoDBSignupTests` runs against a real MongoDB: signup creates the user with an Argon2 hash and signs them in; the same email in different case is rejected; login works with the username and with the email in different case, while a wrong password or an inactive account doesn't; and logout needs a POST, clears the session and shows its message. It is skipped unless `RUN_MONGODB_TESTS=1`, like `dialogue/test_profiles.py`. With `config.settings_ci` it uses `mongodb://127.0.0.1:27017`, so a throwaway local server works:
 
 ```sh
 podman run -d --rm --name accounts-test-mongo -p 127.0.0.1:27017:27017 docker.io/library/mongo:8.0
