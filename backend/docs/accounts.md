@@ -2,13 +2,15 @@
 
 Author: Claude Code (Anthropic), working with Sean Wallace.
 
-The `accounts` Django app serves the web pages for account management: signing in, creating an account, signing out and resetting a password. These pages are separate from the JSON API under `/api/` that the game uses.
+The `accounts` Django app is the website players use to create an account and store their own Anthropic API key. The game only opens these pages; it doesn't sign in itself. They are separate from the JSON API under `/api/`.
 
 ## URLs
 
 | URL | URL name | Template |
 | --- | --- | --- |
 | `/accounts/` | `accounts:home` | `accounts/home.html` |
+| `/accounts/api-key/remove/` | `accounts:api_key_remove` | (POST only, redirects) |
+| `/accounts/password/` | `accounts:password_change` | `accounts/password_change.html` |
 | `/accounts/login/` | `accounts:login` | `accounts/login.html` |
 | `/accounts/signup/` | `accounts:signup` | `accounts/signup.html` |
 | `/accounts/logout/` | `accounts:logout` | `accounts/logout.html` |
@@ -24,11 +26,11 @@ The names follow Django's own auth views (`login`, `logout`, `password_reset`), 
 
 ## Current state
 
-Signup, login, logout and password reset work. Every page extends `accounts/base.html`, which holds the nav and shows any Django messages. The pages are plain HTML with no styling yet.
+Signup, login, logout, password reset, the account page (API key) and change password work. Every page extends `accounts/base.html`, which holds the nav and shows any Django messages. The pages are plain HTML with no styling yet.
 
 The nav follows sign-in state. Signed out, it links to Log in, Sign up and Reset password. Signed in, it shows "Signed in as <name>", an Account link and a Log out button.
 
-`/accounts/` shows who is signed in, or links to log in and sign up. Signup and login send people there.
+`/accounts/` is the account page. It requires sign-in, and signup and login send people there.
 
 All of it uses the built-in `User` model, registered through `config.apps.MongoAuthConfig`. Keep it that way rather than adding a custom model.
 
@@ -77,6 +79,51 @@ About the link:
 - **How long it works.** `PASSWORD_RESET_TIMEOUT` is 1 hour (Django's default is 3 days). The link also stops working once it has been used, once the password changes another way, or once the user logs in, because Django's token is signed over the password hash and `last_login`. An invalid link shows "This reset link is invalid, has expired or was already used." and a link to request a new one.
 - **Its address.** The link uses the host and scheme of the request that asked for it. `ALLOWED_HOSTS` stops a forged `Host` header from pointing the link elsewhere. When deployed behind a proxy, set `ALLOWED_HOSTS` and `SECURE_PROXY_SSL_HEADER` correctly, or links will start with `http://`.
 
+## Account page
+
+`/accounts/` (`home_view`) requires sign-in; signed-out visitors go to the login page and come back afterwards. It shows:
+
+- **"Signed in as <name>."**
+- **API key.** If one is saved: "Saved key: sk-ant-…abcd (updated <date> UTC)", a **Remove key** button and a **Replace key** form. If not: "No API key saved." and a **Save key** form. The field is a password input, so the key is never echoed back into the page.
+- **Password.** A **Change password** link.
+
+Saving a key (`ApiKeyForm`):
+
+1. The value is trimmed and must start with `sk-ant-`. Anything else gets a form error without contacting Anthropic.
+2. `accounts.api_keys.check_with_anthropic` lists one model with the key (`GET /v1/models?limit=1`), which uses no tokens. A 401 or 403 shows "Anthropic didn't accept that key." Any other failure (rate limit, server error, no network) shows "Couldn't reach Anthropic to check the key. Try again." Nothing is saved in either case, and the SDK's error text is never shown or passed along.
+3. On success the key is encrypted and saved with `update_or_create`, so each player has at most one. The page shows "API key saved."
+
+Saves are limited to **5 POSTs per hour per user**. Each save makes a call to Anthropic, and without a limit the page could be used to test whether stolen keys work. The 6th gets status 429 and "Too many attempts. Try again later." and makes no call.
+
+**Remove key** posts to `/accounts/api-key/remove/`. It's POST only, CSRF-protected and requires sign-in. GET gets 405. It deletes the player's key and shows "API key removed."
+
+### Change password vs. forgot password
+
+- **Change password** (`/accounts/password/`, `_PasswordChange`, a subclass of `PasswordChangeView`) is for a signed-in player. It asks for the current password and the new one twice, runs `AUTH_PASSWORD_VALIDATORS`, keeps the player signed in, and returns to the account page with "Your password has been changed." No email is involved.
+- **Forgot password** (the email link, below) is for someone who can't sign in. It's linked from the login page.
+
+## API key storage
+
+`accounts.models.AnthropicKey` holds one key per user (`OneToOneField`, `related_name='anthropic_key'`) in the `accounts_anthropickey` collection:
+
+| Field | Holds |
+| --- | --- |
+| `encrypted_key` | the key, encrypted with Fernet (AES with an HMAC) |
+| `last_four` | the last 4 characters, the only part ever shown |
+| `updated_at` | when it was last saved |
+
+Encryption is in `accounts/api_keys.py` (`encrypt`, `decrypt`), keyed by the `API_KEY_ENCRYPTION_KEY` setting from `.env`:
+
+- Generate it once per environment with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
+- A copy of the database alone doesn't reveal anyone's API key. Someone who has both the database and `.env` can still decrypt them, so keep `.env` out of backups you share.
+- If the setting is lost or changed, saved keys can't be decrypted, and players have to enter them again.
+- It isn't required at startup, so existing setups keep working. Saving or reading a key without it raises `ImproperlyConfigured` with the command above.
+- `config/settings_ci.py` generates a fresh one for each test run.
+
+The full key is never rendered, logged or returned by the website. `AnthropicKey.get_api_key()` returns the decrypted key, ready for the dialogue endpoint. That endpoint still uses the server-wide `ANTHROPIC_API_KEY` and doesn't yet know which player is talking; connecting the two is separate work.
+
+It needs `cryptography` (pinned in `requirements.txt`; its dependency `cffi` was already there). The model's migration is `accounts/migrations/0001_initial.py`. Run `python manage.py migrate` after pulling.
+
 ## Email
 
 `config/settings.py` prints email to the console (the `runserver` terminal) unless `EMAIL_HOST` is set. Setting it switches to SMTP with no code change. The variables, all read from `.env`:
@@ -90,7 +137,7 @@ About the link:
 | `EMAIL_USE_TLS` | `True` | STARTTLS on the connection |
 | `DEFAULT_FROM_EMAIL` | `Blackwood Manor <noreply@localhost>` | The sender address |
 
-These should also be listed in `backend/.env.example`, which this change didn't edit. `config/settings_ci.py` forces `EMAIL_HOST` to empty so a local `.env` can't make tests send real mail; Django's test runner also swaps in its in-memory backend (`django.core.mail.outbox`).
+These, and `API_KEY_ENCRYPTION_KEY` above, should also be listed in `backend/.env.example`, which these changes didn't edit. `config/settings_ci.py` forces `EMAIL_HOST` to empty so a local `.env` can't make tests send real mail; Django's test runner also swaps in its in-memory backend (`django.core.mail.outbox`).
 
 ## Passwords and rate limiting
 
@@ -104,7 +151,7 @@ It needs `argon2-cffi` (and its dependencies `argon2-cffi-bindings`, `cffi` and 
 
 ### Rate limits
 
-Django has no rate limiting of its own. Signup, login and the reset request page use `django-ratelimit` with `block=False`. When a limit is hit, the view skips the work and re-renders the form with status 429 and a "Too many … attempts. Try again later." message. Viewing a form (GET) is never limited.
+Django has no rate limiting of its own. Signup, login, the reset request page and saving an API key use `django-ratelimit` with `block=False`. When a limit is hit, the view skips the work and re-renders the form with status 429 and a "Too many … attempts. Try again later." message. Viewing a form (GET) is never limited.
 
 | Page | Key | Limit | Why |
 | --- | --- | --- | --- |
@@ -113,6 +160,7 @@ Django has no rate limiting of its own. Signup, login and the reset request page
 | Login | client IP | 30 POSTs per hour | Stops one IP trying many accounts, with room for a shared network. |
 | Password reset | typed email (trimmed, lower-cased) | 3 POSTs per hour | Stops someone flooding one inbox with reset emails. |
 | Password reset | client IP | 10 POSTs per hour | Stops one IP sending resets to many addresses. |
+| Save API key | signed-in user | 5 POSTs per hour | Each save calls Anthropic; stops the page being used to test stolen keys. |
 
 The reset limits apply whether or not the email has an account, so hitting one reveals nothing. The link page itself isn't limited: its token is signed, so guessing one isn't practical.
 
@@ -131,7 +179,12 @@ Limitations to fix before production:
 
 `accounts/tests.py`:
 
-- `AccountPageTests`: each URL name resolves to the path above and each page returns 200 with its template.
+- `AccountPageTests`: each URL name resolves to the path above, each signed-out page returns 200 with its template, and the account page redirects signed-out visitors to login.
+- `ApiKeyStorageTests`: encryption round-trips and hides the key; the model decrypts it; a missing `API_KEY_ENCRYPTION_KEY` gives a clear error.
+- `AnthropicKeyCheckTests`: the real SDK, pointed at a mock transport, sends `GET /v1/models?limit=1` with the key; 401 and 403 mean rejected; 429, 500 and network failures mean unavailable; no error text comes through.
+- `AccountPageViewTests`: no key saved, a saved key shown only by its last four, a key without `sk-ant-`, rejected and unchecked keys not saved, a valid key saved encrypted, and the 6th save in an hour returning 429. `get_saved_key`, `check_with_anthropic` and `AnthropicKey.objects` are mocked.
+- `ApiKeyRemoveTests`: POST removes, GET gets 405, a POST without a CSRF token gets 403, and signed-out visitors go to login.
+- `PasswordChangeTests`: login required, and the form asks for the current password and the new one twice.
 - `SignupTests`: the form's fields, mismatched passwords, missing email, duplicate email, a valid signup logging in and redirecting, and the 21st POST in an hour returning 429. Username and email lookups are mocked by patching `QuerySet.exists`, and `SignupForm.save` and `login` are mocked, so no database is needed.
 - `UsernameOrEmailBackendTests`: username, email ignoring case, username tried before email, wrong password, inactive user, an email shared by two accounts, an unknown account still running the hasher. `User.objects` is patched with a fake lookup.
 - `LogoutTests`: a GET shows the button and doesn't log out; a POST logs out, redirects to the login page and shows the message; a signed-out POST shows no message; a POST without a CSRF token gets 403; PUT gets 405. A signed-in user is simulated by patching `django.contrib.auth.get_user`, which the auth middleware calls, and `auth_logout` is mocked.
@@ -147,7 +200,7 @@ These use `SimpleTestCase`, so they need no MongoDB and run in CI. Run them from
 python manage.py test accounts --settings=config.settings_ci --verbosity 2
 ```
 
-`MongoDBSignupTests` runs against a real MongoDB: signup creates the user with an Argon2 hash and signs them in; the same email in different case is rejected; login works with the username and with the email in different case, while a wrong password or an inactive account doesn't; logout needs a POST, clears the session and shows its message; and a full password reset by email works, the old password stops working, and the used link is refused. It is skipped unless `RUN_MONGODB_TESTS=1`, like `dialogue/test_profiles.py`. With `config.settings_ci` it uses `mongodb://127.0.0.1:27017`, so a throwaway local server works:
+`MongoDBSignupTests` runs against a real MongoDB: signup creates the user with an Argon2 hash and signs them in; the same email in different case is rejected; login works with the username and with the email in different case, while a wrong password or an inactive account doesn't; logout needs a POST, clears the session and shows its message; a full password reset by email works, the old password stops working, and the used link is refused; an API key is saved encrypted, replaced (still one record) and removed; and change password keeps the player signed in while the old password stops working. It is skipped unless `RUN_MONGODB_TESTS=1`, like `dialogue/test_profiles.py`. With `config.settings_ci` it uses `mongodb://127.0.0.1:27017`, so a throwaway local server works:
 
 ```sh
 podman run -d --rm --name accounts-test-mongo -p 127.0.0.1:27017:27017 docker.io/library/mongo:8.0
