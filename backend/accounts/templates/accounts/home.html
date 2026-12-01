@@ -26,4 +26,7 @@
     <button type="submit">{% if saved_key %}Replace key{% else %}Save key{% endif %}</button>
 </form>
 <p>The key is checked with Anthropic before it's saved, stored encrypted, and never shown again in full.</p>
+
+<h2>Password</h2>
+<p><a href="{% url 'accounts:password_change' %}">Change password</a></p>
 {% endblock %}

@@ -5,6 +5,7 @@ from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.views import (
     LoginView,
     LogoutView,
+    PasswordChangeView,
     PasswordResetConfirmView,
     PasswordResetDoneView,
     PasswordResetView,
@@ -47,6 +48,21 @@ def home_view(request):
             return redirect('accounts:home')
         return _account_page(request, form)
     return _account_page(request, ApiKeyForm())
+
+
+class _PasswordChange(PasswordChangeView):
+    # Django requires login, asks for the current password and keeps the user
+    # signed in afterwards (update_session_auth_hash).
+    template_name = 'accounts/password_change.html'
+    success_url = reverse_lazy('accounts:home')
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.info(self.request, 'Your password has been changed.')
+        return response
+
+
+password_change_view = _PasswordChange.as_view()
 
 
 @require_http_methods(['POST'])
