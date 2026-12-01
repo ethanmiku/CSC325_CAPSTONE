@@ -22,15 +22,14 @@ The names follow Django's own auth views (`login`, `logout`, `password_reset`), 
 
 ## Current state
 
-Signup works. Login, logout and password reset are still placeholders that render a template extending `accounts/base.html`, which links the pages together. The pages are plain HTML with no styling yet.
+Signup and login work. Logout and password reset are still placeholders that render a template extending `accounts/base.html`, which links the pages together. The pages are plain HTML with no styling yet.
 
-`/accounts/` shows who is signed in, or links to log in and sign up. Signup sends people there after creating their account.
+`/accounts/` shows who is signed in, or links to log in and sign up. Signup and login send people there.
 
 When the remaining pages are built:
 
 - Use the built-in `User` model, registered through `config.apps.MongoAuthConfig`, rather than adding a custom one.
 - Make logout act only on POST, as Django's `LogoutView` does, so a link or prefetch can't sign someone out.
-- Add a lockout or rate limit on failed logins (see below); signup's limit doesn't cover login.
 
 ## Signup
 
@@ -44,6 +43,15 @@ On success the view saves the user, logs them in with `django.contrib.auth.login
 
 Google sign-in is left for later. It would mean adding `django-allauth` and Django's sites app, registering an OAuth client in Google Cloud Console with a redirect URL for each host, keeping the client secret in `.env`, and generating MongoDB-compatible migrations for allauth's models. Allauth links Google accounts to the same built-in `User`, so nothing here has to change for it.
 
+## Login
+
+`/accounts/login/` is Django's `LoginView` with `accounts.forms.LoginForm` (an `AuthenticationForm` whose first field is labelled "Username or email"), wrapped in the rate limits below.
+
+- **Username or email.** `accounts.backends.UsernameOrEmailBackend` tries an exact username match first, since usernames may contain `@`, then a case-insensitive email match. Email is unique only through the signup form's check, not the database, so if two accounts share an email that login fails rather than guessing. Inactive users are refused.
+- **No hints.** A wrong password and an unknown account get the same message ("Please enter a correct username and password…"), and the backend runs the password hasher even when no account matches, as Django's `ModelBackend` does, so response time doesn't reveal which accounts exist.
+- **Where it goes after.** `LOGIN_REDIRECT_URL` is `accounts:home`. A `?next=` on the login URL is followed only if it points at this site; anything else falls back to `/accounts/`. Someone already signed in who opens the login page is sent straight on (`redirect_authenticated_user`).
+- **One backend.** `AUTHENTICATION_BACKENDS` lists only `UsernameOrEmailBackend`, which replaces Django's `ModelBackend` rather than adding to it. With two backends, the `login(request, user)` call after signup would need an explicit `backend=` argument. It subclasses `ModelBackend`, so permissions and the `/admin/` login keep working.
+
 ## Passwords and rate limiting
 
 ### Argon2
@@ -54,15 +62,21 @@ The PBKDF2 and scrypt hashers stay in the list so any account created before thi
 
 It needs `argon2-cffi` (and its dependencies `argon2-cffi-bindings`, `cffi` and `pycparser`, pinned in `requirements.txt`).
 
-### Signup rate limit
+### Rate limits
 
-Django has no rate limiting of its own. Signup uses `django-ratelimit`:
+Django has no rate limiting of its own. Both pages use `django-ratelimit` with `block=False`. When a limit is hit, the view skips the work and re-renders the form with status 429 and a "Too many … attempts. Try again later." message. Viewing a form (GET) is never limited.
 
-```python
-@ratelimit(key='ip', rate='5/h', method='POST', block=False)
-```
+| Page | Key | Limit | Why |
+| --- | --- | --- | --- |
+| Signup | client IP | 20 POSTs per hour | Slows mass account creation. Not lower, because a class on one campus network shares one IP. |
+| Login | typed username or email (trimmed, lower-cased) | 5 POSTs per 15 minutes | Stops guessing one account's password, however many IPs it comes from. |
+| Login | client IP | 30 POSTs per hour | Stops one IP trying many accounts, with room for a shared network. |
 
-Each client IP gets 5 signup submissions per hour. After that the page returns status 429 with "Too many signup attempts. Try again later." and doesn't create the account. Viewing the form (GET) is never limited.
+Known tradeoffs of the login limits:
+
+- Every POST counts, successful or not.
+- An account's username and its email are counted separately, so the per-account limit is effectively 5 tries for each.
+- Anyone can lock an account out for 15 minutes by sending 5 wrong passwords for it. That's accepted for now.
 
 Limitations to fix before production:
 
@@ -74,7 +88,9 @@ Limitations to fix before production:
 `accounts/tests.py`:
 
 - `AccountPageTests`: each URL name resolves to the path above and each page returns 200 with its template.
-- `SignupTests`: the form's fields, mismatched passwords, missing email, duplicate email, a valid signup logging in and redirecting, and the sixth POST in an hour returning 429. Username and email lookups are mocked by patching `QuerySet.exists`, and `SignupForm.save` and `login` are mocked, so no database is needed.
+- `SignupTests`: the form's fields, mismatched passwords, missing email, duplicate email, a valid signup logging in and redirecting, and the 21st POST in an hour returning 429. Username and email lookups are mocked by patching `QuerySet.exists`, and `SignupForm.save` and `login` are mocked, so no database is needed.
+- `UsernameOrEmailBackendTests`: username, email ignoring case, username tried before email, wrong password, inactive user, an email shared by two accounts, an unknown account still running the hasher. `User.objects` is patched with a fake lookup.
+- `LoginTests`: the form label, the generic error, a good login redirecting, safe and unsafe `next`, the 6th try for one account and the 31st from one IP returning 429. `authenticate` and Django's `auth_login` are mocked.
 - `PasswordHashingTests`: new hashes start with `argon2$` and verify.
 
 These use `SimpleTestCase`, so they need no MongoDB and run in CI. Run them from `backend/`:
@@ -83,7 +99,7 @@ These use `SimpleTestCase`, so they need no MongoDB and run in CI. Run them from
 python manage.py test accounts --settings=config.settings_ci --verbosity 2
 ```
 
-`MongoDBSignupTests` does a real signup against MongoDB: the user is created with an Argon2 hash, the session is signed in, and the same email in different case is rejected. It is skipped unless `RUN_MONGODB_TESTS=1`, like `dialogue/test_profiles.py`. With `config.settings_ci` it uses `mongodb://127.0.0.1:27017`, so a throwaway local server works:
+`MongoDBSignupTests` runs against a real MongoDB: signup creates the user with an Argon2 hash and signs them in; the same email in different case is rejected; and login works with the username and with the email in different case, while a wrong password or an inactive account doesn't. It is skipped unless `RUN_MONGODB_TESTS=1`, like `dialogue/test_profiles.py`. With `config.settings_ci` it uses `mongodb://127.0.0.1:27017`, so a throwaway local server works:
 
 ```sh
 podman run -d --rm --name accounts-test-mongo -p 127.0.0.1:27017:27017 docker.io/library/mongo:8.0
