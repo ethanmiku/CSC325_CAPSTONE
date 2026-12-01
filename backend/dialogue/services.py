@@ -2,6 +2,7 @@
 
 import anthropic
 from django.conf import settings
+from django.views.decorators.debug import sensitive_variables
 from rest_framework.exceptions import APIException
 
 from .npc_data import get_npc
@@ -26,6 +27,9 @@ class AIInvalidResponse(APIException):
     default_detail = 'The character returned an unusable reply. Please try again.'
 
 
+# Holds the server's API key, so Django's error reports show stars for this
+# function's variables and those of the SDK calls below it.
+@sensitive_variables()
 def generate_reply(npc_id, message, history):
     npc = get_npc(npc_id)
     api_key = settings.ANTHROPIC_API_KEY.strip()
