@@ -1,13 +1,18 @@
 import os
 import re
+from datetime import datetime, timezone
 from unittest import skipUnless
 from unittest.mock import patch
+
+import anthropic
+import httpx2
 
 from bson import ObjectId
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core import mail
+from django.core.exceptions import ImproperlyConfigured
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.test import Client, SimpleTestCase, TransactionTestCase, override_settings
@@ -15,8 +20,10 @@ from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
+from . import api_keys
 from .backends import UsernameOrEmailBackend
 from .forms import SignupForm
+from .models import AnthropicKey
 
 RUN_MONGODB_TESTS = os.environ.get('RUN_MONGODB_TESTS') == '1'
 
@@ -480,6 +487,213 @@ class PasswordResetConfirmTests(SimpleTestCase):
                             'Your password has been reset. Log in with your new password.')
 
 
+API_KEY = 'sk-ant-api03-blackwood-test-key-abcd'
+MODELS_PAGE = {
+    'data': [{'id': 'claude-test', 'type': 'model', 'display_name': 'Claude Test',
+              'created_at': '2026-01-01T00:00:00Z'}],
+    'has_more': False, 'first_id': 'claude-test', 'last_id': 'claude-test',
+}
+
+
+def anthropic_responding(respond):
+    # The real SDK, sending its requests to `respond` instead of the network.
+    real_constructor = anthropic.Anthropic
+    transport = httpx2.MockTransport(respond)
+    return patch('accounts.api_keys.anthropic.Anthropic', side_effect=lambda **kwargs:
+                 real_constructor(http_client=httpx2.Client(transport=transport), **kwargs))
+
+
+class ApiKeyStorageTests(SimpleTestCase):
+    def test_encrypt_round_trips_and_hides_the_key(self):
+        token = api_keys.encrypt(API_KEY)
+
+        self.assertNotIn('sk-ant', token)
+        self.assertNotIn('abcd', token)
+        self.assertEqual(api_keys.decrypt(token), API_KEY)
+
+    def test_model_returns_the_decrypted_key(self):
+        saved = AnthropicKey(encrypted_key=api_keys.encrypt(API_KEY), last_four='abcd')
+
+        self.assertEqual(saved.get_api_key(), API_KEY)
+
+    @override_settings(API_KEY_ENCRYPTION_KEY='')
+    def test_missing_encryption_key_is_a_clear_error(self):
+        with self.assertRaisesMessage(ImproperlyConfigured, 'API_KEY_ENCRYPTION_KEY is not set'):
+            api_keys.encrypt(API_KEY)
+
+
+class AnthropicKeyCheckTests(SimpleTestCase):
+    def test_accepted_key_lists_one_model(self):
+        captured = []
+
+        def respond(request):
+            captured.append(request)
+            return httpx2.Response(200, json=MODELS_PAGE)
+
+        with anthropic_responding(respond):
+            api_keys.check_with_anthropic(API_KEY)
+
+        self.assertEqual(len(captured), 1)
+        self.assertEqual(captured[0].method, 'GET')
+        self.assertEqual(captured[0].url.path, '/v1/models')
+        self.assertEqual(captured[0].url.params['limit'], '1')
+        self.assertEqual(captured[0].headers['x-api-key'], API_KEY)
+
+    def test_status_codes_map_to_rejected_or_unavailable(self):
+        for status, expected in ((401, api_keys.KeyRejected), (403, api_keys.KeyRejected),
+                                 (429, api_keys.KeyCheckUnavailable),
+                                 (500, api_keys.KeyCheckUnavailable)):
+            with self.subTest(status=status), anthropic_responding(
+                    lambda request, status=status: httpx2.Response(status, json={
+                        'type': 'error', 'error': {'type': 'error', 'message': 'private'}})):
+                with self.assertRaises(expected) as raised:
+                    api_keys.check_with_anthropic(API_KEY)
+                # Nothing from Anthropic's reply or the key is carried along.
+                self.assertEqual(str(raised.exception), '')
+
+    def test_network_failure_is_unavailable(self):
+        def respond(request):
+            raise httpx2.ConnectError('private', request=request)
+
+        with anthropic_responding(respond), self.assertRaises(api_keys.KeyCheckUnavailable):
+            api_keys.check_with_anthropic(API_KEY)
+
+
+@override_settings(CACHES=TEST_CACHES)
+@patch('accounts.views.get_saved_key', return_value=None)
+class AccountPageViewTests(SimpleTestCase):
+    url = '/accounts/'
+
+    def setUp(self):
+        cache.clear()
+        self.user = user_with_pk()
+
+    def saved_key(self):
+        return AnthropicKey(user=self.user, encrypted_key=api_keys.encrypt(API_KEY), last_four='abcd',
+                            updated_at=datetime(2026, 12, 1, 15, 0, tzinfo=timezone.utc))
+
+    def test_no_key_saved(self, get_saved_key):
+        with signed_in_as(self.user):
+            response = self.client.get(self.url)
+
+        self.assertContains(response, 'Signed in as detective.')
+        self.assertContains(response, 'No API key saved.')
+        self.assertContains(response, 'Save key')
+        self.assertContains(response, '<a href="/accounts/password/">Change password</a>')
+        self.assertNotContains(response, 'action="/accounts/api-key/remove/"')
+
+    def test_saved_key_shows_only_last_four(self, get_saved_key):
+        get_saved_key.return_value = self.saved_key()
+
+        with signed_in_as(self.user):
+            response = self.client.get(self.url)
+
+        self.assertContains(response, 'Saved key: sk-ant-…abcd (updated 2026-12-01 15:00 UTC)')
+        self.assertContains(response, 'action="/accounts/api-key/remove/"')
+        self.assertContains(response, 'Replace key')
+        self.assertNotContains(response, API_KEY)
+        self.assertNotContains(response, get_saved_key.return_value.encrypted_key)
+
+    @patch('accounts.api_keys.check_with_anthropic')
+    def test_key_must_look_like_an_anthropic_key(self, check, get_saved_key):
+        with signed_in_as(self.user):
+            response = self.client.post(self.url, {'api_key': 'not-a-key'})
+
+        self.assertContains(response, 'Anthropic API keys start with')
+        check.assert_not_called()
+
+    def test_rejected_or_unchecked_key_is_not_saved(self, get_saved_key):
+        for error, text in ((api_keys.KeyRejected, "Anthropic didn&#x27;t accept that key."),
+                            (api_keys.KeyCheckUnavailable, 'Couldn&#x27;t reach Anthropic to check the key.')):
+            with self.subTest(error=error.__name__), signed_in_as(self.user), \
+                    patch('accounts.api_keys.check_with_anthropic', side_effect=error), \
+                    patch.object(AnthropicKey, 'objects') as objects:
+                response = self.client.post(self.url, {'api_key': API_KEY})
+
+                self.assertContains(response, text)
+                self.assertNotContains(response, API_KEY)
+                objects.update_or_create.assert_not_called()
+
+    @patch('accounts.api_keys.check_with_anthropic')
+    def test_valid_key_is_saved_encrypted(self, check, get_saved_key):
+        with signed_in_as(self.user), patch.object(AnthropicKey, 'objects') as objects:
+            response = self.client.post(self.url, {'api_key': f'  {API_KEY}  '})
+
+        self.assertRedirects(response, self.url, fetch_redirect_response=False)
+        check.assert_called_once_with(API_KEY)
+        kwargs = objects.update_or_create.call_args.kwargs
+        self.assertEqual(kwargs['user'], self.user)
+        self.assertEqual(kwargs['defaults']['last_four'], 'abcd')
+        self.assertNotIn(API_KEY, kwargs['defaults']['encrypted_key'])
+        self.assertEqual(api_keys.decrypt(kwargs['defaults']['encrypted_key']), API_KEY)
+        with signed_in_as(self.user):
+            self.assertContains(self.client.get(self.url), 'API key saved.')
+
+    @patch('accounts.api_keys.check_with_anthropic', side_effect=api_keys.KeyRejected)
+    def test_sixth_save_in_an_hour_is_limited(self, check, get_saved_key):
+        with signed_in_as(self.user):
+            for attempt in range(5):
+                with self.subTest(attempt=attempt):
+                    self.assertEqual(self.client.post(self.url, {'api_key': API_KEY}).status_code, 200)
+
+            response = self.client.post(self.url, {'api_key': API_KEY})
+
+            self.assertContains(response, 'Too many attempts.', status_code=429)
+            self.assertEqual(check.call_count, 5)
+            self.assertEqual(self.client.get(self.url).status_code, 200)
+
+
+class ApiKeyRemoveTests(SimpleTestCase):
+    url = '/accounts/api-key/remove/'
+
+    def test_post_removes_the_key(self):
+        user = user_with_pk()
+        with signed_in_as(user), patch.object(AnthropicKey, 'objects') as objects:
+            response = self.client.post(self.url)
+
+        self.assertRedirects(response, '/accounts/', fetch_redirect_response=False)
+        objects.filter.assert_called_once_with(user=user)
+        objects.filter.return_value.delete.assert_called_once()
+
+    def test_get_is_not_allowed(self):
+        with signed_in_as(user_with_pk()), patch.object(AnthropicKey, 'objects') as objects:
+            response = self.client.get(self.url)
+
+        self.assertEqual(response.status_code, 405)
+        objects.filter.assert_not_called()
+
+    def test_post_without_csrf_token_is_refused(self):
+        client = Client(enforce_csrf_checks=True)
+        with signed_in_as(user_with_pk()), patch.object(AnthropicKey, 'objects') as objects:
+            response = client.post(self.url)
+
+        self.assertEqual(response.status_code, 403)
+        objects.filter.assert_not_called()
+
+    def test_signed_out_post_goes_to_login(self):
+        response = self.client.post(self.url)
+
+        self.assertRedirects(response, '/accounts/login/?next=/accounts/api-key/remove/',
+                             fetch_redirect_response=False)
+
+
+class PasswordChangeTests(SimpleTestCase):
+    url = '/accounts/password/'
+
+    def test_needs_login(self):
+        response = self.client.get(self.url)
+
+        self.assertRedirects(response, '/accounts/login/?next=/accounts/password/',
+                             fetch_redirect_response=False)
+
+    def test_form_asks_for_current_and_new_password(self):
+        with signed_in_as(make_user()):
+            response = self.client.get(self.url)
+
+        form = response.context['form']
+        self.assertEqual(list(form.fields), ['old_password', 'new_password1', 'new_password2'])
+
+
 class PasswordHashingTests(SimpleTestCase):
     def test_new_passwords_use_argon2(self):
         hashed = make_password('blackwood-manor-42')
@@ -583,3 +797,40 @@ class MongoDBSignupTests(TransactionTestCase):
         self.client.post('/accounts/logout/')
         self.assertContains(self.client.get(link),
                             'This reset link is invalid, has expired or was already used.')
+
+    @patch('accounts.api_keys.check_with_anthropic')
+    def test_save_replace_and_remove_api_key(self, check):
+        self.client.post('/accounts/signup/', signup_data())
+        user = User.objects.get(username='detective')
+
+        self.client.post('/accounts/', {'api_key': API_KEY})
+        saved = AnthropicKey.objects.get(user=user)
+        self.assertNotIn(API_KEY, saved.encrypted_key)
+        self.assertEqual(saved.get_api_key(), API_KEY)
+        self.assertEqual(saved.last_four, 'abcd')
+        self.assertContains(self.client.get('/accounts/'), 'sk-ant-…abcd')
+
+        self.client.post('/accounts/', {'api_key': 'sk-ant-api03-another-key-wxyz'})
+        self.assertEqual(AnthropicKey.objects.filter(user=user).count(), 1)
+        self.assertEqual(AnthropicKey.objects.get(user=user).last_four, 'wxyz')
+
+        self.client.post('/accounts/api-key/remove/')
+        self.assertFalse(AnthropicKey.objects.filter(user=user).exists())
+
+    def test_change_password_keeps_user_signed_in(self):
+        self.client.post('/accounts/signup/', signup_data())
+
+        response = self.client.post('/accounts/password/', {
+            'old_password': 'blackwood-manor-42',
+            'new_password1': 'a-new-manor-key-77', 'new_password2': 'a-new-manor-key-77'})
+
+        self.assertRedirects(response, '/accounts/', fetch_redirect_response=False)
+        self.assertContains(self.client.get('/accounts/'), 'Your password has been changed.')
+
+        self.client.post('/accounts/logout/')
+        response = self.client.post('/accounts/login/', {
+            'username': 'detective', 'password': 'blackwood-manor-42'})
+        self.assertContains(response, 'Please enter a correct username and password.')
+        response = self.client.post('/accounts/login/', {
+            'username': 'detective', 'password': 'a-new-manor-key-77'})
+        self.assertRedirects(response, '/accounts/', fetch_redirect_response=False)
