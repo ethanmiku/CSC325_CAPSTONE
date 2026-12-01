@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth import login
+from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.views import (
     LoginView,
     LogoutView,
@@ -100,7 +101,20 @@ _reset_request_page = PasswordResetView.as_view(
 )
 
 
+def reset_email(group, request):
+    # The typed email, so one inbox can't be flooded from many IP addresses.
+    return request.POST.get('email', '').strip().lower()
+
+
+# The limits apply whether or not the email has an account, so they reveal nothing.
+@ratelimit(key=reset_email, rate='3/h', method='POST', block=False)
+@ratelimit(key='ip', rate='10/h', method='POST', block=False)
 def password_reset_view(request):
+    if request.method == 'POST' and request.limited:
+        # Unbound, so rendering it doesn't validate or send anything.
+        form = PasswordResetForm(initial={'email': request.POST.get('email', '')})
+        context = {'form': form, 'limited': True}
+        return render(request, 'accounts/password_reset.html', context, status=429)
     return _reset_request_page(request)
 
 
