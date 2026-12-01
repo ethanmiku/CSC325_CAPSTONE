@@ -13,6 +13,13 @@
         <a href="{% url 'accounts:password_reset' %}">Reset password</a>
     </nav>
     <main>
+        {% if messages %}
+        <ul>
+            {% for message in messages %}
+            <li>{{ message }}</li>
+            {% endfor %}
+        </ul>
+        {% endif %}
         {% block content %}{% endblock %}
     </main>
 </body>

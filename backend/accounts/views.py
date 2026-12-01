@@ -1,6 +1,8 @@
+from django.contrib import messages
 from django.contrib.auth import login
-from django.contrib.auth.views import LoginView
+from django.contrib.auth.views import LoginView, LogoutView
 from django.shortcuts import redirect, render
+from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
 
 from .forms import LoginForm, SignupForm
@@ -58,11 +60,32 @@ def login_view(request):
     return _login_page(request)
 
 
-# Placeholder pages. Forms and authentication come later.
+class _LogoutPost(LogoutView):
+    # Set here rather than as LOGOUT_REDIRECT_URL so /admin/ logout keeps its own page.
+    next_page = 'accounts:login'
 
+    def post(self, request, *args, **kwargs):
+        was_signed_in = request.user.is_authenticated
+        response = super().post(request, *args, **kwargs)
+        if was_signed_in:
+            # Messages use cookie storage, so this survives the cleared session.
+            messages.info(request, 'You have been logged out.')
+        return response
+
+
+_logout_post = _LogoutPost.as_view()
+
+
+@require_http_methods(['GET', 'POST'])
 def logout_view(request):
-    # The real logout must only act on POST, as Django's LogoutView does.
+    # Only POST logs out, so a link or a browser preloading pages can't sign
+    # someone out. GET shows a page with the button.
+    if request.method == 'POST':
+        return _logout_post(request)
     return render(request, 'accounts/logout.html')
+
+
+# Placeholder page. Password reset comes later.
 
 
 def password_reset_view(request):

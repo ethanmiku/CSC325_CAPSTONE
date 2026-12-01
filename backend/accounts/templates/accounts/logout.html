@@ -4,5 +4,13 @@
 
 {% block content %}
 <h1>Log out</h1>
-<p>This page is coming soon.</p>
+{% if user.is_authenticated %}
+<p>Log out of {{ user.username }}?</p>
+<form method="post" action="{% url 'accounts:logout' %}">
+    {% csrf_token %}
+    <button type="submit">Log out</button>
+</form>
+{% else %}
+<p>You are not signed in. <a href="{% url 'accounts:login' %}">Log in</a></p>
+{% endif %}
 {% endblock %}
