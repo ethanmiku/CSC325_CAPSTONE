@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import anthropic
 import httpx2
+from cryptography.fernet import Fernet, InvalidToken
 
 from bson import ObjectId
 from django.conf import settings
@@ -563,6 +564,15 @@ class ApiKeyStorageTests(SimpleTestCase):
 
         self.assertEqual(saved.get_api_key(), API_KEY)
 
+    def test_tampered_or_foreign_ciphertext_does_not_decrypt(self):
+        token = api_keys.encrypt(API_KEY)
+        tampered = token[:-6] + ('A' if token[-6] != 'A' else 'B') + token[-5:]
+        other_server = Fernet(Fernet.generate_key()).encrypt(API_KEY.encode()).decode()
+
+        for name, value in (('tampered', tampered), ('other server key', other_server)):
+            with self.subTest(name), self.assertRaises(InvalidToken):
+                api_keys.decrypt(value)
+
     @override_settings(API_KEY_ENCRYPTION_KEY='')
     def test_missing_encryption_key_is_a_clear_error(self):
         with self.assertRaisesMessage(ImproperlyConfigured, 'API_KEY_ENCRYPTION_KEY is not set'):
@@ -761,6 +771,40 @@ class AccountPageViewTests(SimpleTestCase):
         check.assert_not_called()
 
     @patch('accounts.api_keys.check_with_anthropic')
+    def test_signed_out_save_goes_to_login_without_checking_or_saving(self, check, get_saved_key):
+        with patch.object(AnthropicKey, 'objects') as objects:
+            response = self.client.post(self.url, {'api_key': API_KEY})
+
+        self.assertRedirects(response, '/accounts/login/?next=/accounts/', fetch_redirect_response=False)
+        check.assert_not_called()
+        objects.update_or_create.assert_not_called()
+
+    @patch('accounts.api_keys.check_with_anthropic')
+    def test_save_without_csrf_token_is_refused(self, check, get_saved_key):
+        client = Client(enforce_csrf_checks=True)
+        with signed_in_as(self.user), patch.object(AnthropicKey, 'objects') as objects:
+            response = client.post(self.url, {'api_key': API_KEY})
+
+        self.assertEqual(response.status_code, 403)
+        check.assert_not_called()
+        objects.update_or_create.assert_not_called()
+
+    @patch('accounts.api_keys.check_with_anthropic')
+    def test_save_ignores_another_users_id_in_the_form(self, check, get_saved_key):
+        other_id = '6b0e00000000000000000002'
+        with signed_in_as(self.user), patch.object(AnthropicKey, 'objects') as objects:
+            self.client.post(self.url, {'api_key': API_KEY, 'user': other_id, 'user_id': other_id,
+                                        'pk': other_id})
+
+        objects.update_or_create.assert_called_once()
+        saved_for = objects.update_or_create.call_args.kwargs['user']
+        self.assertEqual(saved_for, self.user)
+        self.assertEqual(saved_for.pk, self.user.pk)
+        self.assertEqual(set(objects.update_or_create.call_args.kwargs), {'user', 'defaults'})
+        self.assertEqual(set(objects.update_or_create.call_args.kwargs['defaults']),
+                         {'encrypted_key', 'last_four'})
+
+    @patch('accounts.api_keys.check_with_anthropic')
     def test_page_is_never_cached(self, check, get_saved_key):
         with signed_in_as(self.user):
             responses = {
@@ -852,6 +896,14 @@ class ApiKeyRemoveTests(SimpleTestCase):
         self.assertRedirects(response, '/accounts/', fetch_redirect_response=False)
         objects.filter.assert_called_once_with(user=user)
         objects.filter.return_value.delete.assert_called_once()
+
+    def test_remove_ignores_another_users_id_in_the_form(self):
+        user = user_with_pk()
+        other_id = '6b0e00000000000000000002'
+        with signed_in_as(user), patch.object(AnthropicKey, 'objects') as objects:
+            self.client.post(self.url, {'user': other_id, 'user_id': other_id, 'pk': other_id})
+
+        objects.filter.assert_called_once_with(user=user)
 
     def test_get_is_not_allowed(self):
         with signed_in_as(user_with_pk()), patch.object(AnthropicKey, 'objects') as objects:
