@@ -7,10 +7,18 @@
 </head>
 <body>
     <nav>
+        {% if user.is_authenticated %}
+        Signed in as {{ user.username }} |
+        <a href="{% url 'accounts:home' %}">Account</a>
+        <form method="post" action="{% url 'accounts:logout' %}">
+            {% csrf_token %}
+            <button type="submit">Log out</button>
+        </form>
+        {% else %}
         <a href="{% url 'accounts:login' %}">Log in</a> |
         <a href="{% url 'accounts:signup' %}">Sign up</a> |
-        <a href="{% url 'accounts:logout' %}">Log out</a> |
         <a href="{% url 'accounts:password_reset' %}">Reset password</a>
+        {% endif %}
     </nav>
     <main>
         {% if messages %}
