@@ -12,6 +12,7 @@ from django.contrib.auth.views import (
 )
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
 
@@ -31,8 +32,11 @@ def _account_page(request, form, status=200, limited=False):
 
 # Saving a key calls Anthropic, so it's limited per user: otherwise the page
 # could be used to test whether stolen keys work.
+# The sensitive_* decorators keep the key out of Django's error reports.
+@sensitive_post_parameters('api_key')
 @login_required
 @ratelimit(key='user', rate='5/h', method='POST', block=False)
+@sensitive_variables('key')
 def home_view(request):
     if request.method == 'POST' and request.limited:
         return _account_page(request, ApiKeyForm(), status=429, limited=True)

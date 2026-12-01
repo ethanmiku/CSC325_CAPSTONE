@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.views.decorators.debug import sensitive_variables
 
 from . import api_keys
 
@@ -16,5 +17,6 @@ class AnthropicKey(models.Model):
     def __str__(self):
         return f'API key ending {self.last_four}'
 
+    @sensitive_variables()
     def get_api_key(self):
         return api_keys.decrypt(self.encrypted_key)

@@ -1,6 +1,7 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
 from django.contrib.auth.models import User
+from django.views.decorators.debug import sensitive_variables
 
 from . import api_keys
 
@@ -30,6 +31,7 @@ class ApiKeyForm(forms.Form):
     # PasswordInput doesn't echo the key back into the page after an error.
     api_key = forms.CharField(label='Anthropic API key', widget=forms.PasswordInput, strip=True)
 
+    @sensitive_variables('key')
     def clean_api_key(self):
         key = self.cleaned_data['api_key']
         if not key.startswith('sk-ant-'):

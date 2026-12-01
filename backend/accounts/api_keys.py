@@ -1,12 +1,17 @@
 """Encrypting players' Anthropic API keys and checking them with Anthropic.
 
 Nothing here logs or returns a key, or passes the SDK's error text along.
+Functions that hold a key are marked sensitive_variables, so Django's error
+reports show stars for their local variables and those of everything they
+call (the Anthropic SDK and httpx included). Django only applies this when
+DEBUG is False; the DEBUG page shows everything.
 """
 
 import anthropic
 from cryptography.fernet import Fernet
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+from django.views.decorators.debug import sensitive_variables
 
 GENERATE_COMMAND = (
     'python -c "from cryptography.fernet import Fernet; '
@@ -32,14 +37,17 @@ def _fernet():
     return Fernet(secret)
 
 
+@sensitive_variables()
 def encrypt(key):
     return _fernet().encrypt(key.encode()).decode()
 
 
+@sensitive_variables()
 def decrypt(token):
     return _fernet().decrypt(token.encode()).decode()
 
 
+@sensitive_variables()
 def check_with_anthropic(key):
     """Raise KeyRejected or KeyCheckUnavailable unless Anthropic accepts the key.
 
