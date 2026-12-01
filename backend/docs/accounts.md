@@ -8,6 +8,7 @@ The `accounts` Django app serves the web pages for account management: signing i
 
 | URL | URL name | Template |
 | --- | --- | --- |
+| `/accounts/` | `accounts:home` | `accounts/home.html` |
 | `/accounts/login/` | `accounts:login` | `accounts/login.html` |
 | `/accounts/signup/` | `accounts:signup` | `accounts/signup.html` |
 | `/accounts/logout/` | `accounts:logout` | `accounts/logout.html` |
@@ -21,17 +22,71 @@ The names follow Django's own auth views (`login`, `logout`, `password_reset`), 
 
 ## Current state
 
-Each page is a placeholder: the view renders a template that extends `accounts/base.html`, which links the four pages together. There are no forms, models or authentication yet. The templates don't use `{{ user }}`, so rendering them doesn't touch the database.
+Signup works. Login, logout and password reset are still placeholders that render a template extending `accounts/base.html`, which links the pages together. The pages are plain HTML with no styling yet.
 
-When the real pages are built:
+`/accounts/` shows who is signed in, or links to log in and sign up. Signup sends people there after creating their account.
+
+When the remaining pages are built:
 
 - Use the built-in `User` model, registered through `config.apps.MongoAuthConfig`, rather than adding a custom one.
 - Make logout act only on POST, as Django's `LogoutView` does, so a link or prefetch can't sign someone out.
+- Add a lockout or rate limit on failed logins (see below); signup's limit doesn't cover login.
+
+## Signup
+
+`/accounts/signup/` uses `accounts.forms.SignupForm`, a subclass of Django's `UserCreationForm`. It asks for:
+
+- **Username**: Django's rules, unique ignoring case.
+- **Email**: required, and unique ignoring case (`clean_email` checks `email__iexact`). Password reset will need it, and it's what a Google account would be matched on later. The database doesn't enforce email uniqueness; the form check does, so two signups at the same moment could both pass. That's acceptable at this stage.
+- **Password and confirmation**: checked by `AUTH_PASSWORD_VALIDATORS` in `config/settings.py` (minimum length, common passwords, all-numeric, too similar to the username or email).
+
+On success the view saves the user, logs them in with `django.contrib.auth.login` (a session cookie), and redirects to `/accounts/`. On errors it re-renders the form with Django's error messages.
+
+Google sign-in is left for later. It would mean adding `django-allauth` and Django's sites app, registering an OAuth client in Google Cloud Console with a redirect URL for each host, keeping the client secret in `.env`, and generating MongoDB-compatible migrations for allauth's models. Allauth links Google accounts to the same built-in `User`, so nothing here has to change for it.
+
+## Passwords and rate limiting
+
+### Argon2
+
+`PASSWORD_HASHERS` in `config/settings.py` lists `Argon2PasswordHasher` first, so new passwords are stored as `argon2$argon2id$v=19$m=...,t=...,p=...$<salt>$<hash>` in the `auth_user` collection. Passwords are hashed with a random salt for each user, not encrypted: the original can't be recovered from what's stored. Argon2 is memory-hard, which makes guessing with GPUs much more expensive than with Django's default PBKDF2.
+
+The PBKDF2 and scrypt hashers stay in the list so any account created before this change (a superuser, for example) can still log in. Django re-hashes such a password with Argon2 the next time that user logs in.
+
+It needs `argon2-cffi` (and its dependencies `argon2-cffi-bindings`, `cffi` and `pycparser`, pinned in `requirements.txt`).
+
+### Signup rate limit
+
+Django has no rate limiting of its own. Signup uses `django-ratelimit`:
+
+```python
+@ratelimit(key='ip', rate='5/h', method='POST', block=False)
+```
+
+Each client IP gets 5 signup submissions per hour. After that the page returns status 429 with "Too many signup attempts. Try again later." and doesn't create the account. Viewing the form (GET) is never limited.
+
+Limitations to fix before production:
+
+- **The counts live in Django's cache.** No `CACHES` is configured, so that's the default per-process `LocMemCache`: each server process counts separately and counts reset on restart. Production should use a shared cache such as Redis. For that reason `django_ratelimit` is not in `INSTALLED_APPS`: its system check fails on `LocMemCache` (`django_ratelimit.E003`), which would fail `manage.py check` in CI. The decorator works without it. Add it once a shared cache is configured.
+- **Behind a reverse proxy** (Cloudflare, a tunnel, nginx) `REMOTE_ADDR` is the proxy's address, so every visitor would share one limit. The key must then use the forwarded client IP. Decide this when hosting is chosen.
 
 ## Tests
 
-`accounts/tests.py` checks that each URL name resolves to the path above and that each page returns 200 with its template. It uses `SimpleTestCase`, so it needs no MongoDB. Run it from `backend/`:
+`accounts/tests.py`:
+
+- `AccountPageTests`: each URL name resolves to the path above and each page returns 200 with its template.
+- `SignupTests`: the form's fields, mismatched passwords, missing email, duplicate email, a valid signup logging in and redirecting, and the sixth POST in an hour returning 429. Username and email lookups are mocked by patching `QuerySet.exists`, and `SignupForm.save` and `login` are mocked, so no database is needed.
+- `PasswordHashingTests`: new hashes start with `argon2$` and verify.
+
+These use `SimpleTestCase`, so they need no MongoDB and run in CI. Run them from `backend/`:
 
 ```sh
 python manage.py test accounts --settings=config.settings_ci --verbosity 2
+```
+
+`MongoDBSignupTests` does a real signup against MongoDB: the user is created with an Argon2 hash, the session is signed in, and the same email in different case is rejected. It is skipped unless `RUN_MONGODB_TESTS=1`, like `dialogue/test_profiles.py`. With `config.settings_ci` it uses `mongodb://127.0.0.1:27017`, so a throwaway local server works:
+
+```sh
+podman run -d --rm --name accounts-test-mongo -p 127.0.0.1:27017:27017 docker.io/library/mongo:8.0
+RUN_MONGODB_TESTS=1 python manage.py test accounts --settings=config.settings_ci --verbosity 2
+podman stop accounts-test-mongo
 ```
