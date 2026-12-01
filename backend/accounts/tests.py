@@ -306,6 +306,43 @@ class LoginTests(SimpleTestCase):
         self.assertEqual(authenticate.call_count, 30)
 
 
+@override_settings(CACHES=TEST_CACHES)
+@patch('django.contrib.auth.views.auth_login')
+@patch('django.contrib.auth.forms.authenticate', return_value=None)
+class AdminLoginLimitTests(SimpleTestCase):
+    url = '/admin/login/'
+
+    def setUp(self):
+        cache.clear()
+
+    def post(self, url, username='detective'):
+        return self.client.post(url, {'username': username, 'password': 'wrong-password'})
+
+    def test_admin_login_uses_the_rate_limited_view(self, authenticate, auth_login):
+        self.assertEqual(reverse('admin:login'), self.url)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+
+    def test_sixth_admin_try_for_one_account_is_limited(self, authenticate, auth_login):
+        for attempt in range(5):
+            with self.subTest(attempt=attempt):
+                self.assertEqual(self.post(self.url).status_code, 200)
+
+        response = self.post(self.url)
+
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(authenticate.call_count, 5)
+        auth_login.assert_not_called()
+
+    def test_account_and_admin_logins_share_one_count(self, authenticate, auth_login):
+        for attempt in range(5):
+            with self.subTest(attempt=attempt):
+                self.assertEqual(self.post('/accounts/login/').status_code, 200)
+
+        self.assertEqual(self.post(self.url).status_code, 429)
+        self.assertEqual(self.post('/accounts/login/').status_code, 429)
+        self.assertEqual(authenticate.call_count, 5)
+
+
 def signed_in_as(user):
     # AuthenticationMiddleware loads the user through auth.get_user(), so this
     # makes every request in the block signed in without touching the database.
