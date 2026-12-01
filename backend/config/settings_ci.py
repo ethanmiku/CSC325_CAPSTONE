@@ -13,6 +13,7 @@ with patch.dict(os.environ, {
     'MONGODB_DATABASE': 'murder_mystery_ci',
     'ANTHROPIC_API_KEY': '',
     'ANTHROPIC_MODEL': '',
+    'EMAIL_HOST': '',
 }):
     from .settings import *  # noqa: F403
 
