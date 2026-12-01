@@ -1,0 +1,12 @@
+{% extends 'accounts/base.html' %}
+
+{% block title %}Account{% endblock %}
+
+{% block content %}
+<h1>Account</h1>
+{% if user.is_authenticated %}
+<p>Signed in as {{ user.username }}.</p>
+{% else %}
+<p>You are not signed in. <a href="{% url 'accounts:login' %}">Log in</a> or <a href="{% url 'accounts:signup' %}">sign up</a>.</p>
+{% endif %}
+{% endblock %}

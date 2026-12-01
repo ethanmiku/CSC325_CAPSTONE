@@ -4,5 +4,10 @@
 
 {% block content %}
 <h1>Sign up</h1>
-<p>This page is coming soon.</p>
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Create account</button>
+</form>
+<p>Already have an account? <a href="{% url 'accounts:login' %}">Log in</a></p>
 {% endblock %}
