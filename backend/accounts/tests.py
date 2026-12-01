@@ -36,6 +36,12 @@ TEST_CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemC
                            'LOCATION': 'accounts-tests'}}
 
 
+# Passwords for error-report tests. They're kept here, away from the test code,
+# because Django's report quotes the source lines around each frame.
+SIGNUP_PASSWORD_1 = 'first-secret-42'
+SIGNUP_PASSWORD_2 = 'second-secret-42'
+
+
 def signup_data(**overrides):
     data = {
         'username': 'detective',
@@ -628,6 +634,30 @@ class ErrorReportTests(SimpleTestCase):
 
         self.assertIn('unexpected', report)
         self.assertNotIn(API_KEY, report)
+
+    def test_failed_signup_does_not_show_the_passwords(self):
+        data = signup_data(password1=SIGNUP_PASSWORD_1, password2=SIGNUP_PASSWORD_2)
+        request = RequestFactory().post('/accounts/signup/', data)
+
+        with patch_lookups(), patch('accounts.views.SignupForm.is_valid', return_value=True), \
+                patch('accounts.views.SignupForm.save', side_effect=DatabaseError('database unavailable')):
+            report = error_report(request, lambda: views.signup_view(request))
+
+        self.assertIn('database unavailable', report)
+        self.assertIn('password1', report)
+        self.assertNotIn(SIGNUP_PASSWORD_1, report)
+        self.assertNotIn(SIGNUP_PASSWORD_2, report)
+
+    def test_failed_rate_limit_check_does_not_show_the_login_password(self):
+        request = RequestFactory().post('/accounts/login/', {'username': 'detective', 'password': PASSWORD})
+
+        with patch('django.core.cache.backends.locmem.LocMemCache.add',
+                   side_effect=RuntimeError('cache unavailable')):
+            report = error_report(request, lambda: views.login_view(request))
+
+        self.assertIn('cache unavailable', report)
+        self.assertIn('password', report)
+        self.assertNotIn(PASSWORD, report)
 
 
 @override_settings(CACHES=TEST_CACHES)
