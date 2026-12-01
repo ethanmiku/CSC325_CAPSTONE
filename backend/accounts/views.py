@@ -15,6 +15,7 @@ from django.contrib.auth.views import (
 from django.core.exceptions import ImproperlyConfigured
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
+from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
@@ -38,6 +39,9 @@ def _account_page(request, form, status=200, limited=False):
 # Saving a key calls Anthropic, so it's limited per user: otherwise the page
 # could be used to test whether stolen keys work.
 # The sensitive_* decorators keep the key out of Django's error reports.
+# never_cache stops browsers and proxies keeping a copy of this signed-in page,
+# error responses included.
+@never_cache
 @sensitive_post_parameters('api_key')
 @login_required
 @ratelimit(key='user', rate='5/h', method='POST', block=False)
@@ -79,7 +83,8 @@ class _PasswordChange(PasswordChangeView):
         return response
 
 
-password_change_view = _PasswordChange.as_view()
+# Django's view doesn't set never_cache itself.
+password_change_view = never_cache(_PasswordChange.as_view())
 
 
 @require_http_methods(['POST'])
