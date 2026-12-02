@@ -27,7 +27,7 @@ Authors: rosaj21 (original main screen assets, PR #52); Codex (AI-assisted accou
 
 ## PR review
 
-Open the preview with F6 and confirm that the username and password fields are visible, the Player and Developer template cards are absent, and the menu buttons are disabled. Launching the project with F5 uses the project startup scene.
+Open the preview with F6 and confirm that the username and password fields are visible, the Player and Developer template cards are absent, and the menu buttons are disabled. F5 opens the same scene at startup. To test gameplay while sign-in is being integrated, open Main Hall and press F6.
 
 ## Validation
 
