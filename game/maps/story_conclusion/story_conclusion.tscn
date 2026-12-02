@@ -1,0 +1,182 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://maps/story_conclusion/story_conclusion.gd" id="1_ending"]
+[ext_resource type="PackedScene" path="res://ui/dialogue_box/dialogue_box.tscn" id="2_dialogue"]
+[ext_resource type="Texture2D" path="res://maps/main_hall/main_hall_preview.png" id="3_hall"]
+[ext_resource type="Texture2D" path="res://maps/snowy_backyard/snowy_backyard_preview.png" id="4_snow"]
+[ext_resource type="Texture2D" path="res://entities/player/player_idle.png" id="5_arlen"]
+[ext_resource type="Texture2D" path="res://entities/clara_blackwood/clara_idle.png" id="6_clara"]
+[ext_resource type="Texture2D" path="res://entities/eve_appleton/eve_idle.png" id="7_eve"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_hall"]
+atlas = ExtResource("3_hall")
+region = Rect2(0, 0, 320, 180)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_snow"]
+atlas = ExtResource("4_snow")
+region = Rect2(55, 0, 393, 320)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_arlen"]
+atlas = ExtResource("5_arlen")
+region = Rect2(64, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_eve"]
+atlas = ExtResource("7_eve")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_clara"]
+atlas = ExtResource("6_clara")
+region = Rect2(32, 0, 32, 32)
+
+[node name="StoryConclusion" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_ending")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.025, 0.021, 0.027, 1)
+
+[node name="Artwork" type="Control" parent="."]
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 0.64
+mouse_filter = 2
+texture_filter = 1
+
+[node name="Interior" type="TextureRect" parent="Artwork"]
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+self_modulate = Color(0.8, 0.67, 0.57, 1)
+mouse_filter = 2
+texture = SubResource("AtlasTexture_hall")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Cast" type="HBoxContainer" parent="Artwork/Interior"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_right = 0.5
+anchor_top = 0.54
+anchor_bottom = 0.54
+offset_left = -108.0
+offset_right = 108.0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Arlen" type="TextureRect" parent="Artwork/Interior/Cast"]
+custom_minimum_size = Vector2(64, 64)
+mouse_filter = 2
+texture = SubResource("AtlasTexture_arlen")
+stretch_mode = 5
+
+[node name="Eve" type="TextureRect" parent="Artwork/Interior/Cast"]
+custom_minimum_size = Vector2(64, 64)
+mouse_filter = 2
+texture = SubResource("AtlasTexture_eve")
+stretch_mode = 5
+
+[node name="Clara" type="TextureRect" parent="Artwork/Interior/Cast"]
+custom_minimum_size = Vector2(64, 64)
+mouse_filter = 2
+texture = SubResource("AtlasTexture_clara")
+stretch_mode = 5
+
+[node name="Morning" type="TextureRect" parent="Artwork"]
+visible = false
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_snow")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="FarEve" type="TextureRect" parent="Artwork/Morning"]
+layout_mode = 1
+anchor_left = 0.65
+anchor_top = 0.3
+anchor_right = 0.65
+anchor_bottom = 0.3
+offset_left = -21.0
+offset_right = 21.0
+offset_bottom = 42.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_eve")
+stretch_mode = 5
+
+[node name="Arlen" type="TextureRect" parent="Artwork/Morning"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 0.67
+anchor_right = 0.5
+anchor_bottom = 0.67
+offset_left = 8.0
+offset_right = 72.0
+offset_bottom = 64.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_arlen")
+stretch_mode = 5
+
+[node name="NearEve" type="TextureRect" parent="Artwork/Morning"]
+visible = false
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 0.67
+anchor_right = 0.5
+anchor_bottom = 0.67
+offset_left = -72.0
+offset_right = -8.0
+offset_bottom = 64.0
+mouse_filter = 2
+texture = SubResource("AtlasTexture_eve")
+stretch_mode = 5
+
+[node name="Black" type="ColorRect" parent="."]
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="EndCard" type="CenterContainer" parent="."]
+visible = false
+modulate = Color(1, 1, 1, 0)
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 24.0
+offset_right = -24.0
+mouse_filter = 2
+
+[node name="Text" type="VBoxContainer" parent="EndCard"]
+layout_mode = 2
+size_flags_horizontal = 1
+mouse_filter = 2
+theme_override_constants/separation = 18
+
+[node name="Title" type="Label" parent="EndCard/Text"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.78, 0.35, 1)
+theme_override_font_sizes/font_size = 36
+text = "Blackwood Manor\nThe Last Guest?"
+horizontal_alignment = 1
+
+[node name="Question" type="Label" parent="EndCard/Text"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.96, 0.93, 0.86, 1)
+theme_override_font_sizes/font_size = 20
+text = "Which Eve was the real Eve?"
+horizontal_alignment = 1
+
+[node name="Growl" type="AudioStreamPlayer" parent="."]
+bus = &"SFX"
+
+[node name="DialogueBox" parent="." instance=ExtResource("2_dialogue")]
