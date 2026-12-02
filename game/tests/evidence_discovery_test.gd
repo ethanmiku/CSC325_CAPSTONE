@@ -416,3 +416,27 @@ func _test_demo() -> void:
 		options.item_selected.emit(scenario)
 		await _settle_physics()
 		_check(demo_button.disabled, "The demo rejects out-of-reach and behind-player targets")
+	await _test_demo_movement(demo_player, options)
+
+
+func _test_demo_movement(demo_player: CharacterBody2D, options: OptionButton) -> void:
+	var prop_paths := {0: "Clue", 1: "EmptyObject", 4: "SecondClue"}
+	for scenario in prop_paths:
+		var prop: EvidenceObject = world.get_node(prop_paths[scenario])
+		for offset in [-12.0, -8.0, 8.0]:
+			options.select(scenario)
+			options.item_selected.emit(scenario)
+			demo_player.position.y = offset
+			await _settle_physics()
+			Input.action_press("right")
+			for _frame in range(24):
+				await get_tree().physics_frame
+			Input.action_release("right")
+			if offset == -12.0:
+				_check(demo_player.position.x > prop.position.x, "The player can walk around %s" % prop.object_name)
+			else:
+				var collision := demo_player.get_last_slide_collision()
+				_check(
+					collision != null and collision.get_collider() == prop,
+					"%s blocks a walk across its edge at y=%s" % [prop.object_name, offset],
+				)

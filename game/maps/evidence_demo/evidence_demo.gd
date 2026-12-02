@@ -13,6 +13,7 @@ const IN_FRONT := Vector2(16, -3)
 @onready var scenario: OptionButton = %Scenario
 @onready var count_label: Label = %CountLabel
 @onready var target_hint: Label = %TargetHint
+@onready var prop_tiles: Node2D = $PropTiles
 
 var _target: EvidenceObject
 
@@ -27,6 +28,7 @@ func _ready() -> void:
 	%ResetButton.pressed.connect(_reset_demo)
 	get_node("/root/EvidenceState").evidence_discovered.connect(_on_discovered)
 	interactor.bind_controls(player, $InteractionButton)
+	prop_tiles.draw.connect(_draw_prop_tiles)
 	_select_scenario(Scenario.FIRST_CLUE)
 	_update_count()
 
@@ -40,13 +42,13 @@ func _physics_process(_delta: float) -> void:
 		target_hint.text = "Face a prop, or choose Evidence in front to line up the note."
 	else:
 		target_hint.text = "Press ! at the bottom right to inspect: %s." % _target.object_name
-	queue_redraw()
+	prop_tiles.queue_redraw()
 
 
 func _select_scenario(index: int) -> void:
 	player.position = Vector2.ZERO
 	player.face("right")
-	clue.position = Vector2(-12, -3)
+	clue.position = Vector2(-IN_FRONT.x, IN_FRONT.y)
 	empty_object.position = Vector2(0, 16)
 	second_clue.position = Vector2(-24, -16)
 	match index:
@@ -58,7 +60,7 @@ func _select_scenario(index: int) -> void:
 			clue.position.x = 24
 		Scenario.SECOND_CLUE:
 			second_clue.position = IN_FRONT
-	queue_redraw()
+	prop_tiles.queue_redraw()
 
 
 func _reset_demo() -> void:
@@ -76,9 +78,9 @@ func _update_count() -> void:
 	count_label.text = "Discovered: %d" % get_node("/root/EvidenceState").discovered_count()
 
 
-func _draw() -> void:
+func _draw_prop_tiles() -> void:
 	for object: EvidenceObject in [clue, empty_object, second_clue]:
 		var bounds := Rect2(object.position - Vector2(7, 7), Vector2(14, 14))
-		draw_rect(bounds, Color("29201e"))
+		prop_tiles.draw_rect(bounds, Color("29201e"))
 		if object == _target:
-			draw_rect(bounds, Color("f0c75e"), false, 1.0)
+			prop_tiles.draw_rect(bounds, Color("f0c75e"), false, 1.0)

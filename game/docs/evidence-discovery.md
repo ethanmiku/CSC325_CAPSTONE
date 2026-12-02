@@ -77,6 +77,11 @@ Use the dropdown to position the demo objects and face the player. Use WASD or
 the arrow keys to walk and turn on desktop. Tap or click the same **!** control
 used for room interactions.
 
+The demo props use solid 14-by-14 colliders sized to their visible tiles and
+draw in vertical position order, like the rooms. The tile backgrounds and
+selection outlines draw below the props. Walk toward either edge of a prop to
+check that it blocks movement, then step farther to the side to go around.
+
 | Action | Expected result |
 | --- | --- |
 | Choose **Evidence in front** and press **!**. | Torn Note and its description appear. Discovery count becomes 1. |
@@ -106,9 +111,10 @@ Mobile renderer setting.
 The suite uses the real player ray, interaction button, result panel, and
 AutoLoad. It covers the ray's reach and facing, blocked targets, a turn between
 physics frames, invalid or empty evidence, repeated discovery, retained clue
-content, shared room wiring, mouse and simulated touch, scrolling, and the
-demo. It also verifies that the result stays readable and dismissible if a
-signal listener frees the clue during investigation or the display is replaced.
+content, shared room wiring, mouse and simulated touch, scrolling, and movement
+around the demo props. It also verifies that the result stays readable and
+dismissible if a signal listener frees the clue during investigation or the
+display is replaced.
 
 Verified with Godot **4.7.2** via the headless discovery and room-walk suites.
 Physical-device testing remains outstanding.
