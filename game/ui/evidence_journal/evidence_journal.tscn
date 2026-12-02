@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://ui/evidence_journal/evidence_journal.gd" id="1"]
 [ext_resource type="FontFile" path="res://ui/settings_menu/PixelifySans.ttf" id="2"]
@@ -41,7 +41,35 @@ corner_radius_top_right = 2
 corner_radius_bottom_left = 2
 corner_radius_bottom_right = 2
 
-[sub_resource type="StyleBoxEmpty" id="Focus"]
+[sub_resource type="StyleBoxFlat" id="Entry"]
+bg_color = Color(0.18, 0.13, 0.12, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_left = 2
+corner_radius_bottom_right = 2
+content_margin_left = 40.0
+content_margin_right = 8.0
+
+[sub_resource type="StyleBoxFlat" id="EntryHover"]
+bg_color = Color(0.27, 0.19, 0.15, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_left = 2
+corner_radius_bottom_right = 2
+content_margin_left = 40.0
+content_margin_right = 8.0
+
+[sub_resource type="StyleBoxFlat" id="Focus"]
+draw_center = false
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.941176, 0.780392, 0.368627, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_left = 2
+corner_radius_bottom_right = 2
 
 [sub_resource type="Theme" id="JournalTheme"]
 default_font = ExtResource("2")
@@ -55,6 +83,11 @@ Button/styles/normal = SubResource("Tab")
 Button/styles/hover = SubResource("Tab")
 Button/styles/pressed = SubResource("Tab")
 Button/styles/focus = SubResource("Focus")
+ClueEntry/base_type = &"Button"
+ClueEntry/colors/font_color = Color(0.94902, 0.890196, 0.811765, 1)
+ClueEntry/styles/normal = SubResource("Entry")
+ClueEntry/styles/hover = SubResource("EntryHover")
+ClueEntry/styles/pressed = SubResource("EntryHover")
 Label/colors/font_color = Color(0.94902, 0.890196, 0.811765, 1)
 Panel/styles/panel = SubResource("Panel")
 Panel/styles/clue_badge = SubResource("Badge")
@@ -97,6 +130,7 @@ offset_left = 12.0
 offset_top = 8.0
 offset_right = -12.0
 offset_bottom = -10.0
+follow_focus = true
 horizontal_scroll_mode = 0
 
 [node name="Content" type="VBoxContainer" parent="Panel/Scroll"]
@@ -113,7 +147,7 @@ text = "FOUND  0"
 
 [node name="FoundEntries" type="VBoxContainer" parent="Panel/Scroll/Content"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 6
 
 [node name="SectionGap" type="Control" parent="Panel/Scroll/Content"]
 custom_minimum_size = Vector2(0, 8)
@@ -130,3 +164,53 @@ text = "MISSING  8"
 [node name="MissingEntries" type="VBoxContainer" parent="Panel/Scroll/Content"]
 layout_mode = 2
 theme_override_constants/separation = 1
+
+[node name="Detail" type="VBoxContainer" parent="Panel"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = 8.0
+offset_right = -12.0
+offset_bottom = -10.0
+theme_override_constants/separation = 10
+
+[node name="BackButton" type="Button" parent="Panel/Detail"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 36)
+layout_mode = 2
+size_flags_horizontal = 0
+text = "Back to clues"
+
+[node name="DetailScroll" type="ScrollContainer" parent="Panel/Detail"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Content" type="VBoxContainer" parent="Panel/Detail/DetailScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="DetailTitle" type="Label" parent="Panel/Detail/DetailScroll/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 23
+theme_override_colors/font_color = Color(0.941176, 0.780392, 0.368627, 1)
+autowrap_mode = 3
+
+[node name="DetailDescription" type="Label" parent="Panel/Detail/DetailScroll/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
+
+[node name="DetailLocation" type="Label" parent="Panel/Detail/DetailScroll/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+autowrap_mode = 3
