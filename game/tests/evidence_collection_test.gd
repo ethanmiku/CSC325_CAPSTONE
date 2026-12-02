@@ -167,10 +167,15 @@ func _test_room_hud() -> void:
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var screen := Rect2(Vector2.ZERO, Vector2(viewport_size))
-		_check(screen.encloses(_screen_rect(journal.tab_button)), "The room journal tab fits %s" % viewport_size)
-		_check(not _screen_rect(settings).intersects(_screen_rect(journal.tab_button)), "Settings and CLUES have separate tap targets at %s" % viewport_size)
+		var tab_rect := _screen_rect(journal.tab_button)
+		var settings_rect := _screen_rect(settings)
+		_check(screen.encloses(tab_rect), "The room journal tab fits %s" % viewport_size)
+		_check(is_equal_approx(tab_rect.position.y, settings_rect.position.y) and is_equal_approx(tab_rect.size.y, settings_rect.size.y), "CLUES matches the Settings row and height at %s" % viewport_size)
+		var tab_gap := settings_rect.position.x - tab_rect.end.x
+		_check(tab_gap > 0.0 and tab_gap < settings_rect.size.y / 3.0, "CLUES sits just to the left of Settings at %s" % viewport_size)
 		await _click(journal.tab_button)
-		_check(journal.panel.visible and screen.encloses(_screen_rect(journal.panel)), "The room journal opens and fits %s" % viewport_size)
+		var panel_rect := _screen_rect(journal.panel)
+		_check(journal.panel.visible and screen.encloses(panel_rect) and panel_rect.position.y > tab_rect.end.y, "The room journal opens below its tab and fits %s" % viewport_size)
 		await _click(journal.tab_button)
 	room.free()
 	get_tree().root.size = original_size

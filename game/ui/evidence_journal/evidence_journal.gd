@@ -18,8 +18,21 @@ extends Control
 const HEADING_FONT = preload("res://shared_assets/fonts/journal/Silkscreen-Bold.ttf")
 const GOLD = Color("f0c75e")
 
+var _panel_heading_font: FontFile
+
 
 func _ready() -> void:
+	# The panel scales independently of the viewport. Rasterize its pixel fonts
+	# at full size even when a narrow viewport shrinks the rest of the HUD.
+	var panel_theme := theme.duplicate() as Theme
+	var body_font := theme.default_font.duplicate() as FontFile
+	body_font.oversampling = 1.0
+	panel_theme.default_font = body_font
+	panel.theme = panel_theme
+	_panel_heading_font = HEADING_FONT.duplicate() as FontFile
+	_panel_heading_font.oversampling = 1.0
+	found_label.add_theme_font_override("font", _panel_heading_font)
+	missing_label.add_theme_font_override("font", _panel_heading_font)
 	EvidenceState.evidence_discovered.connect(_on_evidence_collected)
 	EvidenceState.discoveries_reset.connect(refresh)
 	refresh()
@@ -94,7 +107,7 @@ func _row(badge_text: String, title: String, found: bool) -> HBoxContainer:
 	badge.add_theme_stylebox_override("panel", get_theme_stylebox("clue_badge", "Panel"))
 	var number := Label.new()
 	number.text = badge_text
-	number.add_theme_font_override("font", HEADING_FONT)
+	number.add_theme_font_override("font", _panel_heading_font)
 	number.add_theme_font_size_override("font_size", 10 if found else 15)
 	number.add_theme_color_override("font_color", GOLD)
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -23,8 +23,9 @@ An empty object or a missed ray leaves the collection as it was.
 - `entities/player/interactor.gd` exposes the existing display lock for the
   journal. While the journal is open, movement and the **!** action are paused.
 - `ui/evidence_display/` hosts the journal and uses the shared lock to prevent
-  both panels from opening together. In gameplay rooms, the journal sits below
-  Settings and its list shrinks to fit the screen.
+  both panels from opening together. In gameplay rooms, the CLUES tab sits to
+  the left of Settings and matches its height and font size. The list opens
+  below the tab and keeps its responsive text scale.
 - `ui/evidence_journal/` contains the Figma Clue Log as a Godot control. It shows
   live found and missing counts and a scrolling list of names, descriptions,
   and any authored locations.
@@ -61,7 +62,7 @@ show placeholders. The same upper-right **CLUES** tab opens and closes the panel
 ## Validation
 
 Godot 4.7.2 imported the project without script errors. The headless collection
-suite passed 74 checks, the discovery suite passed 105, and the room-walk suite
+suite passed 76 checks, the discovery suite passed 105, and the room-walk suite
 passed 105. The Settings suite and Django checks passed. Room-data validation
 passed with existing missing-sprite notices.
 The collection suite checks mouse and simulated touch, portrait and landscape

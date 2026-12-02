@@ -1,6 +1,8 @@
 class_name EvidenceDisplay
 extends CanvasLayer
 
+const HUD_GAP := 8.0
+
 @export var interactor: EvidenceInteractor
 @export var journal_header: Control
 
@@ -11,13 +13,17 @@ extends CanvasLayer
 @onready var close_button: Button = %CloseButton
 @onready var description_scroll: ScrollContainer = %DescriptionScroll
 @onready var journal: EvidenceJournal = $Root/EvidenceJournal
-@onready var _journal_panel_bottom := journal.panel.offset_bottom
+@onready var _journal_panel_size := journal.panel.size
 
 var _journal_open := false
 
 
 func _ready() -> void:
 	get_viewport().size_changed.connect(_resize_ui)
+	if is_instance_valid(journal_header):
+		journal_header.item_rect_changed.connect(_resize_ui)
+		journal.tab_button.add_theme_font_size_override("font_size", journal_header.get_theme_font_size("font_size"))
+		journal.tab_button.minimum_size_changed.connect(_resize_ui)
 	_resize_ui()
 	modal.hide()
 	close_button.pressed.connect(_on_close_pressed)
@@ -52,12 +58,32 @@ func _resize_ui() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var ui_scale := minf(viewport_size.x, viewport_size.y) / 390.0
 	scale = Vector2.ONE * ui_scale
-	var ui_size := viewport_size / ui_scale
-	$Root.size = ui_size
+	$Root.size = viewport_size / ui_scale
 	if is_instance_valid(journal_header):
-		# Leave room for the Settings button above the journal in gameplay rooms.
-		journal.position.y = journal_header.get_rect().end.y / ui_scale + 8.0
-		journal.panel.offset_bottom = minf(_journal_panel_bottom, ui_size.y - journal.position.y - 8.0)
+		_layout_room_journal(viewport_size, ui_scale)
+
+
+func _layout_room_journal(viewport_size: Vector2, ui_scale: float) -> void:
+	# Use viewport units for the tab so it lines up with Settings.
+	var header := journal_header.get_rect()
+	var tab_width := maxf(header.size.x, journal.tab_button.get_minimum_size().x)
+	var tab_position := Vector2(header.position.x - HUD_GAP - tab_width, header.position.y)
+	if tab_position.x < HUD_GAP:
+		tab_position = Vector2(maxf(HUD_GAP, header.end.x - tab_width), header.end.y + HUD_GAP)
+	journal.position = tab_position / ui_scale
+	journal.tab_button.scale = Vector2.ONE / ui_scale
+	journal.tab_button.size = Vector2(tab_width, header.size.y)
+
+	var panel_top := header.size.y + HUD_GAP
+	var panel_bounds := Rect2(
+		Vector2(HUD_GAP, tab_position.y + panel_top),
+		Vector2(viewport_size.x - 2.0 * HUD_GAP, viewport_size.y - tab_position.y - panel_top - HUD_GAP)
+	)
+	# Keep the list at the responsive UI scale so the clue text stays readable.
+	var panel_size := (_journal_panel_size * ui_scale).min(panel_bounds.size)
+	var panel_left := clampf(tab_position.x + tab_width - panel_size.x, panel_bounds.position.x, panel_bounds.end.x - panel_size.x)
+	journal.panel.position = Vector2(panel_left - tab_position.x, panel_top) / ui_scale
+	journal.panel.size = panel_size / ui_scale
 
 
 func _show_result(title: String, description: String, already_discovered: bool) -> void:
