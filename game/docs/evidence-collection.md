@@ -29,9 +29,8 @@ An empty object or a missed ray leaves the collection as it was.
 - `ui/evidence_journal/` contains the Figma Clue Log as a Godot control. It shows
   live found and missing counts and a scrolling list of names, descriptions,
   and any authored locations.
-- The journal reuses Pixelify Sans from `ui/settings_menu/` and adds Silkscreen
-  Bold under `shared_assets/fonts/journal/` with its Open Font License and Godot
-  import metadata.
+- The journal uses Pixelify Sans from `ui/settings_menu/` for the CLUES tab,
+  section headings, counts, clue text, and centered badges.
 - `maps/evidence_demo/` provides two clues that use the shared **!** button.
 - `tests/evidence_collection_test.tscn` runs the journal checks in the existing
   headless test workflow.

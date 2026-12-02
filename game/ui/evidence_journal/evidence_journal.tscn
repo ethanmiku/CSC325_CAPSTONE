@@ -1,12 +1,7 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://ui/evidence_journal/evidence_journal.gd" id="1"]
 [ext_resource type="FontFile" path="res://ui/settings_menu/PixelifySans.ttf" id="2"]
-[ext_resource type="FontFile" path="res://shared_assets/fonts/journal/Silkscreen-Bold.ttf" id="3"]
-
-[sub_resource type="FontVariation" id="Semibold"]
-base_font = ExtResource("2")
-variation_opentype = {"wght": 600.0}
 
 [sub_resource type="StyleBoxFlat" id="Tab"]
 bg_color = Color(0.117647, 0.090196, 0.101961, 0.94)
@@ -51,7 +46,6 @@ corner_radius_bottom_right = 2
 [sub_resource type="Theme" id="JournalTheme"]
 default_font = ExtResource("2")
 default_font_size = 12
-Button/fonts/font = SubResource("Semibold")
 Button/font_sizes/font_size = 17
 Button/colors/font_color = Color(0.941176, 0.780392, 0.368627, 1)
 Button/colors/font_hover_color = Color(0.941176, 0.780392, 0.368627, 1)
@@ -66,13 +60,14 @@ Panel/styles/panel = SubResource("Panel")
 Panel/styles/clue_badge = SubResource("Badge")
 
 [node name="EvidenceJournal" type="Control"]
+texture_filter = 2
 layout_mode = 0
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -344.0
 offset_top = 18.0
 offset_right = -68.0
-offset_bottom = 354.0
+offset_bottom = 374.0
 grow_horizontal = 0
 mouse_filter = 2
 theme = SubResource("JournalTheme")
@@ -82,7 +77,7 @@ script = ExtResource("1")
 layout_mode = 0
 offset_right = 276.0
 offset_bottom = 40.0
-text = "CLUES  0 / 8   ?"
+text = "CLUES  0 / 8"
 alignment = 0
 tooltip_text = "Open or close the evidence journal"
 
@@ -91,7 +86,7 @@ visible = false
 layout_mode = 0
 offset_top = 42.0
 offset_right = 276.0
-offset_bottom = 336.0
+offset_bottom = 356.0
 
 [node name="Scroll" type="ScrollContainer" parent="Panel"]
 layout_mode = 1
@@ -112,8 +107,7 @@ theme_override_constants/separation = 0
 [node name="Found" type="Label" parent="Panel/Scroll/Content"]
 custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
-theme_override_fonts/font = ExtResource("3")
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 16
 theme_override_colors/font_color = Color(0.2, 0.678431, 0.619608, 1)
 text = "FOUND  0"
 
@@ -122,15 +116,14 @@ layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="SectionGap" type="Control" parent="Panel/Scroll/Content"]
-custom_minimum_size = Vector2(0, 11)
+custom_minimum_size = Vector2(0, 8)
 layout_mode = 2
 mouse_filter = 2
 
 [node name="Missing" type="Label" parent="Panel/Scroll/Content"]
-custom_minimum_size = Vector2(0, 28)
+custom_minimum_size = Vector2(0, 24)
 layout_mode = 2
-theme_override_fonts/font = ExtResource("3")
-theme_override_font_sizes/font_size = 14
+theme_override_font_sizes/font_size = 16
 theme_override_colors/font_color = Color(0.941176, 0.780392, 0.368627, 1)
 text = "MISSING  8"
 

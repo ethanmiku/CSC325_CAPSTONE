@@ -103,7 +103,7 @@ func _test_discovery_and_journal() -> void:
 	await _select(scenario, 0)
 	await _click(action_button)
 	_check(EvidenceState.discovered_count() == 1, "The shared ! button collects immediately on completed discovery")
-	_check(tab.text == "CLUES  1 / 8   ?", "Closed tab updates immediately after collection")
+	_check(tab.text == "CLUES  1 / 8", "Closed tab updates immediately after collection")
 	_check(display.title_label.text == "Torn Note", "The original discovery result still appears")
 	_check(tab.disabled, "Journal cannot replace an open discovery result")
 	await _click(display.close_button)
@@ -118,7 +118,7 @@ func _test_discovery_and_journal() -> void:
 	for viewport_size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390)]:
 		get_tree().root.size = viewport_size
 		await _click(tab)
-		_check(journal.panel.visible and tab.text == "CLUES  2 / 8   ?", "Journal displays the total at %s" % viewport_size)
+		_check(journal.panel.visible and tab.text == "CLUES  2 / 8", "Journal displays the total at %s" % viewport_size)
 		_check(journal.found_entries.get_child_count() == 2 and journal.missing_entries.get_child_count() == 6, "Found and missing rows match the collected count")
 		var text := _journal_text(journal)
 		for clue in EvidenceState.get_discovered():
@@ -135,7 +135,7 @@ func _test_discovery_and_journal() -> void:
 	await _click(tab)
 	_check(journal.scroll.get_v_scroll_bar().max_value > journal.scroll.size.y, "A long journal scrolls")
 	_check(_journal_text(journal).contains("Extra clue 11"), "The final record is present in a long journal")
-	_check(journal.missing_entries.get_child_count() == 0 and tab.text == "CLUES  14 / 14   ?", "The prototype total never caps collection or produces negative missing counts")
+	_check(journal.missing_entries.get_child_count() == 0 and tab.text == "CLUES  14 / 14", "The prototype total never caps collection or produces negative missing counts")
 	EvidenceState.reset()
 	_check(_journal_text(journal).contains("No clues discovered yet."), "An open journal refreshes after reset")
 	await _click(tab)
@@ -147,7 +147,7 @@ func _test_discovery_and_journal() -> void:
 	await _click(reset_button)
 	await _settle_physics()
 	_check(scenario.selected == 0 and not action_button.disabled, "Reset returns the player to the first reachable clue")
-	_check(tab.text == "CLUES  0 / 8   ?", "Reset clears the demo journal")
+	_check(tab.text == "CLUES  0 / 8", "Reset clears the demo journal")
 	await _click(tab)
 	display.free()
 	_check(not interactor.is_display_open, "Removing an open journal releases the existing display lock")
@@ -161,6 +161,10 @@ func _test_room_hud() -> void:
 	var display: EvidenceDisplay = room.get_node("EvidenceDisplay")
 	var journal := display.journal
 	var settings: Button = room.get_node("SettingsOverlay/SettingsButton")
+	_check(
+		journal.tab_button.get_theme_font("font").get_font_name() == settings.get_theme_font("font").get_font_name(),
+		"CLUES uses the same font family as Settings",
+	)
 	var original_size := get_tree().root.size
 	for viewport_size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390)]:
 		get_tree().root.size = viewport_size
