@@ -1,0 +1,236 @@
+import logging
+
+from django.contrib import admin, messages
+from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import PasswordResetForm
+from django.contrib.auth.views import (
+    LoginView,
+    LogoutView,
+    PasswordChangeView,
+    PasswordResetConfirmView,
+    PasswordResetDoneView,
+    PasswordResetView,
+)
+from django.core.exceptions import ImproperlyConfigured
+from django.http import HttpResponse
+from django.shortcuts import redirect, render
+from django.urls import reverse_lazy
+from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
+from django.views.decorators.http import require_http_methods
+from django_ratelimit.decorators import ratelimit
+
+from . import api_keys
+from .forms import ApiKeyForm, LoginForm, SignupForm
+from .models import AnthropicKey
+
+logger = logging.getLogger(__name__)
+
+
+def get_saved_key(user):
+    return AnthropicKey.objects.filter(user=user).first()
+
+
+def _account_page(request, form, status=200, limited=False):
+    context = {'form': form, 'saved_key': get_saved_key(request.user), 'limited': limited}
+    return render(request, 'accounts/home.html', context, status=status)
+
+
+# Saving a key calls Anthropic, so it's limited per user: otherwise the page
+# could be used to test whether stolen keys work.
+# The sensitive_* decorators keep the key out of Django's error reports.
+# never_cache stops browsers and proxies keeping a copy of this signed-in page,
+# error responses included.
+@never_cache
+@sensitive_post_parameters('api_key')
+@login_required
+@ratelimit(key='user', rate='5/h', method='POST', block=False)
+@sensitive_variables('key')
+def home_view(request):
+    if request.method == 'POST' and request.limited:
+        return _account_page(request, ApiKeyForm(), status=429, limited=True)
+    if request.method == 'POST':
+        form = ApiKeyForm(request.POST)
+        if form.is_valid():
+            key = form.cleaned_data['api_key']
+            try:
+                encrypted_key = api_keys.encrypt(key)
+            except ImproperlyConfigured as error:
+                # A form error rather than a 500, so no error page (which shows
+                # the key when DEBUG is on) is ever produced for it.
+                logger.error("Couldn't save an API key: %s", error)
+                form.add_error(None, "Saving API keys isn't set up on this server yet.")
+                return _account_page(request, form, status=503)
+            AnthropicKey.objects.update_or_create(
+                user=request.user,
+                defaults={'encrypted_key': encrypted_key, 'last_four': key[-4:]},
+            )
+            messages.info(request, 'API key saved.')
+            return redirect('accounts:home')
+        return _account_page(request, form)
+    return _account_page(request, ApiKeyForm())
+
+
+class _PasswordChange(PasswordChangeView):
+    # Django requires login, asks for the current password and keeps the user
+    # signed in afterwards (update_session_auth_hash).
+    template_name = 'accounts/password_change.html'
+    success_url = reverse_lazy('accounts:home')
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.info(self.request, 'Your password has been changed.')
+        return response
+
+
+# Django's view doesn't set never_cache itself.
+password_change_view = never_cache(_PasswordChange.as_view())
+
+
+@require_http_methods(['POST'])
+@login_required
+def api_key_remove_view(request):
+    AnthropicKey.objects.filter(user=request.user).delete()
+    messages.info(request, 'API key removed.')
+    return redirect('accounts:home')
+
+
+# Rate limits count POSTs in Django's cache. Behind a reverse proxy the 'ip'
+# key must use the forwarded client address instead of REMOTE_ADDR.
+# 20/h per IP leaves room for a class signing up from one campus network.
+# sensitive_post_parameters is outermost so the passwords are hidden from error
+# reports for anything that fails along the way, the rate limit included.
+@sensitive_post_parameters('password1', 'password2')
+@ratelimit(key='ip', rate='20/h', method='POST', block=False)
+def signup_view(request):
+    if request.method == 'POST' and request.limited:
+        # Unbound, so rendering it doesn't run validation or database lookups.
+        form = SignupForm(initial={
+            'username': request.POST.get('username', ''),
+            'email': request.POST.get('email', ''),
+        })
+        context = {'form': form, 'limited': True}
+        return render(request, 'accounts/signup.html', context, status=429)
+    if request.method == 'POST':
+        form = SignupForm(request.POST)
+        if form.is_valid():
+            user = form.save()
+            login(request, user)
+            return redirect('accounts:home')
+    else:
+        form = SignupForm()
+    return render(request, 'accounts/signup.html', {'form': form})
+
+
+_login_page = LoginView.as_view(
+    template_name='accounts/login.html',
+    authentication_form=LoginForm,
+    redirect_authenticated_user=True,
+)
+
+
+def login_identifier(group, request):
+    # The typed username or email, so guesses at one account are limited
+    # however many IP addresses they come from.
+    return request.POST.get('username', '').strip().lower()
+
+
+# The account login and the admin login share these counters, so trying
+# passwords on one page uses up the allowance on the other too.
+LOGIN_LIMIT_GROUP = 'accounts.login'
+
+
+# LoginView hides the password only once it runs, so a failure in the rate
+# limit (the cache being down, say) would show it without this.
+@sensitive_post_parameters('password')
+@ratelimit(group=LOGIN_LIMIT_GROUP, key=login_identifier, rate='5/15m', method='POST', block=False)
+@ratelimit(group=LOGIN_LIMIT_GROUP, key='ip', rate='30/h', method='POST', block=False)
+def login_view(request):
+    if request.method == 'POST' and request.limited:
+        # Unbound, so rendering it doesn't run authentication.
+        form = LoginForm(request, initial={'username': request.POST.get('username', '')})
+        context = {'form': form, 'limited': True, 'next': request.POST.get('next', '')}
+        return render(request, 'accounts/login.html', context, status=429)
+    return _login_page(request)
+
+
+# /admin/login/ is routed here ahead of admin.site.urls (config/urls.py), so
+# the admin login can't be used to get around the limits above.
+@sensitive_post_parameters('password')
+@ratelimit(group=LOGIN_LIMIT_GROUP, key=login_identifier, rate='5/15m', method='POST', block=False)
+@ratelimit(group=LOGIN_LIMIT_GROUP, key='ip', rate='30/h', method='POST', block=False)
+def admin_login_view(request):
+    if request.method == 'POST' and request.limited:
+        return HttpResponse('Too many login attempts. Try again later.',
+                            status=429, content_type='text/plain')
+    return admin.site.login(request)
+
+
+class _LogoutPost(LogoutView):
+    # Set here rather than as LOGOUT_REDIRECT_URL so /admin/ logout keeps its own page.
+    next_page = 'accounts:login'
+
+    def post(self, request, *args, **kwargs):
+        was_signed_in = request.user.is_authenticated
+        response = super().post(request, *args, **kwargs)
+        if was_signed_in:
+            # Messages use cookie storage, so this survives the cleared session.
+            messages.info(request, 'You have been logged out.')
+        return response
+
+
+_logout_post = _LogoutPost.as_view()
+
+
+@require_http_methods(['GET', 'POST'])
+def logout_view(request):
+    # Only POST logs out, so a link or a browser preloading pages can't sign
+    # someone out. GET shows a page with the button.
+    if request.method == 'POST':
+        return _logout_post(request)
+    return render(request, 'accounts/logout.html')
+
+
+_reset_request_page = PasswordResetView.as_view(
+    template_name='accounts/password_reset.html',
+    email_template_name='accounts/password_reset_email.txt',
+    subject_template_name='accounts/password_reset_subject.txt',
+    success_url=reverse_lazy('accounts:password_reset_done'),
+)
+
+
+def reset_email(group, request):
+    # The typed email, so one inbox can't be flooded from many IP addresses.
+    return request.POST.get('email', '').strip().lower()
+
+
+# The limits apply whether or not the email has an account, so they reveal nothing.
+@ratelimit(key=reset_email, rate='3/h', method='POST', block=False)
+@ratelimit(key='ip', rate='10/h', method='POST', block=False)
+def password_reset_view(request):
+    if request.method == 'POST' and request.limited:
+        # Unbound, so rendering it doesn't validate or send anything.
+        form = PasswordResetForm(initial={'email': request.POST.get('email', '')})
+        context = {'form': form, 'limited': True}
+        return render(request, 'accounts/password_reset.html', context, status=429)
+    return _reset_request_page(request)
+
+
+password_reset_done_view = PasswordResetDoneView.as_view(
+    template_name='accounts/password_reset_done.html',
+)
+
+
+class _ResetConfirm(PasswordResetConfirmView):
+    # The user isn't logged in afterwards: they log in with the new password.
+    template_name = 'accounts/password_reset_confirm.html'
+    success_url = reverse_lazy('accounts:login')
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        messages.info(self.request, 'Your password has been reset. Log in with your new password.')
+        return response
+
+
+password_reset_confirm_view = _ResetConfirm.as_view()

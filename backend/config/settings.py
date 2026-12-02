@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'evidence',
     'dialogue.apps.DialogueConfig',
+    'accounts.apps.AccountsConfig',
 ]
 
 MIDDLEWARE = [
@@ -112,6 +113,44 @@ AUTH_PASSWORD_VALIDATORS = [
         'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
     },
 ]
+
+# Argon2 hashes new passwords. The others stay listed so existing hashes still
+# verify; Django re-hashes them with Argon2 the next time those users log in.
+PASSWORD_HASHERS = [
+    'django.contrib.auth.hashers.Argon2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher',
+    'django.contrib.auth.hashers.ScryptPasswordHasher',
+]
+
+# Replaces ModelBackend rather than adding to it: with more than one backend,
+# login(request, user) after signup would need an explicit backend argument.
+AUTHENTICATION_BACKENDS = ['accounts.backends.UsernameOrEmailBackend']
+
+LOGIN_REDIRECT_URL = 'accounts:home'
+
+# Password reset links work for 1 hour (Django's default is 3 days).
+PASSWORD_RESET_TIMEOUT = 60 * 60
+
+
+# Email: printed to the console (the runserver terminal) unless EMAIL_HOST is
+# set in .env, which switches to SMTP with the values below.
+EMAIL_HOST = os.getenv('EMAIL_HOST', '')
+if EMAIL_HOST:
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_PORT = int(os.getenv('EMAIL_PORT') or '587')
+    EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER', '')
+    EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD', '')
+    EMAIL_USE_TLS = (os.getenv('EMAIL_USE_TLS') or 'True').lower() == 'true'
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL') or 'Blackwood Manor <noreply@localhost>'
+
+# Fernet key that encrypts players' saved Anthropic API keys (accounts.api_keys).
+# Generate one with:
+#   python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+# Losing or changing it makes saved keys unreadable; players would re-enter them.
+API_KEY_ENCRYPTION_KEY = os.getenv('API_KEY_ENCRYPTION_KEY', '')
 
 
 # Internationalization
