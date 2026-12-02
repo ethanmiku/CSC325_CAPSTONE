@@ -9,7 +9,7 @@ Four reusable Godot 4 scenes based on Figma's **Main Screen**, node `1:6`:
 
 Open `res://ui/main_screen/main_screen_preview.tscn` and press F6 to inspect the assembled 874 × 402 layout. Use an 874 × 402 viewport with canvas-items stretch to preserve the reference layout. The four components can also be instanced independently.
 
-The preview wires login submission feedback. Menu buttons remain locked as in the logged-out Figma frame. Authentication and gameplay routing must be supplied by the host game.
+The preview shows the shared sign-in layout. Entering a username and password and selecting **Log In** displays a message about connecting authentication. **New Game**, **Continue**, and **Settings** stay disabled in this preview. A gameplay integration can connect the existing login signal and enable those actions after sign-in.
 
 `preview.png` is a Godot-rendered reference. `render_preview.gd` regenerates it when run with Godot's `--script` argument using a graphics renderer.
 
@@ -24,6 +24,10 @@ The mansion image was downloaded directly from the supplied Figma design. The sh
 The main screen provides reusable visual assets for the login and menu layout. Following Angel’s review on PR #52, the Developer and Player account cards, sample credentials, test-account label, and autofill wiring have been removed. The login form and menu styling remain available for integration by the host game.
 
 Authors: rosaj21 (original main screen assets, PR #52); Codex (AI-assisted account-card removal and documentation refactor).
+
+## PR review
+
+Open the preview with F6 and confirm that the username and password fields are visible, the Player and Developer template cards are absent, and the menu buttons are disabled. Launching the project with F5 uses the project startup scene.
 
 ## Validation
 
