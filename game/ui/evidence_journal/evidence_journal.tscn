@@ -1,0 +1,132 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://ui/evidence_journal/evidence_journal.gd" id="1"]
+[ext_resource type="FontFile" path="res://ui/settings_menu/PixelifySans.ttf" id="2"]
+
+[sub_resource type="StyleBoxFlat" id="Tab"]
+bg_color = Color(0.117647, 0.090196, 0.101961, 0.94)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.941176, 0.780392, 0.368627, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_left = 2
+corner_radius_bottom_right = 2
+content_margin_left = 12.0
+content_margin_right = 12.0
+
+[sub_resource type="StyleBoxFlat" id="Panel"]
+bg_color = Color(0.117647, 0.090196, 0.101961, 0.97)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.941176, 0.780392, 0.368627, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_left = 2
+corner_radius_bottom_right = 2
+
+[sub_resource type="StyleBoxFlat" id="Badge"]
+bg_color = Color(0.478431, 0.321569, 0.219608, 0.55)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.941176, 0.780392, 0.368627, 1)
+corner_radius_top_left = 2
+corner_radius_top_right = 2
+corner_radius_bottom_left = 2
+corner_radius_bottom_right = 2
+
+[sub_resource type="StyleBoxEmpty" id="Focus"]
+
+[sub_resource type="Theme" id="JournalTheme"]
+default_font = ExtResource("2")
+default_font_size = 12
+Button/font_sizes/font_size = 17
+Button/colors/font_color = Color(0.941176, 0.780392, 0.368627, 1)
+Button/colors/font_hover_color = Color(0.941176, 0.780392, 0.368627, 1)
+Button/colors/font_pressed_color = Color(0.941176, 0.780392, 0.368627, 1)
+Button/colors/font_focus_color = Color(0.941176, 0.780392, 0.368627, 1)
+Button/styles/normal = SubResource("Tab")
+Button/styles/hover = SubResource("Tab")
+Button/styles/pressed = SubResource("Tab")
+Button/styles/focus = SubResource("Focus")
+Label/colors/font_color = Color(0.94902, 0.890196, 0.811765, 1)
+Panel/styles/panel = SubResource("Panel")
+Panel/styles/clue_badge = SubResource("Badge")
+
+[node name="EvidenceJournal" type="Control"]
+texture_filter = 2
+layout_mode = 0
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -344.0
+offset_top = 18.0
+offset_right = -68.0
+offset_bottom = 374.0
+grow_horizontal = 0
+mouse_filter = 2
+theme = SubResource("JournalTheme")
+script = ExtResource("1")
+
+[node name="JournalButton" type="Button" parent="."]
+layout_mode = 0
+offset_right = 276.0
+offset_bottom = 40.0
+text = "CLUES  0 / 8"
+alignment = 0
+tooltip_text = "Open or close the evidence journal"
+
+[node name="Panel" type="Panel" parent="."]
+visible = false
+layout_mode = 0
+offset_top = 42.0
+offset_right = 276.0
+offset_bottom = 356.0
+
+[node name="Scroll" type="ScrollContainer" parent="Panel"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = 8.0
+offset_right = -12.0
+offset_bottom = -10.0
+horizontal_scroll_mode = 0
+
+[node name="Content" type="VBoxContainer" parent="Panel/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="Found" type="Label" parent="Panel/Scroll/Content"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.2, 0.678431, 0.619608, 1)
+text = "FOUND  0"
+
+[node name="FoundEntries" type="VBoxContainer" parent="Panel/Scroll/Content"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SectionGap" type="Control" parent="Panel/Scroll/Content"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Missing" type="Label" parent="Panel/Scroll/Content"]
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.941176, 0.780392, 0.368627, 1)
+text = "MISSING  8"
+
+[node name="MissingEntries" type="VBoxContainer" parent="Panel/Scroll/Content"]
+layout_mode = 2
+theme_override_constants/separation = 1

@@ -5,6 +5,7 @@ extends Resource
 @export var evidence_id: StringName
 @export var evidence_name: String = ""
 @export_multiline var description: String = ""
+@export var location: String = ""
 
 
 func is_valid() -> bool:
