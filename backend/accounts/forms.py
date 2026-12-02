@@ -1,0 +1,54 @@
+from django import forms
+from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth.models import User
+from django.views.decorators.debug import sensitive_variables
+
+from . import api_keys
+
+
+class SignupForm(UserCreationForm):
+    email = forms.EmailField(required=True)
+
+    class Meta(UserCreationForm.Meta):
+        model = User
+        fields = ('username', 'email')
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip()
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError('An account with this email already exists.')
+        return email
+
+
+class LoginForm(AuthenticationForm):
+    # Django's own error message is kept: it doesn't say whether the account exists.
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['username'].label = 'Username or email'
+
+
+# A generous bound, not Anthropic's key format: it only stops oversized input
+# from being sent to Anthropic.
+API_KEY_MAX_LENGTH = 512
+
+
+class ApiKeyForm(forms.Form):
+    # PasswordInput doesn't echo the key back into the page after an error.
+    # strip=True removes spaces around a pasted key; spaces inside it are an error.
+    api_key = forms.CharField(label='Anthropic API key', widget=forms.PasswordInput, strip=True,
+                              max_length=API_KEY_MAX_LENGTH)
+
+    @sensitive_variables('key')
+    def clean_api_key(self):
+        key = self.cleaned_data['api_key']
+        if not key.startswith('sk-ant-'):
+            raise forms.ValidationError('Anthropic API keys start with "sk-ant-".')
+        if any(ch.isspace() or not ch.isprintable() for ch in key):
+            raise forms.ValidationError("API keys can't contain spaces or control characters.")
+        try:
+            api_keys.check_with_anthropic(key)
+        except api_keys.KeyRejected:
+            raise forms.ValidationError("Anthropic didn't accept that key.") from None
+        except api_keys.KeyCheckUnavailable:
+            raise forms.ValidationError("Couldn't reach Anthropic to check the key. Try again.") from None
+        return key

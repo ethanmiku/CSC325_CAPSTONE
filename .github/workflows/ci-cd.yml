@@ -1,0 +1,140 @@
+name: Backend & Godot CI/CD
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-deploy:
+    name: Build-Test-Deploy
+    if: github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && 30 || 10 }}
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings_ci
+    steps:
+      - name: Setup - check out repository
+        uses: actions/checkout@v4
+
+      - name: Setup - configure Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Dependencies
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pip check
+
+      - name: Test
+        run: |
+          python manage.py check
+          python manage.py test --verbosity 2
+
+      - name: Eval
+        id: fixture-eval
+        if: github.event_name == 'pull_request'
+        run: python manage.py eval_dialogue --output dialogue-eval.json
+
+      - name: Eval (live Claude)
+        id: live-eval
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+          DJANGO_SECRET_KEY: unused-for-dialogue-eval
+          MONGODB_URI: mongodb://127.0.0.1:27017
+          MONGODB_DATABASE: murder_mystery_ci
+        run: python manage.py eval_dialogue --live --settings=config.settings --output dialogue-eval.json
+
+      - name: Upload dialogue evaluation report
+        if: ${{ !cancelled() && (steps.fixture-eval.outcome == 'success' || steps.fixture-eval.outcome == 'failure' || steps.live-eval.outcome == 'success' || steps.live-eval.outcome == 'failure') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: dialogue-eval-results
+          path: backend/dialogue-eval.json
+          if-no-files-found: error
+
+      - name: Deploy
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: echo "Deploying... (placeholder; no deployment configured)"
+
+  game-test:
+    name: Game-Test
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GODOT_VERSION: 4.7.2
+    steps:
+      - name: Setup - check out repository
+        uses: actions/checkout@v4
+
+      - name: Setup - restore Godot from cache
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux-x86_64
+
+      - name: Setup - download Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot
+          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 ~/godot/godot
+
+      - name: Import
+        # game/.godot is not committed, so build the import cache and the class_name
+        # registry first. A script that fails to parse shows up here as SCRIPT ERROR.
+        run: |
+          set -o pipefail
+          timeout 300 ~/godot/godot --headless --path game --import 2>&1 | tee import.log
+          if grep -q 'SCRIPT ERROR' import.log; then
+            echo "::error::Godot reported script errors during import"
+            exit 1
+          fi
+
+      - name: Test
+        # Runs every scene named game/tests/<name>_test.tscn. A test scene must quit
+        # with a non-zero exit code when a check fails.
+        run: |
+          set -o pipefail
+          shopt -s nullglob
+          tests=(game/tests/*_test.tscn)
+          if [ ${#tests[@]} -eq 0 ]; then
+            echo "::notice::No game tests found in game/tests"
+            exit 0
+          fi
+          for test in "${tests[@]}"; do
+            echo "::group::$test"
+            timeout 120 ~/godot/godot --headless --path game "res://tests/$(basename "$test")" 2>&1 | tee test.log
+            echo "::endgroup::"
+            if grep -q 'SCRIPT ERROR' test.log; then
+              echo "::error::$test reported script errors"
+              exit 1
+            fi
+          done
+
+      - name: Setup - configure Python for the room data check
+        if: hashFiles('tools/build_rooms.py') != ''
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Room data check
+        if: hashFiles('tools/build_rooms.py') != ''
+        run: |
+          python -m pip install Pillow==12.3.0
+          python tools/build_rooms.py --check

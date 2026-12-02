@@ -1,0 +1,162 @@
+[gd_scene format=3 uid="uid://d1karpchpgpww"]
+
+[ext_resource type="Script" uid="uid://cpberai3t6aqn" path="res://ui/settings_menu/settings_menu.gd" id="1_cobfr"]
+[ext_resource type="AudioStream" uid="uid://b418ex4ejne0h" path="res://ui/settings_menu/test_audio/dragon-studio-open-door-sfx-454245.mp3" id="2_kvsec"]
+[ext_resource type="Theme" path="res://ui/settings_menu/settings_theme.tres" id="3_theme"]
+
+[node name="SettingsMenu" type="Control" unique_id=11664918]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("3_theme")
+script = ExtResource("1_cobfr")
+
+[node name="Scroll" type="ScrollContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_top = 62.0
+offset_right = -8.0
+offset_bottom = -12.0
+follow_focus = true
+horizontal_scroll_mode = 0
+
+[node name="Center" type="CenterContainer" parent="Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Panel" type="PanelContainer" parent="Scroll/Center"]
+layout_mode = 2
+unique_name_in_owner = true
+
+[node name="Contents" type="VBoxContainer" parent="Scroll/Center/Panel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Scroll/Center/Panel/Contents"]
+layout_mode = 2
+theme_type_variation = &"SettingsTitle"
+text = "Settings"
+horizontal_alignment = 1
+
+[node name="TitleRule" type="HSeparator" parent="Scroll/Center/Panel/Contents"]
+layout_mode = 2
+
+[node name="Audio" type="PanelContainer" parent="Scroll/Center/Panel/Contents"]
+layout_mode = 2
+theme_type_variation = &"SettingsSection"
+
+[node name="Controls" type="VBoxContainer" parent="Scroll/Center/Panel/Contents/Audio"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Heading" type="Label" parent="Scroll/Center/Panel/Contents/Audio/Controls"]
+layout_mode = 2
+theme_type_variation = &"SettingsHeading"
+text = "Audio"
+
+[node name="MasterLabel" type="Label" parent="Scroll/Center/Panel/Contents/Audio/Controls"]
+layout_mode = 2
+text = "Master Volume"
+
+[node name="MasterRow" type="HBoxContainer" parent="Scroll/Center/Panel/Contents/Audio/Controls"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MasterVolumeSlider" type="HSlider" parent="Scroll/Center/Panel/Contents/Audio/Controls/MasterRow" unique_id=1296184773]
+layout_mode = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+value = 100.0
+
+[node name="MasterPercent" type="Label" parent="Scroll/Center/Panel/Contents/Audio/Controls/MasterRow"]
+layout_mode = 2
+unique_name_in_owner = true
+theme_type_variation = &"SettingsPercent"
+custom_minimum_size = Vector2(52, 0)
+text = "100%"
+horizontal_alignment = 2
+
+[node name="SFXLabel" type="Label" parent="Scroll/Center/Panel/Contents/Audio/Controls"]
+layout_mode = 2
+text = "SFX Volume"
+
+[node name="SFXRow" type="HBoxContainer" parent="Scroll/Center/Panel/Contents/Audio/Controls"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SFXVolumeSlider" type="HSlider" parent="Scroll/Center/Panel/Contents/Audio/Controls/SFXRow" unique_id=1300825308]
+layout_mode = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+size_flags_horizontal = 3
+value = 100.0
+
+[node name="SFXPercent" type="Label" parent="Scroll/Center/Panel/Contents/Audio/Controls/SFXRow"]
+layout_mode = 2
+unique_name_in_owner = true
+theme_type_variation = &"SettingsPercent"
+custom_minimum_size = Vector2(52, 0)
+text = "100%"
+horizontal_alignment = 2
+
+[node name="SFXToggle" type="CheckBox" parent="Scroll/Center/Panel/Contents/Audio/Controls" unique_id=627460703]
+layout_mode = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+button_pressed = true
+text = "Enable Sound Effects"
+
+[node name="TestSoundButton" type="Button" parent="Scroll/Center/Panel/Contents/Audio/Controls" unique_id=1882961925]
+layout_mode = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+text = "Preview Sound"
+
+[node name="Dialogue" type="PanelContainer" parent="Scroll/Center/Panel/Contents"]
+layout_mode = 2
+theme_type_variation = &"SettingsSection"
+
+[node name="Controls" type="VBoxContainer" parent="Scroll/Center/Panel/Contents/Dialogue"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Heading" type="Label" parent="Scroll/Center/Panel/Contents/Dialogue/Controls"]
+layout_mode = 2
+theme_type_variation = &"SettingsHeading"
+text = "Dialogue"
+
+[node name="DialogueSpeedLabel" type="Label" parent="Scroll/Center/Panel/Contents/Dialogue/Controls"]
+layout_mode = 2
+text = "Dialogue Speed"
+
+[node name="DialogueSpeedOption" type="OptionButton" parent="Scroll/Center/Panel/Contents/Dialogue/Controls" unique_id=1467452783]
+layout_mode = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+selected = 1
+item_count = 3
+popup/item_0/text = "Slow"
+popup/item_0/id = 0
+popup/item_1/text = "Normal"
+popup/item_1/id = 1
+popup/item_2/text = "Fast"
+popup/item_2/id = 2
+
+[node name="RestoreDefaultsButton" type="Button" parent="Scroll/Center/Panel/Contents" unique_id=1559254879]
+layout_mode = 2
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+text = "Restore Defaults"
+
+[node name="TestSFXPlayer" type="AudioStreamPlayer" parent="." unique_id=1308648744]
+stream = ExtResource("2_kvsec")
+bus = &"SFX"

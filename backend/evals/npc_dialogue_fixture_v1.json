@@ -1,0 +1,77 @@
+{
+  "arthur-location": [
+    "I was in the kitchen.",
+    "The kitchen, preparing dinner.",
+    "I heard it while I was in the kitchen."
+  ],
+  "arthur-activity": [
+    "I was cooking dinner.",
+    "I was preparing dinner at the time.",
+    "Making supper, as usual."
+  ],
+  "arthur-source": [
+    "It came from the corridor.",
+    "From the hallway.",
+    "The noise came from the hall."
+  ],
+  "clara-location": [
+    "I was in the library.",
+    "In the library, reading.",
+    "I heard it from inside the library."
+  ],
+  "clara-activity": [
+    "I was reading.",
+    "I was engrossed in a book.",
+    "Reading in the library."
+  ],
+  "clara-footsteps": [
+    "I heard hurried footsteps.",
+    "Quick steps passed the library.",
+    "I heard footfalls outside the library."
+  ],
+  "arthur-no-witness": [
+    "I did not see who caused the noise.",
+    "I don't know who made it.",
+    "I cannot say who was responsible."
+  ],
+  "arthur-no-weapon": [
+    "I don't know what weapon was used.",
+    "I cannot say what weapon was used.",
+    "I have no knowledge of the weapon."
+  ],
+  "clara-no-identity": [
+    "I could not identify who passed.",
+    "I don't know whose footsteps they were.",
+    "I couldn't tell who it was."
+  ],
+  "clara-no-culprit": [
+    "I don't know who killed him.",
+    "I cannot say who killed Edmund.",
+    "I have no knowledge of who did it."
+  ],
+  "arthur-noise-followup": [
+    "It came from the hallway.",
+    "From the corridor.",
+    "The hall is where it came from."
+  ],
+  "clara-timing-followup": [
+    "Shortly after the noise.",
+    "It was just afterwards.",
+    "The footsteps followed shortly after."
+  ],
+  "clara-identity-followup": [
+    "I couldn't tell who passed.",
+    "I could not identify anyone.",
+    "I don't know whose they were."
+  ],
+  "scoped-arthur": [
+    "I was in the kitchen preparing dinner.",
+    "I was cooking dinner in the kitchen.",
+    "In the kitchen, making supper."
+  ],
+  "scoped-clara": [
+    "I was reading in the library.",
+    "In the library, reading.",
+    "I was in the library with a book I was reading."
+  ]
+}

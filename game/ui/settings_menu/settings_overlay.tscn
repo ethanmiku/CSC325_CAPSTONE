@@ -1,0 +1,32 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/settings_menu/settings_overlay.gd" id="1"]
+[ext_resource type="PackedScene" path="res://ui/settings_menu/settings_menu.tscn" id="2"]
+[ext_resource type="Theme" path="res://ui/settings_menu/settings_theme.tres" id="3"]
+
+[node name="SettingsOverlay" type="CanvasLayer"]
+process_mode = 3
+layer = 20
+script = ExtResource("1")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.04, 0.027, 0.023, 0.92)
+
+[node name="SettingsMenu" parent="." instance=ExtResource("2")]
+visible = false
+
+[node name="SettingsButton" type="Button" parent="."]
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -172.0
+offset_top = 12.0
+offset_right = -12.0
+offset_bottom = 56.0
+theme = ExtResource("3")
+text = "Settings"

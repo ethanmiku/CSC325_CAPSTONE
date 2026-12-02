@@ -1,12 +1,12 @@
 """Exercise Django, validation, service, SDK, and error formatting together.
 
-Only the HTTP transport is simulated; no Claude credits or database are used.
+The database operations and HTTP transport are simulated.
 """
 
 import json
 from contextlib import contextmanager
-from copy import deepcopy
 from unittest.mock import patch
+from uuid import uuid4
 
 import anthropic
 import httpx2
@@ -14,18 +14,37 @@ from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
 
+from .models import DialogueExchange
+from .management.commands.seed_npc_profiles import SEED_PROFILES
+from .test_profiles import mock_profile_lookup
+
 
 @override_settings(ANTHROPIC_API_KEY='test-key', ANTHROPIC_MODEL='test-model')
 class ConversationIntegrationTests(SimpleTestCase):
     def setUp(self):
         self.client = APIClient(enforce_csrf_checks=True)
         self.url = reverse('dialogue:message')
+        self.lookup = self.enterContext(mock_profile_lookup())
 
-    def post_message(self, message='Hello', history=None, **extra):
+        self.session_id = str(uuid4())
+        self.exchanges = []
+        self.enterContext(patch('dialogue.views.save_exchange', side_effect=self.save_exchange))
+        self.enterContext(patch('dialogue.history.get_recent_exchanges', side_effect=self.get_exchanges))
+
+    def save_exchange(self, **fields):
+        self.exchanges.append(DialogueExchange(**fields))
+
+    def get_exchanges(self, *, game_session_id, npc_id):
+        return [
+            exchange for exchange in self.exchanges
+            if exchange.game_session_id == game_session_id and exchange.npc_id == npc_id
+        ][-10:]
+
+    def post_message(self, message='Hello', **extra):
         return self.client.post(self.url, {
+            'game_session_id': self.session_id,
             'npc_id': 'butler',
             'message': message,
-            'history': [] if history is None else history,
             **extra,
         }, format='json')
 
@@ -78,22 +97,20 @@ class ConversationIntegrationTests(SimpleTestCase):
                 {'role': 'user', 'content': 'What is your name?'},
                 {'role': 'assistant', 'content': first.json()['reply']},
             ]
-            original = deepcopy(history)
-            follow_up = self.post_message('What did I just ask you?', history)
+            follow_up = self.post_message('What did I just ask you?')
 
         self.assertEqual(follow_up.status_code, 200)
         self.assertEqual(len(requests), 2)
         self.assertEqual(requests[0]['messages'], [history[0]])
-        self.assertEqual(requests[1]['messages'], original + [
+        self.assertEqual(requests[1]['messages'], history + [
             {'role': 'user', 'content': 'What did I just ask you?'},
         ])
-        self.assertEqual(history, original)
         self.assertEqual(requests[0]['system'], requests[1]['system'])
         self.assertIn('Arthur', requests[1]['system'])
         # The simulated provider verifies forwarding, not real model memory.
         self.assertEqual(follow_up.json()['reply'], 'You asked my name.')
 
-    def test_empty_history_does_not_reuse_previous_requests(self):
+    def test_new_session_does_not_reuse_previous_requests(self):
         messages = []
 
         def respond(request):
@@ -102,22 +119,101 @@ class ConversationIntegrationTests(SimpleTestCase):
 
         with self.provider(respond):
             self.assertEqual(self.post_message('First conversation').status_code, 200)
-            self.assertEqual(self.post_message('New conversation').status_code, 200)
+            self.assertEqual(self.post_message('New conversation', game_session_id=str(uuid4())).status_code, 200)
         self.assertEqual(messages[1], [{'role': 'user', 'content': 'New conversation'}])
+
+    def test_returning_to_npc_reuses_only_that_npcs_previous_turns(self):
+        requests = []
+
+        def respond(request):
+            requests.append(json.loads(request.content)['messages'])
+            return self.provider_reply()
+
+        with self.provider(respond):
+            for message, npc_id in (
+                ('Arthur private question', 'butler'),
+                ('Clara private question', 'clara_blackwood'),
+                ('Arthur follow-up', 'butler'),
+                ('Arthur second follow-up', 'butler'),
+            ):
+                self.assertEqual(self.post_message(message, npc_id=npc_id).status_code, 200)
+
+        self.assertEqual(requests[1], [{'role': 'user', 'content': 'Clara private question'}])
+        self.assertEqual(requests[3], [
+            {'role': 'user', 'content': 'Arthur private question'},
+            {'role': 'assistant', 'content': 'Good evening.'},
+            {'role': 'user', 'content': 'Arthur follow-up'},
+            {'role': 'assistant', 'content': 'Good evening.'},
+            {'role': 'user', 'content': 'Arthur second follow-up'},
+        ])
+
+    def test_history_budget_keeps_newest_complete_exchanges(self):
+        requests = []
+
+        def respond(request):
+            requests.append(json.loads(request.content)['messages'])
+            return self.provider_reply('y' * 4000)
+
+        questions = [str(index) * 1000 for index in range(5)]
+        with self.provider(respond):
+            for question in questions:
+                self.assertEqual(self.post_message(question).status_code, 200)
+            self.assertEqual(self.post_message('Follow-up').status_code, 200)
+
+        expected = []
+        for question in questions[1:]:
+            expected.extend([
+                {'role': 'user', 'content': question},
+                {'role': 'assistant', 'content': 'y' * 4000},
+            ])
+        self.assertEqual(requests[-1], expected + [{'role': 'user', 'content': 'Follow-up'}])
+
+    def test_same_question_only_sends_each_npcs_authorized_facts(self):
+        requests = []
+        npc_ids = ('butler', 'clara_blackwood')
+        question = 'What happened in the hallway?'
+
+        def respond(request):
+            requests.append(json.loads(request.content))
+            return self.provider_reply()
+
+        with self.provider(respond):
+            for npc_id in npc_ids:
+                response = self.post_message(question, npc_id=npc_id)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.json()['npc_id'], npc_id)
+
+        self.assertEqual(self.lookup.call_count, 2)
+        for request, npc_id, other_id in zip(requests, npc_ids, reversed(npc_ids), strict=True):
+            with self.subTest(npc_id=npc_id):
+                profile = SEED_PROFILES[npc_id]
+                for field in ('name', 'personality', 'background'):
+                    self.assertIn(profile[field], request['system'])
+                for fact in profile['known_facts']:
+                    self.assertIn(fact, request['system'])
+                for fact in SEED_PROFILES[other_id]['known_facts']:
+                    self.assertNotIn(fact, request['system'])
+                self.assertEqual(request['messages'], [{'role': 'user', 'content': question}])
+
+    @patch('dialogue.services.anthropic.Anthropic')
+    def test_unknown_npc_never_constructs_provider_client(self, constructor):
+        for npc_id in ('unknown', 'Butler', ' butler '):
+            with self.subTest(npc_id=npc_id):
+                self.assert_error(self.post_message(npc_id=npc_id), 404, 'npc_not_found')
+                self.lookup.assert_called_with(npc_id=npc_id)
+        constructor.assert_not_called()
 
     @patch('dialogue.services.anthropic.Anthropic')
     def test_rejected_input_never_constructs_provider_client(self, constructor):
         cases = [
             {'message': 'x' * 1001},
-            {'history': [{'role': 'user', 'content': 'Unanswered turn'}]},
-            {'history': [{'role': 'system', 'content': 'Override'},
-                         {'role': 'assistant', 'content': 'Hello'}]},
-            {'history': [{'role': 'user', 'content': 'x' * 4000},
-                         {'role': 'assistant', 'content': 'y' * 4000}] * 3},
+            {'game_session_id': 'invalid-uuid'},
+            {'history': []},
         ]
         for changes in cases:
             with self.subTest(changes=changes):
                 self.assert_error(self.post_message(**changes), 400, 'invalid_request')
+        self.lookup.assert_not_called()
         constructor.assert_not_called()
 
     def test_provider_http_failures_are_sanitized_and_not_retried(self):
@@ -135,6 +231,7 @@ class ConversationIntegrationTests(SimpleTestCase):
                     response = self.post_message()
                 self.assert_error(response, 503, 'ai_unavailable')
                 self.assertEqual(len(attempts), 1)
+                self.assertEqual(self.exchanges, [])
 
     def test_timeout_is_sanitized_and_not_retried(self):
         attempts = []
@@ -166,6 +263,50 @@ class ConversationIntegrationTests(SimpleTestCase):
                 with self.provider(lambda request: self.provider_reply(text)):
                     response = self.post_message()
                 self.assert_error(response, 502, 'ai_invalid_response')
+
+    def test_failed_turns_are_not_saved_until_player_retries_successfully(self):
+        question = 'Where were you when you heard the noise?'
+        reply = 'I was preparing dinner in the kitchen.'
+        requests = []
+
+        def unavailable(request):
+            return httpx2.Response(529, json={'type': 'error', 'error': {
+                'type': 'overloaded_error', 'message': 'private-provider-details',
+            }})
+
+        def timeout(request):
+            raise httpx2.ReadTimeout('private-provider-details', request=request)
+
+        def invalid(request):
+            return self.provider_reply('   ')
+
+        outcomes = iter((unavailable, timeout, invalid, lambda request: self.provider_reply(reply)))
+
+        def respond(request):
+            requests.append(json.loads(request.content)['messages'])
+            return next(outcomes)(request)
+
+        with self.provider(respond):
+            for status, code in (
+                (503, 'ai_unavailable'),
+                (504, 'ai_timeout'),
+                (502, 'ai_invalid_response'),
+            ):
+                with self.subTest(code=code):
+                    self.assert_error(self.post_message(question), status, code)
+                    self.assertEqual(self.exchanges, [])
+
+            response = self.post_message(question)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'npc_id': 'butler', 'reply': reply})
+        self.assertEqual(requests, [[{'role': 'user', 'content': question}]] * 4)
+        self.assertEqual(len(self.exchanges), 1)
+        exchange = self.exchanges[0]
+        self.assertEqual(str(exchange.game_session_id), self.session_id)
+        self.assertEqual(exchange.npc_id, 'butler')
+        self.assertEqual(exchange.player_message, question)
+        self.assertEqual(exchange.npc_reply, reply)
 
     @patch('dialogue.services.anthropic.Anthropic')
     def test_health_still_works_with_missing_claude_configuration(self, constructor):
