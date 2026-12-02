@@ -107,11 +107,35 @@ func _ready() -> void:
 	var dialogue: DialogueBox = DIALOGUE.instantiate()
 	add_child(dialogue)
 	dialogue.set_process(false)
+	await dialogue.show_scripted_line("", "A scripted line.")
+	dialogue.advance()
+	dialogue.advance()
 	dialogue.open("Suspect")
+	var question: LineEdit = dialogue.get_node("Panel/Margin/VBox/QuestionRow/Question")
+	var close_button: Button = dialogue.get_node("Panel/Margin/VBox/Actions/Close")
+	var speaker: Label = dialogue.get_node("Panel/Margin/VBox/Speaker")
+	_check(question.has_focus() and close_button.visible and speaker.visible
+		and speaker.text == "Suspect", "NPC dialogue restores the interview controls")
+	dialogue.question_submitted.connect(func(text: String) -> void:
+		_check(text == "Where were you?", "NPC dialogue submits a trimmed question")
+		dialogue.show_loading()
+	)
+	question.text_submitted.emit("  Where were you?  ")
+	_check(not question.is_visible_in_tree() and close_button.disabled,
+		"NPC dialogue hides input and disables Close while awaiting a reply")
 	await dialogue.show_reply("The letter was on the desk.")
 	dialogue._process(0.2)
 	var body: Label = dialogue.get_node("Panel/Margin/VBox/Body")
 	_check(body.visible_characters == 6, "Dialogue reveals text at 30 characters per second after reset")
+	dialogue.advance()
+	dialogue.advance()
+	_check(question.has_focus() and not close_button.disabled,
+		"NPC dialogue returns to question input after the reply")
+	dialogue.show_error("The reply could not be loaded.")
+	_check(question.has_focus() and body.text == "The reply could not be loaded.",
+		"NPC dialogue shows a provider error and allows another question")
+	close_button.pressed.emit()
+	_check(not dialogue.is_open(), "NPC dialogue can close normally")
 	dialogue.queue_free()
 
 	RoomTransition.go_to("res://maps/upstairs_hallway/upstairs_hallway.tscn", "from_main_hall")

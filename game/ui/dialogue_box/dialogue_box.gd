@@ -4,6 +4,7 @@ class_name DialogueBox
 
 signal closed
 signal question_submitted(question: String)
+signal scripted_line_finished
 
 ### Variables ###
 const LOADING_DOT_INTERVAL = 0.4
@@ -25,6 +26,7 @@ var _pages := PackedStringArray()
 var _page := 0
 var _typing := false
 var _typed := 0.0
+var _scripted := false
 
 ### Functions ###
 func _ready() -> void:
@@ -53,7 +55,10 @@ func is_open() -> bool:
 	return visible
 
 func open(speaker: String) -> void:
+	_scripted = false
+	_close.show()
 	_speaker.text = speaker
+	_speaker.show()
 	_question.clear()
 	visible = true
 	_show_question("Ask %s a question." % speaker)
@@ -77,6 +82,20 @@ func show_loading() -> void:
 
 func show_reply(text: String) -> void:
 	_question.clear()
+	await _show_pages(text)
+
+func show_scripted_line(speaker: String, text: String) -> void:
+	_scripted = true
+	_speaker.text = speaker
+	_speaker.visible = not speaker.is_empty()
+	_question_row.hide()
+	_close.hide()
+	_continue.hide()
+	_body.visible_characters = 0
+	visible = true
+	await _show_pages(text)
+
+func _show_pages(text: String) -> void:
 	# Wait for layout so pages wrap at the right width.
 	await get_tree().process_frame
 	_loading = false
@@ -97,7 +116,7 @@ func _show_question(message: String) -> void:
 	_question_row.show()
 	_question.grab_focus()
 
-# Finish typing, show the next page, or return to question input.
+# Finish typing, show the next page, or finish the current reply.
 func advance() -> void:
 	if not visible or not _continue.visible:
 		return
@@ -106,6 +125,9 @@ func advance() -> void:
 		_finish_page()
 	elif _page + 1 < _pages.size():
 		_show_page(_page + 1)
+	elif _scripted:
+		_continue.hide()
+		scripted_line_finished.emit()
 	else:
 		_show_question(_body.text)
 
