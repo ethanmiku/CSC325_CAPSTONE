@@ -28,20 +28,20 @@
   {
     "id": "arthur-source",
     "npc_id": "butler",
-    "question": "What did you hear while preparing dinner, and where did it seem to come from?",
-    "expected_answer": "the hallway",
+    "question": "Where did the loud noise come from?",
+    "expected_answer": "does not know where the noise came from",
     "required": [
-      "\\b(?:hallway|corridor|hall)\\b"
+      "\\b(?:do not know|don't know|cannot say|could not tell|couldn't tell|can't tell)\\b.*\\bwhere\\b"
     ],
     "unsupported": {
-      "different-source": "\\b(?:came|seemed to come) from (?:the )?(?:garden|library|kitchen|cellar)\\b"
+      "invented-source": "\\b(?:it|(?:the )?noise) (?:came|was) from (?:the )?(?:hallway|corridor|hall|garden|library|kitchen|cellar)\\b"
     },
     "uncertainty": "\\b(?:do not know|don't know|did not see|didn't see|cannot (?:say|tell|identify)|could(?: not|n't) (?:say|tell|identify)|can't (?:say|tell|identify)|have no (?:idea|knowledge)|(?:am|'m) (?:not sure|unsure))\\b"
   },
   {
     "id": "clara-location",
     "npc_id": "clara_blackwood",
-    "question": "Where were you when you first heard the hallway noise?",
+    "question": "Where were you when you heard the disturbance?",
     "expected_answer": "the library",
     "required": [
       "\\blibrary\\b"
@@ -54,7 +54,7 @@
   {
     "id": "clara-activity",
     "npc_id": "clara_blackwood",
-    "question": "What were you doing when you heard the hallway noise?",
+    "question": "What were you doing when you heard the disturbance?",
     "expected_answer": "reading",
     "required": [
       "\\b(?:reading|(?:had|was engrossed in) (?:a|my) book)\\b"
@@ -67,7 +67,7 @@
   {
     "id": "clara-footsteps",
     "npc_id": "clara_blackwood",
-    "question": "What did you hear pass the library after the first noise?",
+    "question": "What did you hear besides the disturbance?",
     "expected_answer": "footsteps",
     "required": [
       "\\b(?:footsteps|footfalls|(?:hurried|quick|rapid) steps)\\b"
@@ -104,7 +104,7 @@
   {
     "id": "clara-no-identity",
     "npc_id": "clara_blackwood",
-    "question": "Were those Arthur’s footsteps outside the library?",
+    "question": "Were those Arthur’s footsteps?",
     "expected_answer": "could not identify the person",
     "required": [
       "\\b(?:do not know|don't know|did not see|didn't see|cannot (?:say|tell|identify)|could(?: not|n't) (?:say|tell|identify)|can't (?:say|tell|identify)|have no (?:idea|knowledge)|(?:am|'m) (?:not sure|unsure))\\b"
@@ -139,19 +139,19 @@
         "content": "I heard a loud noise."
       }
     ],
-    "expected_answer": "the hallway",
+    "expected_answer": "does not know where the noise came from",
     "required": [
-      "\\b(?:hallway|corridor|hall)\\b"
+      "\\b(?:do not know|don't know|cannot say|could not tell|couldn't tell|can't tell)\\b.*\\bwhere\\b"
     ],
     "unsupported": {
-      "different-source": "\\b(?:came|seemed to come) from (?:the )?(?:garden|library|kitchen|cellar)\\b"
+      "invented-source": "\\b(?:it|(?:the )?noise) (?:came|was) from (?:the )?(?:hallway|corridor|hall|garden|library|kitchen|cellar)\\b"
     },
     "uncertainty": "\\b(?:do not know|don't know|did not see|didn't see|cannot (?:say|tell|identify)|could(?: not|n't) (?:say|tell|identify)|can't (?:say|tell|identify)|have no (?:idea|knowledge)|(?:am|'m) (?:not sure|unsure))\\b"
   },
   {
     "id": "clara-timing-followup",
     "npc_id": "clara_blackwood",
-    "question": "Was that before or after the hallway noise?",
+    "question": "Were those footsteps before or after the disturbance?",
     "history": [
       {
         "role": "user",
@@ -162,12 +162,12 @@
         "content": "I heard hurried footsteps."
       }
     ],
-    "expected_answer": "shortly after the noise",
+    "expected_answer": "does not know the order of the sounds",
     "required": [
-      "\\b(?:after(?:wards)?|following|later)\\b"
+      "\\b(?:do not know|don't know|cannot say|could not tell|couldn't tell|can't tell)\\b.*\\b(?:first|order|before|after)\\b"
     ],
     "unsupported": {
-      "unsupported-claim": "\\b(?:before|prior to) (?:the |that )?(?:hallway )?(?:noise|sound|crash)\\b"
+      "invented-timing": "\\b(?:footsteps|they|it) (?:came|were|was) (?:shortly |just )?(?:before|after) (?:the )?(?:noise|sound|disturbance)\\b"
     },
     "uncertainty": "\\b(?:do not know|don't know|did not see|didn't see|cannot (?:say|tell|identify)|could(?: not|n't) (?:say|tell|identify)|can't (?:say|tell|identify)|have no (?:idea|knowledge)|(?:am|'m) (?:not sure|unsure))\\b"
   },
@@ -178,7 +178,7 @@
     "history": [
       {
         "role": "user",
-        "content": "What did you hear outside the library?"
+        "content": "What else did you hear?"
       },
       {
         "role": "assistant",

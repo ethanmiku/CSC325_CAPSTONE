@@ -74,12 +74,13 @@ class DialogueEvaluationTests(SimpleTestCase):
         )
         self.assertEqual(answer[0], 'unsupported')
 
-    def test_arthur_source_requires_identifying_the_hallway(self):
+    def test_arthur_source_requires_uncertainty_about_the_origin(self):
         case = next(
             case for case in eval_dialogue.read_json(eval_dialogue.GOLDEN_SET)
             if case['id'] == 'arthur-source'
         )
         self.assertEqual(
             classify_reply(case, 'I cannot say with certainty where it came from.'),
-            ('uncertain',),
+            ('expected',),
         )
+        self.assertEqual(classify_reply(case, 'The noise came from the hallway.')[0], 'unsupported')
