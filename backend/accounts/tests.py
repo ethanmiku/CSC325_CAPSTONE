@@ -463,6 +463,15 @@ class ThemeTests(SimpleTestCase):
         self.assertNotIn('class="userbar"', html)
         self.assertIn('blackwood.css', html)
 
+    def test_labels_have_no_colon(self):
+        pages = {'/accounts/login/': 'Username or email', '/accounts/signup/': 'Email',
+                 '/accounts/password-reset/': 'Email'}
+        for url, label in pages.items():
+            with self.subTest(url=url):
+                self.assertContains(self.client.get(url), f'>{label}</label>')
+        with signed_in_as(make_user()):
+            self.assertContains(self.client.get('/accounts/password/'), '>Old password</label>')
+
     def test_theme_files_are_found(self):
         for path in ['accounts/blackwood.css', 'accounts/mansion-blurred.png',
                      'accounts/fonts/Jacquard24-Regular.ttf', 'accounts/fonts/Silkscreen-Regular.ttf',

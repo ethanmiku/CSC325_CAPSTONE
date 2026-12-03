@@ -5,7 +5,6 @@ from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import PasswordResetForm
 from django.contrib.auth.views import (
     LoginView,
     LogoutView,
@@ -24,7 +23,14 @@ from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
 
 from . import api_keys
-from .forms import ApiKeyForm, LoginForm, SignupForm
+from .forms import (
+    ApiKeyForm,
+    LoginForm,
+    SignupForm,
+    ThemedPasswordChangeForm,
+    ThemedPasswordResetForm,
+    ThemedSetPasswordForm,
+)
 from .models import AnthropicKey
 
 logger = logging.getLogger(__name__)
@@ -102,6 +108,7 @@ class _PasswordChange(PasswordChangeView):
     # Django requires login, asks for the current password and keeps the user
     # signed in afterwards (update_session_auth_hash).
     template_name = 'accounts/password_change.html'
+    form_class = ThemedPasswordChangeForm
     success_url = reverse_lazy('accounts:home')
 
     def form_valid(self, form):
@@ -220,6 +227,7 @@ def logout_view(request):
 
 _reset_request_page = PasswordResetView.as_view(
     template_name='accounts/password_reset.html',
+    form_class=ThemedPasswordResetForm,
     email_template_name='accounts/password_reset_email.txt',
     subject_template_name='accounts/password_reset_subject.txt',
     success_url=reverse_lazy('accounts:password_reset_done'),
@@ -237,7 +245,7 @@ def reset_email(group, request):
 def password_reset_view(request):
     if request.method == 'POST' and request.limited:
         # Unbound, so rendering it doesn't validate or send anything.
-        form = PasswordResetForm(initial={'email': request.POST.get('email', '')})
+        form = ThemedPasswordResetForm(initial={'email': request.POST.get('email', '')})
         context = {'form': form, 'limited': True}
         return render(request, 'accounts/password_reset.html', context, status=429)
     return _reset_request_page(request)
@@ -251,6 +259,7 @@ password_reset_done_view = PasswordResetDoneView.as_view(
 class _ResetConfirm(PasswordResetConfirmView):
     # The user isn't logged in afterwards: they log in with the new password.
     template_name = 'accounts/password_reset_confirm.html'
+    form_class = ThemedSetPasswordForm
     success_url = reverse_lazy('accounts:login')
 
     def form_valid(self, form):
