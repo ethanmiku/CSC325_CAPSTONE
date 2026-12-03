@@ -11,6 +11,7 @@ from cryptography.fernet import Fernet, InvalidToken
 
 from bson import ObjectId
 from django.conf import settings
+from django.contrib.staticfiles import finders
 from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core import mail
@@ -19,6 +20,7 @@ from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.db import DatabaseError, IntegrityError
 from django.test import Client, RequestFactory, SimpleTestCase, TransactionTestCase, override_settings
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
@@ -27,7 +29,7 @@ from django.views.debug import ExceptionReporter
 from . import api_keys, views
 from .checks import check_api_key_encryption
 from .backends import UsernameOrEmailBackend
-from .forms import API_KEY_MAX_LENGTH, SignupForm
+from .forms import API_KEY_MAX_LENGTH, LoginForm, SignupForm
 from .models import AnthropicKey
 
 RUN_MONGODB_TESTS = os.environ.get('RUN_MONGODB_TESTS') == '1'
@@ -418,6 +420,87 @@ class NavTests(SimpleTestCase):
         self.assertNotContains(response, 'href="/accounts/signup/"')
         self.assertNotContains(response, 'href="/accounts/login/"')
 
+
+
+REPO_URL = 'https://github.com/ethanmiku/CSC325_CAPSTONE'
+
+
+class ThemeTests(SimpleTestCase):
+    signed_out_pages = ['/accounts/login/', '/accounts/signup/', '/accounts/logout/',
+                        '/accounts/password-reset/', '/accounts/password-reset/sent/']
+    signed_in_pages = ['/accounts/', '/accounts/password/']
+
+    def assert_themed(self, response):
+        self.assertContains(response, '<link rel="stylesheet" href="/static/accounts/blackwood.css">')
+        self.assertContains(response, f'<a class="repo-link" href="{REPO_URL}"')
+
+    def test_signed_out_pages_use_the_theme_without_a_user_bar(self):
+        for url in self.signed_out_pages:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+
+                self.assert_themed(response)
+                self.assertNotContains(response, 'class="userbar"')
+
+    @patch('accounts.views.get_saved_key', return_value=None)
+    def test_signed_in_pages_use_the_theme_with_a_user_bar(self, get_saved_key):
+        with signed_in_as(make_user()):
+            for url in self.signed_in_pages:
+                with self.subTest(url=url):
+                    response = self.client.get(url)
+
+                    self.assert_themed(response)
+                    self.assertContains(response, 'class="userbar"')
+                    self.assertContains(response, '<details class="burger">')
+
+    def test_login_page_leaves_out_the_user_bar_when_signed_in(self):
+        # LoginView redirects signed-in users, so render the template directly.
+        request = RequestFactory().get('/accounts/login/')
+        request.user = make_user()
+
+        html = render_to_string('accounts/login.html', {'form': LoginForm(request)}, request=request)
+
+        self.assertNotIn('class="userbar"', html)
+        self.assertIn('blackwood.css', html)
+
+    def test_theme_files_are_found(self):
+        for path in ['accounts/blackwood.css', 'accounts/mansion-blurred.png',
+                     'accounts/fonts/Jacquard24-Regular.ttf', 'accounts/fonts/Silkscreen-Regular.ttf',
+                     'accounts/fonts/Silkscreen-Bold.ttf', 'accounts/fonts/PixelifySans-Variable.ttf']:
+            with self.subTest(path=path):
+                self.assertIsNotNone(finders.find(path))
+
+
+class ModelDisplayNameTests(SimpleTestCase):
+    def test_names(self):
+        cases = {
+            'claude-haiku-5-5': 'Claude Haiku 5.5',
+            'claude-haiku-4-5-20251001': 'Claude Haiku 4.5',
+            'claude-opus-4': 'Claude Opus 4',
+            ' claude-sonnet-5-5 ': 'Claude Sonnet 5.5',
+            'claude-3-5-haiku-20241022': 'claude-3-5-haiku-20241022',
+            'test-model': 'test-model',
+            '': None,
+            None: None,
+        }
+        for model_id, expected in cases.items():
+            with self.subTest(model_id=model_id):
+                self.assertEqual(views.model_display_name(model_id), expected)
+
+    @patch('accounts.views.get_saved_key', return_value=None)
+    def test_account_page_names_the_model(self, get_saved_key):
+        with override_settings(ANTHROPIC_MODEL='claude-haiku-5-5'), signed_in_as(make_user()):
+            response = self.client.get('/accounts/')
+
+        self.assertContains(response, '(currently Claude Haiku 5.5)')
+
+    @patch('accounts.views.get_saved_key', return_value=None)
+    def test_account_page_leaves_out_an_unset_model(self, get_saved_key):
+        with override_settings(ANTHROPIC_MODEL=''), signed_in_as(make_user()):
+            response = self.client.get('/accounts/')
+
+        self.assertContains(response, 'with strict guardrails.')
+        self.assertNotContains(response, 'currently')
 
 RESET_LINK = re.compile(r'https?://[^/\s]+(/accounts/password-reset/(?P<uid>[^/\s]+)/(?P<token>[^/\s]+)/)')
 
