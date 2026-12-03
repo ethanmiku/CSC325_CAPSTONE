@@ -25,6 +25,8 @@ class LoginForm(AuthenticationForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['username'].label = 'Username or email'
+        self.fields['username'].widget.attrs['placeholder'] = 'Enter username'
+        self.fields['password'].widget.attrs['placeholder'] = 'Enter password'
 
 
 # A generous bound, not Anthropic's key format: it only stops oversized input
@@ -35,8 +37,8 @@ API_KEY_MAX_LENGTH = 512
 class ApiKeyForm(forms.Form):
     # PasswordInput doesn't echo the key back into the page after an error.
     # strip=True removes spaces around a pasted key; spaces inside it are an error.
-    api_key = forms.CharField(label='Anthropic API key', widget=forms.PasswordInput, strip=True,
-                              max_length=API_KEY_MAX_LENGTH)
+    api_key = forms.CharField(label='API key', strip=True, max_length=API_KEY_MAX_LENGTH,
+                              widget=forms.PasswordInput(attrs={'placeholder': 'sk-ant-...'}))
 
     @sensitive_variables('key')
     def clean_api_key(self):

@@ -402,9 +402,8 @@ class NavTests(SimpleTestCase):
     def test_signed_out_nav(self):
         response = self.client.get('/accounts/login/')
 
-        self.assertContains(response, '<a href="/accounts/login/">Log in</a>')
-        self.assertContains(response, '<a href="/accounts/signup/">Sign up</a>')
-        self.assertContains(response, '<a href="/accounts/password-reset/">Reset password</a>')
+        self.assertContains(response, '<a class="btn-create" href="/accounts/signup/">Create account</a>')
+        self.assertNotContains(response, 'class="userbar"')
         self.assertNotContains(response, 'action="/accounts/logout/"')
 
     @patch('accounts.views.get_saved_key', return_value=None)
@@ -412,10 +411,12 @@ class NavTests(SimpleTestCase):
         with signed_in_as(make_user()):
             response = self.client.get('/accounts/')
 
-        self.assertContains(response, 'Signed in as detective |')
+        self.assertContains(response, 'Signed in as <b>detective</b>')
+        self.assertContains(response, 'href="/accounts/" aria-current="page">Account</a>')
+        self.assertContains(response, 'href="/accounts/password/">Change password</a>')
         self.assertContains(response, '<form method="post" action="/accounts/logout/">')
-        self.assertNotContains(response, '<a href="/accounts/signup/">')
-        self.assertNotContains(response, '<a href="/accounts/login/">')
+        self.assertNotContains(response, 'href="/accounts/signup/"')
+        self.assertNotContains(response, 'href="/accounts/login/"')
 
 
 RESET_LINK = re.compile(r'https?://[^/\s]+(/accounts/password-reset/(?P<uid>[^/\s]+)/(?P<token>[^/\s]+)/)')
@@ -724,10 +725,10 @@ class AccountPageViewTests(SimpleTestCase):
         with signed_in_as(self.user):
             response = self.client.get(self.url)
 
-        self.assertContains(response, 'Signed in as detective.')
-        self.assertContains(response, 'No API key saved.')
+        self.assertContains(response, 'name="api_key"')
         self.assertContains(response, 'Save key')
-        self.assertContains(response, '<a href="/accounts/password/">Change password</a>')
+        self.assertContains(response, 'href="https://platform.claude.com/dashboard"')
+        self.assertNotContains(response, 'Last saved')
         self.assertNotContains(response, 'action="/accounts/api-key/remove/"')
 
     def test_saved_key_shows_only_last_four(self, get_saved_key):
@@ -736,9 +737,11 @@ class AccountPageViewTests(SimpleTestCase):
         with signed_in_as(self.user):
             response = self.client.get(self.url)
 
-        self.assertContains(response, 'Saved key: sk-ant-…abcd (updated 2026-12-01 15:00 UTC)')
+        self.assertContains(response, 'Last saved: <strong>Dec 1, 2026</strong>')
+        self.assertContains(response, 'sk-ant-…abcd')
         self.assertContains(response, 'action="/accounts/api-key/remove/"')
-        self.assertContains(response, 'Replace key')
+        # Replacing a key means removing it first, so there's no key field.
+        self.assertNotContains(response, 'name="api_key"')
         self.assertNotContains(response, API_KEY)
         self.assertNotContains(response, get_saved_key.return_value.encrypted_key)
 
@@ -970,7 +973,7 @@ class MongoDBSignupTests(TransactionTestCase):
         self.assertTrue(user.password.startswith('argon2$'))
         self.assertTrue(user.check_password('blackwood-manor-42'))
         self.assertEqual(self.client.session['_auth_user_id'], str(user.pk))
-        self.assertContains(self.client.get('/accounts/'), 'Signed in as detective.')
+        self.assertContains(self.client.get('/accounts/'), 'Signed in as <b>detective</b>')
 
     def test_same_email_in_different_case_is_rejected(self):
         self.client.post('/accounts/signup/', signup_data())

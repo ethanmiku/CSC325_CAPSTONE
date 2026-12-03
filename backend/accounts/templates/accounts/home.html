@@ -2,31 +2,40 @@
 
 {% block title %}Account{% endblock %}
 
+{% block body_class %}account{% endblock %}
+
 {% block content %}
-<h1>Account</h1>
-<p>Signed in as {{ user.username }}.</p>
-
-<h2>Anthropic API key</h2>
-{% if limited %}
-<p>Too many attempts. Try again later.</p>
-{% endif %}
-{% if saved_key %}
-<p>Saved key: sk-ant-…{{ saved_key.last_four }} (updated {{ saved_key.updated_at|date:"Y-m-d H:i" }} UTC)</p>
-<form method="post" action="{% url 'accounts:api_key_remove' %}">
-    {% csrf_token %}
-    <button type="submit">Remove key</button>
-</form>
-<h3>Replace key</h3>
-{% else %}
-<p>No API key saved.</p>
-{% endif %}
-<form method="post" action="{% url 'accounts:home' %}">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit">{% if saved_key %}Replace key{% else %}Save key{% endif %}</button>
-</form>
-<p>The key is checked with Anthropic before it's saved, stored encrypted, and never shown again in full.</p>
-
-<h2>Password</h2>
-<p><a href="{% url 'accounts:password_change' %}">Change password</a></p>
+<section class="panel">
+    <h1>Anthropic API key</h1>
+    <p class="about">
+        The NPC dialogue in Blackwood Manor is generated with the Claude API, with strict guardrails{% if model_name %}
+        (currently {{ model_name }}){% endif %}.
+        Your key is checked with Anthropic before it's saved, encrypted before it's stored in MongoDB,
+        and never shown in full.
+    </p>
+    <hr class="divider">
+    {% if limited %}
+    <p class="limited">Too many attempts. Try again later.</p>
+    {% endif %}
+    {% if saved_key %}
+    {# To replace a key, a player removes it and saves a new one. #}
+    <div class="saved">
+        <div class="saved-info">
+            <span>Last saved: <strong>{{ saved_key.updated_at|date:"M j, Y" }}</strong></span>
+            <span class="key-hint">sk-ant-…{{ saved_key.last_four }}</span>
+        </div>
+        <form method="post" action="{% url 'accounts:api_key_remove' %}">
+            {% csrf_token %}
+            <button class="secondary" type="submit">Remove key</button>
+        </form>
+    </div>
+    {% else %}
+    <form method="post" action="{% url 'accounts:home' %}">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Save key</button>
+    </form>
+    <p class="get-key">No key? <a href="https://platform.claude.com/dashboard" target="_blank" rel="noopener">Make one here</a></p>
+    {% endif %}
+</section>
 {% endblock %}
