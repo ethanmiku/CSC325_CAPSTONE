@@ -4,6 +4,9 @@ Epic #73 · Story & Narrative Integration
 
 Issue #75 · Narrative Content Integration
 
+- Contributor: Fred Zheng
+- Implementation assistant: Codex
+
 The official storyline supplied for Issue #75 is reproduced in full below. The implementation reference that follows records established facts and marks unspecified details as **TBD**.
 
 ## Official storyline
