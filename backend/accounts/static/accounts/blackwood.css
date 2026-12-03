@@ -26,6 +26,7 @@
 html, body { margin: 0; min-height: 100%; }
 
 body {
+    position: relative;        /* the user bar and GitHub link are placed against the page */
     min-height: 100vh;
     background: var(--ink) url("mansion-blurred.png") center / cover no-repeat fixed;
     color: var(--cream);
@@ -55,7 +56,8 @@ body::before {
     justify-items: center;
     align-content: center;
     min-height: 100vh;
-    padding: calc(8px * var(--s)) calc(36px * var(--s)) calc(24px * var(--s));
+    /* Room above and below for the user bar and GitHub link */
+    padding: calc(64px * var(--s)) calc(36px * var(--s));
     max-width: 1280px;
     margin: 0 auto;
 }
@@ -198,7 +200,7 @@ a:hover { color: var(--cream); }
 
 /* ---- Top-right user bar: "Signed in as player1  [≡]" ---- */
 .userbar {
-    position: fixed; top: calc(14px * var(--s)); right: calc(18px * var(--s));
+    position: absolute; top: calc(14px * var(--s)); right: calc(18px * var(--s));
     display: flex; align-items: center; gap: calc(10px * var(--s));
     z-index: 10;
 }
@@ -259,9 +261,9 @@ a:hover { color: var(--cream); }
     color: var(--cream);
 }
 
-/* ---- GitHub link, bottom center on every page ---- */
+/* ---- GitHub link, bottom center on every page (below the content on long pages) ---- */
 .repo-link {
-    position: fixed; left: 50%; bottom: calc(14px * var(--s)); transform: translateX(-50%);
+    position: absolute; left: 50%; bottom: calc(14px * var(--s)); transform: translateX(-50%);
     display: grid; place-items: center;
     width: calc(30px * var(--s)); height: calc(30px * var(--s));
     color: rgba(242, 227, 207, 0.75);
