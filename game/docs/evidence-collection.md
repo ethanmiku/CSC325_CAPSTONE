@@ -68,5 +68,6 @@ The collection suite checks mouse and simulated touch, portrait and landscape
 layout, access to the journal alongside Settings, scrollable lists, duplicate
 prevention, and the shared display lock.
 
-The demo covers the US-20 collection criteria. US-21 covers the full review
-interface, and US-22 covers evidence behavior through actual room transitions.
+The demo covers the US-20 collection criteria and the
+[US-21 review flow](evidence-review.md). US-22 covers evidence behavior through
+actual room transitions.
