@@ -1,0 +1,29 @@
+# US-10: Introduction to Movement
+
+As a first-time player, I want to learn how to move and follow an on-screen marker so I can start exploring Blackwood Manor on my own.
+
+Snowy Backyard hosts the lesson when loaded as the opening room. The introduction explains the mystery and keyboard controls. After choosing **Start walking**, the player uses the arrow keys or WASD to check off all four directions separately. A gold arrow stays a fixed distance from the player and moves around them to point toward the ring marking the kitchen door. As the player approaches it, the guide closes and the player can walk straight into the kitchen.
+
+## Acceptance criteria
+
+- **Given** the player starts a new game or tutorial, **when** the investigation tutorial begins, **then** the game explains the main objective of the investigation.
+- **Given** the tutorial is displaying investigation instructions, **when** the player advances through the instructions, **then** the game explains how to search the environment for relevant objects and information.
+- **Given** the player completes the investigation introduction, **when** the tutorial step is completed, **then** the game allows the player to begin investigating the designated area.
+
+## Implementation
+
+- The room generator attaches a backyard-specific script. The base room class handles the player, camera, and gameplay systems.
+- The lesson begins on a direct load of Snowy Backyard. Returning through a room transition keeps the backyard available for ordinary exploration.
+- Reusable instructions and the movement guide live under game/ui/tutorial. Evidence inspection belongs to US-11.
+- Epic 3 development and testing start directly in Snowy Backyard. Connecting **New Game** from the shared login screen is deferred.
+
+## Manual checks
+
+1. Open snowy_backyard.tscn in Godot and press **F6**.
+2. Advance through the instructions, then use arrow keys or WASD to check off all four directions separately.
+3. Follow the gold marker to the kitchen door. Keep walking into the doorway to reach the kitchen.
+4. Walk back into the backyard from the kitchen. The lesson should stay closed.
+
+The headless test in game/tests/investigation_intro_test.tscn checks keyboard input, the normal kitchen door transition, and returning to the backyard.
+
+Authors — rosaj21 (project work) and Codex (AI-assisted tutorial implementation).
