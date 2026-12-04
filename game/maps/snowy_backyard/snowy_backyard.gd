@@ -1,6 +1,7 @@
 extends Room
 ## Teaches movement when the playthrough opens in the backyard.
 
+const INTRO_LOCK: StringName = &"movement_tutorial"
 const INTRO_STEP: StringName = &"investigation_intro"
 const INTRO = preload("res://ui/tutorial/investigation_intro.tscn")
 const HUD = preload("res://ui/tutorial/movement_guide.tscn")
@@ -21,10 +22,12 @@ var _hint: Label
 var _locked_doors: Array[Door] = []
 var _use_touch_instructions := false
 var _practicing_movement := false
-var _ready_for_direction := true
+var _ready_for_door := true
 var _practiced_directions: Array[StringName] = []
 var _searching := false
 var _pulse := 0.0
+var _touch_hint: Panel
+var _touch_hint_pulse: Tween
 
 func _ready() -> void:
 	super._ready()
@@ -32,9 +35,9 @@ func _ready() -> void:
 	if _player == null or RoomTransition.is_busy():
 		return
 	TutorialProgress.begin_tutorial()
-	_player.set_controls_enabled(false)
+	_player.set_controls_enabled(false, INTRO_LOCK)
 	if has_node("TouchControls"):
-		$TouchControls.set_enabled(false, &"movement_tutorial")
+		$TouchControls.set_enabled(false, INTRO_LOCK)
 	for door: Door in $Doors.get_children():
 		if not door.locked:
 			door.locked = true
@@ -56,7 +59,7 @@ func _on_intro_completed() -> void:
 	_title = _hud.get_node("Margin/Content/Title")
 	_hint = _hud.get_node("Margin/Content/Hint")
 	if _use_touch_instructions:
-		_hint.text = "Drag the joystick left, up, down, and right, one direction at a time. Release it between directions."
+		_hint.text = "Drag the joystick to try all four directions. Moving diagonally checks off both directions."
 	_marker = Node2D.new()
 	_marker.position = _door_marker()
 	_marker.z_index = 25
@@ -64,7 +67,64 @@ func _on_intro_completed() -> void:
 	add_child(_marker)
 	_update_key_guide()
 	_practicing_movement = true
-	_player.set_controls_enabled(true)
+	_player.set_controls_enabled(true, INTRO_LOCK)
+	if has_node("TouchControls"):
+		$TouchControls.set_enabled(true, INTRO_LOCK)
+		if _use_touch_instructions:
+			_show_touch_hint()
+
+func _show_touch_hint() -> void:
+	_touch_hint = Panel.new()
+	_touch_hint.name = "TouchHint"
+	_touch_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.96, 0.78, 0.32, 0.12)
+	style.border_color = Color("f3d17c")
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(12)
+	_touch_hint.add_theme_stylebox_override("panel", style)
+	_hud.add_child(_touch_hint)
+	_hud.move_child(_touch_hint, 0)
+
+	var label := Label.new()
+	label.text = "Drag here to move"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.add_theme_color_override("font_color", Color("f3d17c"))
+	label.add_theme_color_override("font_outline_color", Color("302631"))
+	label.add_theme_constant_override("outline_size", 6)
+	_touch_hint.add_child(label)
+	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	get_viewport().size_changed.connect(_layout_touch_hint)
+	_hud.get_node("Margin").resized.connect(_layout_touch_hint)
+	_layout_touch_hint()
+	_touch_hint_pulse = _touch_hint.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	_touch_hint_pulse.tween_property(_touch_hint, "modulate:a", 0.45, 0.8)
+	_touch_hint_pulse.tween_property(_touch_hint, "modulate:a", 1.0, 0.8)
+
+func _layout_touch_hint() -> void:
+	if not is_instance_valid(_touch_hint):
+		return
+	var joystick: Control = $TouchControls/VirtualJoystick
+	var guide: Control = _hud.get_node("Margin")
+	var available := get_viewport().get_visible_rect()
+	var top := guide.get_global_rect().end.y + 12.0
+	available.size.y = maxf(0.0, available.end.y - top)
+	available.position.y = top
+	var bounds := available.intersection(joystick.get_global_rect()).grow(-8.0)
+	_touch_hint.visible = bounds.size.x > 0.0 and bounds.size.y > 0.0
+	_touch_hint.position = bounds.position
+	_touch_hint.size = bounds.size.max(Vector2.ZERO)
+
+func _fade_touch_hint() -> void:
+	if not is_instance_valid(_touch_hint) or not _touch_hint_pulse.is_running():
+		return
+	_touch_hint_pulse.kill()
+	var fade := _touch_hint.create_tween()
+	fade.tween_property(_touch_hint, "modulate:a", 0.0, 0.35)
+	fade.tween_callback(_touch_hint.queue_free)
 
 func _update_key_guide() -> void:
 	var labels := PackedStringArray()
@@ -75,26 +135,24 @@ func _update_key_guide() -> void:
 	_key_guide.text = "    ".join(labels)
 
 func _check_direction_practice() -> void:
-	var pressed: StringName = &""
-	for direction: StringName in DIRECTION_KEYS:
-		if not Input.is_action_pressed(direction):
-			continue
-		if pressed != &"":
-			_ready_for_direction = false
-			return
-		pressed = direction
-	if pressed == &"":
-		_ready_for_direction = true
+	var movement := Input.get_vector("left", "right", "up", "down")
+	var directions: Array[StringName] = []
+	if not is_zero_approx(movement.x):
+		directions.append(&"left" if movement.x < 0.0 else &"right")
+	if not is_zero_approx(movement.y):
+		directions.append(&"up" if movement.y < 0.0 else &"down")
+
+	var previous_count := _practiced_directions.size()
+	for direction in directions:
+		if not _practiced_directions.has(direction):
+			_practiced_directions.append(direction)
+	if _practiced_directions.size() == previous_count:
 		return
-	if not _ready_for_direction:
-		return
-	_ready_for_direction = false
-	if _practiced_directions.has(pressed):
-		return
-	_practiced_directions.append(pressed)
+	_fade_touch_hint()
 	_update_key_guide()
 	if _practiced_directions.size() == DIRECTION_KEYS.size():
 		_practicing_movement = false
+		_ready_for_door = not Input.is_action_pressed("left")
 		_searching = true
 		_key_guide.hide()
 		_title.text = "Walk to the kitchen door"
@@ -107,19 +165,17 @@ func _physics_process(delta: float) -> void:
 		return
 	_pulse += delta
 	_marker.queue_redraw()
-	# Give the marker its own step, even if key practice ended next to the door.
-	if not _ready_for_direction:
-		_ready_for_direction = not Input.is_action_pressed("left")
+	# Give the marker its own step, even if direction practice ended next to the door.
+	if not _ready_for_door:
+		_ready_for_door = not Input.is_action_pressed("left")
 		return
-	if Input.is_action_pressed("left") and _player.position.distance_to(_door_marker()) <= APPROACH_DISTANCE:
+	if Input.get_vector("left", "right", "up", "down").x < 0.0 and _player.position.distance_to(_door_marker()) <= APPROACH_DISTANCE:
 		_searching = false
 		for door in _locked_doors:
 			door.locked = false
 		_locked_doors.clear()
 		_hud.queue_free()
 		_marker.queue_free()
-		if has_node("TouchControls"):
-			$TouchControls.set_enabled(true, &"movement_tutorial")
 		TutorialProgress.complete_step(INTRO_STEP)
 		TutorialProgress.leave_tutorial()
 

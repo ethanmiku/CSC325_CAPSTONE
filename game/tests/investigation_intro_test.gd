@@ -22,6 +22,7 @@ func _ready() -> void:
 		return
 	var intro = area.get_node("InvestigationIntro")
 	var player = area.get_node("Entities/Player")
+	var touch_controls: TouchControls = area.get_node("TouchControls")
 	if not _check(not player._controls_enabled, "Expected: not player._controls_enabled"):
 		return
 	var button: Button = intro.get_node("Backdrop/Center/Panel/Margin/Content/Next")
@@ -43,25 +44,62 @@ func _ready() -> void:
 		await get_tree().physics_frame
 	if not _check(not TutorialProgress.is_completed(&"investigation_intro"), "Waiting must not complete the task"):
 		return
+	var guide_panel: Control = area.get_node("HUD/Margin")
 	var cue: Label = area.get_node("HUD/Margin/Content/MoveCue")
 	if not _check(cue.visible and not area._searching,
 			"The keyboard guide must appear before the door marker"):
 		return
+	if not _check(touch_controls.visible,
+			"The joystick must be available during practice"):
+		return
+	var touch_hint: Panel = area.get_node_or_null("HUD/TouchHint")
+	if "--preview-touch-tutorial" in OS.get_cmdline_user_args():
+		if not _check(touch_hint != null and touch_hint.visible
+				and touch_hint.get_global_rect().position.y > guide_panel.get_global_rect().end.y,
+				"The touch highlight must be visible below the guide"):
+			return
+		if not _check(touch_hint.mouse_filter == Control.MOUSE_FILTER_IGNORE,
+				"The highlight must let joystick input through"):
+			return
+	var joystick: Control = touch_controls.get_node("VirtualJoystick")
+	var touch_area := joystick.get_global_rect().intersection(get_viewport().get_visible_rect())
+	var touch_start := touch_area.position + touch_area.size * 0.25
+	var touch := InputEventScreenTouch.new()
+	touch.position = touch_start
+	touch.pressed = true
+	get_viewport().push_input(touch, true)
+	var drag := InputEventScreenDrag.new()
+	drag.position = touch_start + Vector2(100, -90)
+	drag.relative = Vector2(100, -90)
+	get_viewport().push_input(drag, true)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not _check(area._practiced_directions == [&"right", &"up"], "A diagonal joystick drag must count both directions"):
+		return
+	touch.position = drag.position
+	touch.pressed = false
+	get_viewport().push_input(touch, true)
+	if touch_hint != null:
+		await get_tree().create_timer(0.4).timeout
+		if not _check(not is_instance_valid(touch_hint), "The touch highlight must fade after the first move"):
+			return
+	await get_tree().physics_frame
 	_send_key(KEY_A, true)
 	_send_key(KEY_W, true)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	if not _check(area._practiced_directions.is_empty(), "Two directions held together must not count"):
+	if not _check(area._practiced_directions.size() == 3 and area._practiced_directions.has(&"left")
+			and player.velocity.x < 0.0 and player.velocity.y < 0.0 and "✓" in cue.text,
+			"Two simultaneous keys must move diagonally and count any new direction"):
 		return
-	_send_key(KEY_A, false)
 	_send_key(KEY_W, false)
+	_send_key(KEY_DOWN, true)
 	await get_tree().physics_frame
-	for key: Key in [KEY_A, KEY_W, KEY_S, KEY_A]:
-		await _tap_movement_key(key)
-	if not _check(area._practiced_directions.size() == 3 and not area._searching and "✓" in cue.text,
-			"The key guide must show progress without counting repeated directions"):
-		return
-	await _tap_movement_key(KEY_RIGHT)
+	await get_tree().physics_frame
+	_send_key(KEY_A, false)
+	_send_key(KEY_DOWN, false)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
 	if not _check(area._searching and not cue.visible and player.velocity.is_zero_approx(),
 			"All four directions must reveal the door marker, and letting go must stop the player"):
 		return
@@ -94,13 +132,6 @@ func _ready() -> void:
 	print("PASS: backyard key practice, kitchen door transition, and normal backyard re-entry")
 	_finish(0)
 
-func _tap_movement_key(key: Key) -> void:
-	_send_key(key, true)
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	_send_key(key, false)
-	await get_tree().physics_frame
-	await get_tree().physics_frame
 
 func _send_key(key: Key, pressed: bool) -> void:
 	var event := InputEventKey.new()

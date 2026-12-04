@@ -50,7 +50,7 @@ theme_override_font_sizes/font_size = 26
 
 [node name="Hint" type="Label" parent="Margin/Content"]
 layout_mode = 2
-text = "Press each direction on its own. Use the arrow keys or WASD. Let go before trying the next direction."
+text = "Use the arrow keys or WASD to try all four directions. Moving diagonally checks off both directions."
 theme_override_font_sizes/font_size = 20
 autowrap_mode = 3
 

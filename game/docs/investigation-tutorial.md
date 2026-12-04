@@ -2,7 +2,7 @@
 
 As a first-time player, I want to learn how to move and follow an on-screen marker so I can start exploring Blackwood Manor on my own.
 
-Snowy Backyard hosts the lesson when loaded as the opening room. The introduction explains the mystery and keyboard controls. After choosing **Start walking**, the player uses the arrow keys or WASD to check off all four directions separately. A gold arrow stays a fixed distance from the player and moves around them to point toward the ring marking the kitchen door. As the player approaches it, the guide closes and the player can walk straight into the kitchen.
+Snowy Backyard hosts the lesson when loaded as the opening room. The introduction explains the mystery and shows movement instructions for the device. After choosing **Start walking**, the player uses the joystick on mobile or arrow keys or WASD on desktop to check off all four directions. Diagonal movement checks off both directions. A gold arrow stays a fixed distance from the player and moves around them to point toward the ring marking the kitchen door. As the player approaches it, the guide closes and the player can walk straight into the kitchen.
 
 ## Acceptance criteria
 
@@ -20,10 +20,10 @@ Snowy Backyard hosts the lesson when loaded as the opening room. The introductio
 ## Manual checks
 
 1. Open snowy_backyard.tscn in Godot and press **F6**.
-2. Advance through the instructions, then use arrow keys or WASD to check off all four directions separately.
+2. Advance through the instructions, then check off all four directions (diagonal movement counts for both). Use arrow keys or WASD on desktop and the on-screen joystick on mobile. Verify that the mobile prompt shows joystick instructions.
 3. Follow the gold marker to the kitchen door. Keep walking into the doorway to reach the kitchen.
 4. Walk back into the backyard from the kitchen. The lesson should stay closed.
 
-The headless test in game/tests/investigation_intro_test.tscn checks keyboard input, the normal kitchen door transition, and returning to the backyard.
+The headless test in game/tests/investigation_intro_test.tscn checks keyboard and joystick input, the normal kitchen door transition, and returning to the backyard.
 
 Authors — rosaj21 (project work) and Codex (AI-assisted tutorial implementation).
