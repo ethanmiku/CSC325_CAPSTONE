@@ -17,7 +17,7 @@ corner_radius_bottom_left = 12
 corner_radius_bottom_right = 12
 
 [node name="HUD" type="CanvasLayer"]
-layer = 10
+layer = 9
 
 [node name="Margin" type="PanelContainer" parent="."]
 anchors_preset = 10

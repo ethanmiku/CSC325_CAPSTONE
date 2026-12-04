@@ -13,6 +13,8 @@ const DIRECTION_KEYS := {
 	&"right": "→ / D",
 }
 
+var _settings_button: Button
+var _clues: EvidenceDisplay
 @onready var _kitchen_door: Door = $Doors/Door_D2
 var _hud: CanvasLayer
 var _marker: Node2D
@@ -35,6 +37,10 @@ func _ready() -> void:
 	if _player == null or RoomTransition.is_busy():
 		return
 	TutorialProgress.begin_tutorial()
+	_clues = $EvidenceDisplay
+	_settings_button = $SettingsOverlay/SettingsButton
+	_clues.journal.hide()
+	_settings_button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 12)
 	_player.set_controls_enabled(false, INTRO_LOCK)
 	if has_node("TouchControls"):
 		$TouchControls.set_enabled(false, INTRO_LOCK)
@@ -43,7 +49,6 @@ func _ready() -> void:
 			door.locked = true
 			_locked_doors.append(door)
 	var intro := INTRO.instantiate()
-	intro.layer = 30
 	_use_touch_instructions = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
 	if OS.is_debug_build() and "--preview-touch-tutorial" in OS.get_cmdline_user_args():
 		_use_touch_instructions = true
@@ -175,6 +180,8 @@ func _physics_process(delta: float) -> void:
 			door.locked = false
 		_locked_doors.clear()
 		_hud.queue_free()
+		_clues.journal.show()
+		_settings_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_KEEP_SIZE, 12)
 		_marker.queue_free()
 		TutorialProgress.complete_step(INTRO_STEP)
 		TutorialProgress.leave_tutorial()

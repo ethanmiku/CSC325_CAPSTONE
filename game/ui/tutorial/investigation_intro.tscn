@@ -15,7 +15,7 @@ corner_radius_bottom_left = 12
 corner_radius_bottom_right = 12
 
 [node name="InvestigationIntro" type="CanvasLayer"]
-layer = 20
+layer = 9
 script = ExtResource("1")
 
 [node name="Backdrop" type="ColorRect" parent="."]

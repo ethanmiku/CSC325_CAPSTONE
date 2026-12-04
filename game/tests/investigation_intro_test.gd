@@ -23,6 +23,14 @@ func _ready() -> void:
 	var intro = area.get_node("InvestigationIntro")
 	var player = area.get_node("Entities/Player")
 	var touch_controls: TouchControls = area.get_node("TouchControls")
+	var clues: EvidenceDisplay = area.get_node("EvidenceDisplay")
+	if not _check(not clues.journal.visible and not touch_controls.visible,
+			"The intro must hide Clues and lock touch controls while reading"):
+		return
+	clues.interactor.try_open_display()
+	clues.interactor.dismiss()
+	if not _check(not player._controls_enabled, "Closing Clues must preserve the intro movement lock"):
+		return
 	if not _check(not player._controls_enabled, "Expected: not player._controls_enabled"):
 		return
 	var button: Button = intro.get_node("Backdrop/Center/Panel/Margin/Content/Next")
@@ -44,13 +52,23 @@ func _ready() -> void:
 		await get_tree().physics_frame
 	if not _check(not TutorialProgress.is_completed(&"investigation_intro"), "Waiting must not complete the task"):
 		return
+	var settings_button: Button = area.get_node("SettingsOverlay/SettingsButton")
 	var guide_panel: Control = area.get_node("HUD/Margin")
+	if not _check(settings_button.get_global_rect().position.y >= guide_panel.get_global_rect().end.y,
+			"Settings should sit below the movement guide"):
+		return
+	settings_button.pressed.emit()
+	if not _check(get_tree().paused and not touch_controls.visible, "Settings must still open during practice"):
+		return
+	settings_button.pressed.emit()
+	if not _check(not get_tree().paused and touch_controls.visible, "Closing Settings must restore the joystick"):
+		return
 	var cue: Label = area.get_node("HUD/Margin/Content/MoveCue")
 	if not _check(cue.visible and not area._searching,
 			"The keyboard guide must appear before the door marker"):
 		return
-	if not _check(touch_controls.visible,
-			"The joystick must be available during practice"):
+	if not _check(touch_controls.visible and not clues.journal.visible,
+			"The joystick must be available during practice while Clues stays hidden"):
 		return
 	var touch_hint: Panel = area.get_node_or_null("HUD/TouchHint")
 	if "--preview-touch-tutorial" in OS.get_cmdline_user_args():
@@ -126,7 +144,8 @@ func _ready() -> void:
 	var returned := get_tree().current_scene
 	if not _check(returned != null and returned.get_meta("room_key", "") == "snowy_backyard"
 			and not returned.has_node("InvestigationIntro")
-			and not returned.get_node("Doors/Door_D2").locked,
+			and not returned.get_node("Doors/Door_D2").locked
+			and returned.get_node("EvidenceDisplay").journal.visible,
 			"Returning through a normal door must leave the tutorial inactive"):
 		return
 	print("PASS: backyard key practice, kitchen door transition, and normal backyard re-entry")
