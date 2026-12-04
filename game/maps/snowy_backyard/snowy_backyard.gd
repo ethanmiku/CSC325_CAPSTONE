@@ -1,5 +1,5 @@
 extends Room
-## Teaches keyboard movement when the playthrough opens in the backyard.
+## Teaches movement when the playthrough opens in the backyard.
 
 const INTRO_STEP: StringName = &"investigation_intro"
 const INTRO = preload("res://ui/tutorial/investigation_intro.tscn")
@@ -19,6 +19,7 @@ var _key_guide: Label
 var _title: Label
 var _hint: Label
 var _locked_doors: Array[Door] = []
+var _use_touch_instructions := false
 var _practicing_movement := false
 var _ready_for_direction := true
 var _practiced_directions: Array[StringName] = []
@@ -40,6 +41,11 @@ func _ready() -> void:
 			_locked_doors.append(door)
 	var intro := INTRO.instantiate()
 	intro.layer = 30
+	_use_touch_instructions = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
+	if OS.is_debug_build() and "--preview-touch-tutorial" in OS.get_cmdline_user_args():
+		_use_touch_instructions = true
+	if _use_touch_instructions:
+		intro.pages[1] = PackedStringArray(["How to walk", "Drag the on-screen joystick to walk. Release it to stop."])
 	intro.completed.connect(_on_intro_completed)
 	add_child(intro)
 
@@ -49,6 +55,8 @@ func _on_intro_completed() -> void:
 	_key_guide = _hud.get_node("Margin/Content/MoveCue")
 	_title = _hud.get_node("Margin/Content/Title")
 	_hint = _hud.get_node("Margin/Content/Hint")
+	if _use_touch_instructions:
+		_hint.text = "Drag the joystick left, up, down, and right, one direction at a time. Release it between directions."
 	_marker = Node2D.new()
 	_marker.position = _door_marker()
 	_marker.z_index = 25
@@ -62,7 +70,8 @@ func _update_key_guide() -> void:
 	var labels := PackedStringArray()
 	for direction: StringName in DIRECTION_KEYS:
 		var check := "  ✓" if _practiced_directions.has(direction) else ""
-		labels.append("[ %s%s ]" % [DIRECTION_KEYS[direction], check])
+		var label: String = String(direction).capitalize() if _use_touch_instructions else DIRECTION_KEYS[direction]
+		labels.append("[ %s%s ]" % [label, check])
 	_key_guide.text = "    ".join(labels)
 
 func _check_direction_practice() -> void:
