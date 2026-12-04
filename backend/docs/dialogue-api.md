@@ -42,6 +42,13 @@ backend settings and Claude credentials configured. Both modes use seeded
 profiles without connecting to MongoDB. The live command makes 45 requests
 and can reveal model changes on the covered cases.
 
+Codex updated the Day 1 profiles and evaluation after PR #78. Arthur explicitly
+does not know where the noise came from, and Clara could not tell which sound
+came first. The evaluation accepts supported expressions of uncertainty and
+still rejects definite source or timing claims in those cases. To use the new
+prompt facts in an existing database, refresh Arthur and Clara's stored
+profiles from the updated seed defaults.
+
 ## Database setup
 
 With MongoDB configured, run these commands from `backend` to apply the schema

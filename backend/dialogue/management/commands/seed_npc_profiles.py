@@ -12,6 +12,7 @@ SEED_PROFILES = {
         'known_facts': [
             'Your account is that you were preparing dinner in the kitchen.',
             'You heard a loud noise.',
+            'You do not know where the noise came from.',
             'You say you witnessed nothing.',
         ],
     },
@@ -22,6 +23,7 @@ SEED_PROFILES = {
         'known_facts': [
             'Your account is that you were reading in the library.',
             'You heard a disturbance and hurried footsteps.',
+            'You could not tell which sound came first.',
             "You are devastated by your father's death.",
         ],
     },
