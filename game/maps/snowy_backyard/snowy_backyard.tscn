@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://maps/room.gd" id="1_room"]
+[ext_resource type="Script" path="res://maps/snowy_backyard/snowy_backyard.gd" id="1_snowy_backyard"]
 [ext_resource type="Texture2D" path="res://maps/snowy_backyard/snowy_backyard_tileset.png" id="2_snowy_backyard_tileset"]
 [ext_resource type="PackedScene" path="res://entities/player/player.tscn" id="3_player"]
 [ext_resource type="PackedScene" path="res://maps/door/door.tscn" id="4_door"]
@@ -89,7 +89,7 @@ size = Vector2(16, 80)
 size = Vector2(16, 272)
 
 [node name="SnowyBackyard" type="Node2D"]
-script = ExtResource("1_room")
+script = ExtResource("1_snowy_backyard")
 metadata/room_key = "snowy_backyard"
 metadata/size_tiles = Vector2i(28, 20)
 

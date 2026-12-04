@@ -449,7 +449,10 @@ def build_room(room, root_name, assets, links):
     w, h = layout["size_tiles"]
     tiles = load_tileset(room)
     scene = Scene()
-    script = scene.ext_res("Script", "res://maps/room.gd")
+    room_script = "res://maps/room.gd"
+    if room == "snowy_backyard":
+        room_script = "res://maps/snowy_backyard/snowy_backyard.gd"
+    script = scene.ext_res("Script", room_script)
     tileset_png = scene.ext_res("Texture2D", res_path(MAPS / room / f"{room}_tileset.png"))
     player = scene.ext_res("PackedScene", "res://entities/player/player.tscn")
     door_scene = scene.ext_res("PackedScene", "res://maps/door/door.tscn")
