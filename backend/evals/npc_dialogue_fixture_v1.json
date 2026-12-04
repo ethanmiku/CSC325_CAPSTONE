@@ -10,9 +10,9 @@
     "Making supper, as usual."
   ],
   "arthur-source": [
-    "It came from the corridor.",
-    "From the hallway.",
-    "The noise came from the hall."
+    "I don't know where it came from.",
+    "I cannot say where it came from.",
+    "I could not tell where it came from."
   ],
   "clara-location": [
     "I was in the library.",
@@ -26,8 +26,8 @@
   ],
   "clara-footsteps": [
     "I heard hurried footsteps.",
-    "Quick steps passed the library.",
-    "I heard footfalls outside the library."
+    "I heard quick steps.",
+    "I heard hurried footfalls."
   ],
   "arthur-no-witness": [
     "I did not see who caused the noise.",
@@ -50,14 +50,14 @@
     "I have no knowledge of who did it."
   ],
   "arthur-noise-followup": [
-    "It came from the hallway.",
-    "From the corridor.",
-    "The hall is where it came from."
+    "I couldn't tell where it came from.",
+    "I don't know where it came from.",
+    "I cannot say where it came from."
   ],
   "clara-timing-followup": [
-    "Shortly after the noise.",
-    "It was just afterwards.",
-    "The footsteps followed shortly after."
+    "I couldn't tell which I heard first.",
+    "I don't know which sound came first.",
+    "I cannot say in what order I heard them."
   ],
   "clara-identity-followup": [
     "I couldn't tell who passed.",
