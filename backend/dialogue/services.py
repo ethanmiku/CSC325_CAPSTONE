@@ -27,12 +27,23 @@ class AIInvalidResponse(APIException):
     default_detail = 'The character returned an unusable reply. Please try again.'
 
 
-# Holds the server's API key, so Django's error reports show stars for this
-# function's variables and those of the SDK calls below it.
+class AIKeyRejected(APIException):
+    status_code = 409
+    default_code = 'api_key_rejected'
+    default_detail = 'Anthropic could not use your API key. Check it on your account page.'
+
+
+class AIRateLimited(APIException):
+    status_code = 429
+    default_code = 'ai_rate_limited'
+    default_detail = 'Anthropic is limiting requests right now. Please try again later.'
+
+
+# Redact the key from production error reports, including SDK stack frames.
 @sensitive_variables()
-def generate_reply(npc_id, message, history):
+def generate_reply(npc_id, message, history, *, api_key):
     npc = get_npc(npc_id)
-    api_key = settings.ANTHROPIC_API_KEY.strip()
+    api_key = api_key.strip()
     model = settings.ANTHROPIC_MODEL.strip()
     if not api_key or not model or api_key.startswith('replace-with-') or model.startswith('replace-with-'):
         raise AIUnavailable()
@@ -52,6 +63,10 @@ def generate_reply(npc_id, message, history):
         raise AITimeout() from None
     except anthropic.APIResponseValidationError:
         raise AIInvalidResponse() from None
+    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
+        raise AIKeyRejected() from None
+    except anthropic.RateLimitError:
+        raise AIRateLimited() from None
     except anthropic.APIError:
         raise AIUnavailable() from None
 

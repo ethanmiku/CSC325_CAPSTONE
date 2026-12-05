@@ -5,26 +5,53 @@ The database operations and HTTP transport are simulated.
 
 import json
 from contextlib import contextmanager
+from types import SimpleNamespace
 from unittest.mock import patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import anthropic
 import httpx2
+from bson import ObjectId
+from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from rest_framework.test import APIClient
+
+from accounts.api_keys import encrypt
+from accounts.game_authentication import secret_digest
+from accounts.models import AnthropicKey, GameToken
 
 from .models import DialogueExchange
 from .management.commands.seed_npc_profiles import SEED_PROFILES
 from .test_profiles import mock_profile_lookup
 
 
-@override_settings(ANTHROPIC_API_KEY='test-key', ANTHROPIC_MODEL='test-model')
+@override_settings(ANTHROPIC_API_KEY='server-key', ANTHROPIC_MODEL='test-model')
 class ConversationIntegrationTests(SimpleTestCase):
     def setUp(self):
+        cache.clear()
         self.client = APIClient(enforce_csrf_checks=True)
         self.url = reverse('dialogue:message')
         self.lookup = self.enterContext(mock_profile_lookup())
+        self.player = User(id=ObjectId(), username='detective')
+        self.other_player = User(id=ObjectId(), username='inspector')
+        self.player_token = 'p' * 43
+        self.other_token = 'o' * 43
+        self.tokens = {
+            secret_digest(self.player_token): GameToken(user=self.player),
+            secret_digest(self.other_token): GameToken(user=self.other_player),
+        }
+        self.keys = {
+            self.player.pk: AnthropicKey(encrypted_key=encrypt('test-key')),
+            self.other_player.pk: AnthropicKey(encrypted_key=encrypt('other-key')),
+        }
+        tokens = self.enterContext(patch.object(GameToken.objects, 'filter'))
+        tokens.side_effect = lambda *, token_digest, **kwargs: SimpleNamespace(
+            first=lambda: self.tokens.get(token_digest),
+        )
+        keys = self.enterContext(patch.object(AnthropicKey.objects, 'filter'))
+        keys.side_effect = lambda *, user_id: SimpleNamespace(first=lambda: self.keys.get(user_id))
 
         self.session_id = str(uuid4())
         self.exchanges = []
@@ -34,19 +61,20 @@ class ConversationIntegrationTests(SimpleTestCase):
     def save_exchange(self, **fields):
         self.exchanges.append(DialogueExchange(**fields))
 
-    def get_exchanges(self, *, game_session_id, npc_id):
+    def get_exchanges(self, *, user_id, game_session_id, npc_id):
         return [
             exchange for exchange in self.exchanges
-            if exchange.game_session_id == game_session_id and exchange.npc_id == npc_id
+            if exchange.user_id == user_id and exchange.game_session_id == game_session_id
+            and exchange.npc_id == npc_id
         ][-10:]
 
-    def post_message(self, message='Hello', **extra):
+    def post_message(self, message='Hello', *, token=None, **extra):
         return self.client.post(self.url, {
             'game_session_id': self.session_id,
             'npc_id': 'butler',
             'message': message,
             **extra,
-        }, format='json')
+        }, format='json', HTTP_AUTHORIZATION=f'Bearer {token or self.player_token}')
 
     def provider_reply(self, text='Good evening.', stop_reason='end_turn'):
         return httpx2.Response(200, json={
@@ -121,6 +149,56 @@ class ConversationIntegrationTests(SimpleTestCase):
             self.assertEqual(self.post_message('First conversation').status_code, 200)
             self.assertEqual(self.post_message('New conversation', game_session_id=str(uuid4())).status_code, 200)
         self.assertEqual(messages[1], [{'role': 'user', 'content': 'New conversation'}])
+
+    def test_accounts_with_identical_playthrough_and_npc_use_their_own_keys_and_history(self):
+        self.exchanges.append(DialogueExchange(
+            game_session_id=UUID(self.session_id), npc_id='butler',
+            player_message='Ownerless question', npc_reply='Ownerless reply',
+        ))
+        requests = []
+
+        def respond(request):
+            requests.append((request.headers['x-api-key'], json.loads(request.content)['messages']))
+            return self.provider_reply()
+
+        with self.provider(respond):
+            self.assertEqual(self.post_message('First player question').status_code, 200)
+            self.assertEqual(self.post_message('Other player question', token=self.other_token).status_code, 200)
+            self.assertEqual(self.post_message('First player follow-up').status_code, 200)
+
+        self.assertEqual(requests, [
+            ('test-key', [{'role': 'user', 'content': 'First player question'}]),
+            ('other-key', [{'role': 'user', 'content': 'Other player question'}]),
+            ('test-key', [
+                {'role': 'user', 'content': 'First player question'},
+                {'role': 'assistant', 'content': 'Good evening.'},
+                {'role': 'user', 'content': 'First player follow-up'},
+            ]),
+        ])
+        self.assertEqual([exchange.user_id for exchange in self.exchanges], [
+            None, self.player.pk, self.other_player.pk, self.player.pk,
+        ])
+
+    def test_key_replacement_uses_the_new_key_on_retry_and_saves_only_success(self):
+        keys = []
+
+        def respond(request):
+            keys.append(request.headers['x-api-key'])
+            if keys[-1] == 'test-key':
+                return httpx2.Response(401, json={'type': 'error', 'error': {
+                    'type': 'authentication_error', 'message': 'private-provider-details test-key',
+                }})
+            return self.provider_reply()
+
+        with self.provider(respond):
+            self.assert_error(self.post_message('Where were you?'), 409, 'api_key_rejected')
+            self.assertEqual(self.exchanges, [])
+            self.keys[self.player.pk].encrypted_key = encrypt('replacement-key')
+            self.assertEqual(self.post_message('Where were you?').status_code, 200)
+
+        self.assertEqual(keys, ['test-key', 'replacement-key'])
+        self.assertEqual(len(self.exchanges), 1)
+        self.assertEqual(self.exchanges[0].user_id, self.player.pk)
 
     def test_returning_to_npc_reuses_only_that_npcs_previous_turns(self):
         requests = []
@@ -228,7 +306,15 @@ class ConversationIntegrationTests(SimpleTestCase):
         constructor.assert_not_called()
 
     def test_provider_http_failures_are_sanitized_and_not_retried(self):
-        for status in (400, 401, 403, 404, 429, 500, 529):
+        for status, expected_status, code in (
+            (400, 503, 'ai_unavailable'),
+            (401, 409, 'api_key_rejected'),
+            (403, 409, 'api_key_rejected'),
+            (404, 503, 'ai_unavailable'),
+            (429, 429, 'ai_rate_limited'),
+            (500, 503, 'ai_unavailable'),
+            (529, 503, 'ai_unavailable'),
+        ):
             with self.subTest(status=status):
                 attempts = []
 
@@ -240,7 +326,7 @@ class ConversationIntegrationTests(SimpleTestCase):
 
                 with self.provider(respond):
                     response = self.post_message()
-                self.assert_error(response, 503, 'ai_unavailable')
+                self.assert_error(response, expected_status, code)
                 self.assertEqual(len(attempts), 1)
                 self.assertEqual(self.exchanges, [])
 
@@ -322,7 +408,7 @@ class ConversationIntegrationTests(SimpleTestCase):
     @patch('dialogue.services.anthropic.Anthropic')
     def test_health_still_works_with_missing_claude_configuration(self, constructor):
         with override_settings(ANTHROPIC_API_KEY='', ANTHROPIC_MODEL=''):
-            health = self.client.get(reverse('dialogue:health'))
+            health = APIClient().get(reverse('dialogue:health'))
             dialogue = self.post_message()
         self.assertEqual(health.status_code, 200)
         self.assert_error(dialogue, 503, 'ai_unavailable')

@@ -8,11 +8,14 @@ from unittest.mock import patch
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.test import override_settings
+from django.views.decorators.debug import sensitive_variables
 
 from dialogue.management.commands.seed_npc_profiles import SEED_PROFILES
 from dialogue.evaluation import RUNS_PER_CASE, score_dialogue
 from dialogue.prompts import NPC_PROMPT_PATH
-from dialogue.services import AIInvalidResponse, AITimeout, AIUnavailable, generate_reply
+from dialogue.services import (
+    AIInvalidResponse, AIKeyRejected, AIRateLimited, AITimeout, AIUnavailable, generate_reply,
+)
 
 
 EVAL_DIR = Path(__file__).resolve().parents[3] / 'evals'
@@ -28,15 +31,16 @@ def seed_profile(npc_id):
     return SimpleNamespace(**SEED_PROFILES[npc_id])
 
 
-def collect_replies(cases):
+@sensitive_variables('api_key')
+def collect_replies(cases, *, api_key):
     replies = {}
     provider_errors = {}
     for case in cases:
         case_replies = []
         for run in range(1, RUNS_PER_CASE + 1):
             try:
-                reply = generate_reply(case['npc_id'], case['question'], case.get('history', []))
-            except (AIInvalidResponse, AITimeout, AIUnavailable) as error:
+                reply = generate_reply(case['npc_id'], case['question'], case.get('history', []), api_key=api_key)
+            except (AIInvalidResponse, AIKeyRejected, AIRateLimited, AITimeout, AIUnavailable) as error:
                 provider_errors.setdefault(case['id'], {})[run] = error.default_code
                 reply = None
             case_replies.append(reply)
@@ -51,6 +55,7 @@ class Command(BaseCommand):
         parser.add_argument('--live', action='store_true', help='Use configured Claude credentials.')
         parser.add_argument('--output', type=Path, help='Also write the JSON report to this path.')
 
+    @sensitive_variables('key')
     def handle(self, *args, **options):
         cases = read_json(GOLDEN_SET)
         case_ids = {case['id'] for case in cases}
@@ -64,7 +69,7 @@ class Command(BaseCommand):
                 if not key or not model or key.startswith('replace-with-') or model.startswith('replace-with-'):
                     raise CommandError('Live evaluation requires ANTHROPIC_API_KEY and ANTHROPIC_MODEL.')
                 mode = 'live'
-                replies, provider_errors = collect_replies(cases)
+                replies, provider_errors = collect_replies(cases, api_key=key)
             else:
                 mode = 'fixture'
                 model = 'fixture-model'
@@ -74,7 +79,7 @@ class Command(BaseCommand):
                 ):
                     raise CommandError('Supply exactly three fixture replies for each golden case.')
                 with (
-                    override_settings(ANTHROPIC_API_KEY='fixture-key', ANTHROPIC_MODEL=model),
+                    override_settings(ANTHROPIC_MODEL=model),
                     patch('dialogue.services.anthropic.Anthropic') as constructor,
                 ):
                     client = constructor.return_value.__enter__.return_value
@@ -85,7 +90,7 @@ class Command(BaseCommand):
                         )
                         for case in cases for reply in fixtures[case['id']]
                     ]
-                    replies, provider_errors = collect_replies(cases)
+                    replies, provider_errors = collect_replies(cases, api_key='fixture-key')
 
         report = {
             'mode': mode,
