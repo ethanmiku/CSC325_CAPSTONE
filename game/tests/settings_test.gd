@@ -8,7 +8,7 @@ func _ready() -> void:
 	# Keep the test alive while the gameplay overlay pauses or replaces the room.
 	get_tree().current_scene = null
 	await get_tree().process_frame
-	get_tree().change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+	get_tree().change_scene_to_file("res://maps/main_hall/main_hall.tscn")
 	await get_tree().scene_changed
 	var room := get_tree().current_scene
 	var touch_controls: TouchControls = room.get_node("TouchControls")
