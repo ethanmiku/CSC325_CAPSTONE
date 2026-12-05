@@ -218,8 +218,8 @@ Known tradeoffs of the login limits:
 
 Limitations to fix before production:
 
-- **The counts live in Django's cache.** No `CACHES` is configured, so that's the default per-process `LocMemCache`: each server process counts separately and counts reset on restart. Production should use a shared cache such as Redis. For that reason `django_ratelimit` is not in `INSTALLED_APPS`: its system check fails on `LocMemCache` (`django_ratelimit.E003`), which would fail `manage.py check` in CI. The decorator works without it. Add it once a shared cache is configured.
-- **Behind a reverse proxy** (Cloudflare, a tunnel, nginx) `REMOTE_ADDR` is the proxy's address, so every visitor would share one limit. The key must then use the forwarded client IP. Decide this when hosting is chosen.
+- **The counts live in Django's cache.** No `CACHES` is configured, so that's the default per-process `LocMemCache`: each server process counts separately and counts reset on restart. Production should use a shared cache such as Redis. For that reason `django_ratelimit` is not in `INSTALLED_APPS`: its system check fails on `LocMemCache` (`django_ratelimit.E003`), which would fail `manage.py check` in CI. The decorator works without it. Add it once a shared cache is configured. Until then, the Docker image runs a single gunicorn process, so all requests share one set of counts. They still reset whenever the container restarts ([deployment.md](deployment.md)).
+- **Behind a reverse proxy** (Cloudflare, a tunnel, nginx) `REMOTE_ADDR` is the proxy's address, so every visitor would share one limit. The key must then use the forwarded client IP. Decided for hosting: with `DJANGO_BEHIND_CLOUDFLARE=True`, `RATELIMIT_IP_META_KEY` is `HTTP_CF_CONNECTING_IP`, the visitor's IP from Cloudflare. That setting is only safe when the Cloudflare Tunnel is the only way to reach the server; see "Cloudflare mode" in [deployment.md](deployment.md).
 
 ## Security review fixes
 
