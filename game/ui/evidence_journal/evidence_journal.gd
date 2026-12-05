@@ -2,6 +2,8 @@ class_name EvidenceJournal
 extends Control
 ## Figma Clue Log (76:242). Presentation only; EvidenceState owns collected clues.
 
+signal clue_reviewed(clue: EvidenceData)
+
 # The prototype shows eight slots. Set this to the authored case's clue count.
 # This is a display target, never a collection limit or a source of clue identities.
 @export_range(0, 1000) var expected_clue_count := 8
@@ -90,6 +92,7 @@ func _review_clue(clue: EvidenceData, entry: Button) -> void:
 	detail.show()
 	detail_scroll.scroll_vertical = 0
 	back_button.grab_focus()
+	clue_reviewed.emit(clue)
 
 
 func _back_to_entries() -> void:
