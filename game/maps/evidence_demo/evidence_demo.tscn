@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://maps/evidence_demo/evidence_demo.gd" id="1"]
 [ext_resource type="PackedScene" path="res://entities/player/interactor.tscn" id="2"]
@@ -24,9 +24,6 @@ evidence_id = &"demo_broken_watch"
 evidence_name = "Broken Watch"
 description = "The hands of this damaged watch have stopped at midnight."
 
-[sub_resource type="RectangleShape2D" id="DemoPropShape"]
-size = Vector2(14, 14)
-
 [node name="EvidenceDemo" type="Node2D"]
 y_sort_enabled = true
 script = ExtResource("1")
@@ -49,9 +46,6 @@ position = Vector2(16, -3)
 object_name = "Note"
 evidence = SubResource("ClueData")
 
-[node name="CollisionShape2D" parent="Clue" index="0"]
-shape = SubResource("DemoPropShape")
-
 [node name="NoteSprite" type="Sprite2D" parent="Clue"]
 scale = Vector2(0.75, 0.75)
 texture = ExtResource("8_note")
@@ -59,9 +53,6 @@ texture = ExtResource("8_note")
 [node name="EmptyObject" parent="." instance=ExtResource("4")]
 position = Vector2(0, 16)
 object_name = "Vase"
-
-[node name="CollisionShape2D" parent="EmptyObject" index="0"]
-shape = SubResource("DemoPropShape")
 
 [node name="VaseSprite" type="Sprite2D" parent="EmptyObject"]
 scale = Vector2(0.75, 0.75)
@@ -71,9 +62,6 @@ texture = ExtResource("9_vase")
 position = Vector2(-24, -16)
 object_name = "Watch"
 evidence = SubResource("SecondClueData")
-
-[node name="CollisionShape2D" parent="SecondClue" index="0"]
-shape = SubResource("DemoPropShape")
 
 [node name="WatchSprite" type="Sprite2D" parent="SecondClue"]
 scale = Vector2(0.75, 0.75)
@@ -136,6 +124,3 @@ text = "Reset demo"
 interactor = NodePath("../Interactor")
 
 [editable path="Player"]
-[editable path="Clue"]
-[editable path="EmptyObject"]
-[editable path="SecondClue"]
