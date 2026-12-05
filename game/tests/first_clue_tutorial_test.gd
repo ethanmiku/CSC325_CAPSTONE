@@ -72,8 +72,114 @@ func _ready() -> void:
 	if not _check(EvidenceState.discovered_count() == 1 and study._step == study.Step.COMPLETE,
 			"Inspecting the watch again must not duplicate it or restart the tutorial"):
 		return
-	print("PASS: discover, collect, review, acknowledge, and resume exploration")
+	display.close_button.pressed.emit()
+	if not _check(not study._connect_button.visible, "Connecting requires the second clue"):
+		return
+	var opener: EvidenceObject = study.get_node("PracticeOpener")
+	if not _check(study._next_clue() == opener, "Watch-first practice must guide players to the opener next"):
+		return
+	player.global_position = opener.global_position + Vector2(-19, 3)
+	player.face("right")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	interaction.get_node("Button").pressed.emit()
+	if not _check(EvidenceState.is_discovered(opener.evidence.evidence_id),
+			"The letter opener must be collected through Interact"):
+		return
+	display.close_button.pressed.emit()
+	if not _check(study._clues_highlight != null and study._clues_highlight.is_visible_in_tree()
+			and not study._connect_button.visible, "The second clue must bring back the review cue"):
+		return
+	journal.tab_button.pressed.emit()
+	journal.tab_button.pressed.emit()
+	if not _check(study._clues_highlight != null and not study._connect_button.visible,
+			"Closing the list must keep the current review pending"):
+		return
+	journal.tab_button.pressed.emit()
+	if not _check(not journal.found_entries.get_child(0).get_node("TutorialHighlight").visible
+			and journal.found_entries.get_child(1).get_node("TutorialHighlight").is_visible_in_tree(),
+			"Only the pending clue entry should be highlighted"):
+		return
+	journal.found_entries.get_child(1).pressed.emit()
+	if not _check(study._continue.is_visible_in_tree(), "The second clue must offer the same review step"):
+		return
+	journal.tab_button.pressed.emit()
+	if not _check(not journal.panel.visible and study._clues_highlight == null and study._connect_button.visible,
+			"Closing Clues from the active detail must acknowledge the review"):
+		return
+	var vial := preload("res://entities/evidence/blackwood_manor/medicine_vial.tres") as EvidenceData
+	EvidenceState.discover(vial)
+	journal.tab_button.pressed.emit()
+	study._connect_button.pressed.emit()
+	var connections: VBoxContainer = study._connections
+	if not _check(connections.visible and not journal.scroll.visible, "Clues must open the connection view"):
+		return
+	connections._first.select(1)
+	connections._second.select(3)
+	connections._second.item_selected.emit(3)
+	connections._confirm.pressed.emit()
+	if not _check(not connections._continue.visible and "Try pairing" in connections._feedback.text,
+			"An incorrect pair should display a hint and permit retry"):
+		return
+	connections._first.select(2)
+	connections._second.select(1)
+	connections._second.item_selected.emit(1)
+	connections._confirm.pressed.emit()
+	if not _check(connections._continue.visible and "possible weapon" in connections._feedback.text,
+			"The intended pair should work in either order and preserve uncertainty"):
+		return
+	connections._continue.pressed.emit()
+	if not _check(study._connection_complete and not journal.panel.visible and not study._connect_button.visible,
+			"Acknowledgment must end connection practice and return to exploration"):
+		return
+	study.free()
+	EvidenceState.reset()
+	if not await _check_opener_first():
+		return
+	print("PASS: find, review, and connect the practice clues in either discovery order")
 	get_tree().quit()
+
+
+func _check_opener_first() -> bool:
+	var study := preload("res://maps/first_clue_tutorial/first_clue_tutorial.tscn").instantiate()
+	get_tree().root.add_child(study)
+	get_tree().current_scene = study
+	var opener: EvidenceObject = study.get_node("PracticeOpener")
+	var player: CharacterBody2D = study.get_node("Entities/Player")
+	var display: EvidenceDisplay = study.get_node("EvidenceDisplay")
+	var journal := display.journal
+	player.global_position = opener.global_position + Vector2(-19, 3)
+	player.face("right")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not _check(study._guided_clue == opener and display.interactor.investigate(),
+			"The nearby opener should be guided and inspectable before the watch"):
+		return false
+	display.close_button.pressed.emit()
+	if not _check(journal.visible and study._clue_to_review == opener.evidence,
+			"Collecting the opener first must reveal Clues and select it for review"):
+		return false
+	var watch: EvidenceObject = study.get_node("PracticeWatch")
+	player.global_position = watch.global_position + Vector2(19, 3)
+	player.face("left")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not _check(study._guided_clue == watch and display.interactor.investigate(),
+			"The uncollected watch must still be guided while the opener awaits review"):
+		return false
+	display.close_button.pressed.emit()
+	journal.tab_button.pressed.emit()
+	journal.found_entries.get_child(0).pressed.emit()
+	if not _check(study._continue.is_visible_in_tree(), "The opener must satisfy the first-clue review"):
+		return false
+	study._continue.pressed.emit()
+	if not _check(study._clue_to_review == watch.evidence and study._clues_highlight != null
+			and not study._connect_button.visible, "An already collected watch must be queued for review"):
+		return false
+	journal.tab_button.pressed.emit()
+	journal.found_entries.get_child(1).pressed.emit()
+	study._continue.pressed.emit()
+	return _check(study._connect_button.visible, "Reviewing both clues must unlock connections")
 
 
 func _walk(action: StringName, frames: int) -> void:
