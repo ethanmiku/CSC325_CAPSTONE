@@ -77,7 +77,7 @@ Use the dropdown to position the demo objects and face the player. Use WASD or
 the arrow keys to walk and turn on desktop. Tap or click the same **!** control
 used for room interactions.
 
-The demo props use solid 14-by-14 colliders sized to their visible tiles and
+The demo props use the shared solid 16-by-16 evidence collider and
 draw in vertical position order, like the rooms. The tile backgrounds and
 selection outlines draw below the props. Walk toward either edge of a prop to
 check that it blocks movement, then step farther to the side to go around.

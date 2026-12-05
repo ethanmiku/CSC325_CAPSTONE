@@ -1,0 +1,45 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="PackedScene" path="res://maps/grand_study/grand_study.tscn" id="1"]
+[ext_resource type="Script" path="res://maps/first_clue_tutorial/first_clue_tutorial.gd" id="2"]
+[ext_resource type="PackedScene" path="res://entities/evidence/evidence_object.tscn" id="3"]
+[ext_resource type="Resource" path="res://entities/evidence/blackwood_manor/broken_pocket_watch.tres" id="4"]
+
+[sub_resource type="StyleBoxFlat" id="Prompt"]
+bg_color = Color(0.10, 0.075, 0.09, 0.96)
+border_color = Color(0.70, 0.53, 0.30, 1)
+border_width_bottom = 2
+corner_radius_bottom_left = 8
+corner_radius_bottom_right = 8
+
+[node name="FirstClueTutorial" instance=ExtResource("1")]
+script = ExtResource("2")
+
+[node name="PracticeWatch" parent="." instance=ExtResource("3")]
+position = Vector2(224, 120)
+z_index = 1
+evidence = ExtResource("4")
+
+[node name="Tutorial" type="CanvasLayer" parent="."]
+layer = 9
+
+[node name="Prompt" type="PanelContainer" parent="Tutorial"]
+anchor_right = 0.55
+offset_left = 12.0
+offset_top = 12.0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Prompt")
+
+[node name="Margin" type="MarginContainer" parent="Tutorial/Prompt"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="Label" type="Label" parent="Tutorial/Prompt/Margin"]
+layout_mode = 2
+mouse_filter = 2
+autowrap_mode = 3
+text = "Follow the gold arrow to the broken watch on the study floor."

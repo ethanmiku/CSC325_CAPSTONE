@@ -72,7 +72,7 @@ func _fixture(reset_state := true) -> void:
 	object.name = "AClue"
 	object.object_name = "Desk"
 	object.evidence = _evidence()
-	object.position = Vector2(12, -3)
+	object.position = Vector2(16, -3)
 	world.add_child(object)
 	interactor.bind_controls(player, interaction_button)
 	await _settle_physics()
@@ -109,11 +109,11 @@ func _on_result(_title: String, _description: String, _already_discovered: bool)
 
 func _test_range_and_discovery() -> void:
 	await _fixture()
-	object.position.x = 19
+	object.position.x = 23
 	await _settle_physics()
 	_check(not interactor.investigate(), "Out-of-range objects cannot be investigated")
 	_check(state.discovered_count() == 0 and results == 0, "Out-of-range attempts have no effects")
-	object.position.x = 17
+	object.position.x = 20
 	await _settle_physics()
 	_check(interactor.investigate(), "A collider inside the player's 14-pixel ray can be investigated")
 	_check(state.is_discovered(&"test_note"), "First investigation records the evidence ID")
@@ -154,6 +154,7 @@ func _test_empty_and_invalid() -> void:
 
 func _test_selection() -> void:
 	await _fixture()
+	object.position.x = 17
 	# A second interactable uses the same body/group contract as an NPC.
 	var blocker := StaticBody2D.new()
 	blocker.add_to_group("interactable")
