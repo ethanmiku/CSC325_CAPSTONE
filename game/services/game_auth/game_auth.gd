@@ -37,6 +37,10 @@ func backend_url() -> String:
 	return str(ProjectSettings.get_setting("backend/base_url")).strip_edges().trim_suffix("/")
 
 
+func account_page_url() -> String:
+	return backend_url() + "/accounts/"
+
+
 func is_connecting() -> bool:
 	return _stage == RequestStage.STARTING or not _poll_path.is_empty()
 

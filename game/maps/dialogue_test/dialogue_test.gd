@@ -1,6 +1,8 @@
 # NPC conversation playtest with Arthur and Clara.
 extends Node2D
 
+const KEY_RECOVERY_CODES := ["api_key_missing", "api_key_unreadable", "api_key_rejected"]
+
 @onready var _player = $Player
 @onready var _touch_controls: TouchControls = $TouchControls
 @onready var _interact_button: InteractionButton = $InteractionButton
@@ -9,6 +11,7 @@ extends Node2D
 @onready var _account_code: Label = %AccountCode
 @onready var _account_action: Button = %AccountAction
 @onready var _open_browser: Button = %OpenBrowser
+@onready var _manage_api_keys: Button = %ManageAPIKeys
 
 var _npc_id := ""
 
@@ -20,10 +23,15 @@ func _ready() -> void:
 	GameAuth.approval_ready.connect(_open_link_in_browser)
 	_account_action.pressed.connect(_account_action_pressed)
 	_open_browser.pressed.connect(GameAuth.open_approval_page)
+	_manage_api_keys.pressed.connect(_open_account_page)
 	_update_account_panel()
 
 func _open_link_in_browser() -> void:
 	GameAuth.open_approval_page()
+
+func _open_account_page() -> void:
+	if OS.shell_open(GameAuth.account_page_url()) != OK:
+		_dialogue_box.show_error("Could not open the account page. Select Manage API keys to try again.")
 
 func _physics_process(_delta: float) -> void:
 	_interact_button.set_available(
@@ -49,11 +57,15 @@ func _interact() -> void:
 
 func _ask_question(question: String) -> void:
 	_dialogue_box.show_loading()
+	_manage_api_keys.hide()
 	_account_action.disabled = true
 	var result := await ClaudeDialogue.send_message(_npc_id, question)
 	_account_action.disabled = false
 	if result.ok:
 		_dialogue_box.show_reply(result.reply)
+	elif result.code in KEY_RECOVERY_CODES:
+		_manage_api_keys.show()
+		_dialogue_box.show_error("Use Manage API keys to save a working key, then press Send again.")
 	else:
 		_dialogue_box.show_error(result.message)
 
@@ -68,6 +80,7 @@ func _update_account_panel() -> void:
 		_account_action.text = "Disconnect"
 	else:
 		_account_action.text = "Connect account"
+		_manage_api_keys.hide()
 
 func _account_action_pressed() -> void:
 	if _dialogue_box.is_open():
@@ -79,6 +92,7 @@ func _account_action_pressed() -> void:
 
 func _close_conversation() -> void:
 	_npc_id = ""
+	_manage_api_keys.hide()
 	_player.set_controls_enabled(true)
 	_touch_controls.set_enabled(true)
 	_interact_button.set_shown(true)

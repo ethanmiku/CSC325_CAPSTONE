@@ -102,3 +102,10 @@ visible = false
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 text = "Open browser"
+
+[node name="ManageAPIKeys" type="Button" parent="AccountPanel/Panel/Margin/Content"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "Manage API keys"
