@@ -6,6 +6,9 @@ var _displayed_day := 1
 
 func _ready() -> void:
     layer = 15
+    hide()
+    get_tree().scene_changed.connect(_update_visibility)
+    _update_visibility.call_deferred()
     var serif := SystemFont.new()
     serif.font_names = PackedStringArray(["Baskerville Old Face", "Georgia", "Noto Serif", "serif"])
     var column := VBoxContainer.new()
@@ -33,6 +36,10 @@ func _ready() -> void:
     rule.draw.connect(_draw_rule.bind(rule))
 
     set_displayed_day(_displayed_day)
+
+
+func _update_visibility() -> void:
+    visible = get_tree().current_scene is Room
 
 
 func set_displayed_day(day: int) -> void:
