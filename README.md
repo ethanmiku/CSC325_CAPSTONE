@@ -371,4 +371,4 @@ teammate made the changes on the `backend-hosting` branch. Claude Code then revi
 branch: it built the image and ran it against a temporary MongoDB with Cloudflare
 mode on. Migrations ran, the health check passed, plain HTTP was redirected to
 HTTPS and an unknown host name was rejected. As of now, the webpage will be hosted at
-[https://www.blackwood.mozzydash.com](https://www.blackwood.mozzydash.com).
+[https://blackwood.mozzydash.com](https://blackwood.mozzydash.com).
