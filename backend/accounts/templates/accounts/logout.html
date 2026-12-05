@@ -3,14 +3,16 @@
 {% block title %}Log out{% endblock %}
 
 {% block content %}
-<h1>Log out</h1>
-{% if user.is_authenticated %}
-<p>Log out of {{ user.username }}?</p>
-<form method="post" action="{% url 'accounts:logout' %}">
-    {% csrf_token %}
-    <button type="submit">Log out</button>
-</form>
-{% else %}
-<p>You are not signed in. <a href="{% url 'accounts:login' %}">Log in</a></p>
-{% endif %}
+<section class="panel">
+    <h1>Log out</h1>
+    {% if user.is_authenticated %}
+    <p class="note">Log out of {{ user.username }}?</p>
+    <form method="post" action="{% url 'accounts:logout' %}">
+        {% csrf_token %}
+        <button type="submit">Log out</button>
+    </form>
+    {% else %}
+    <p class="note">You are not signed in. <a href="{% url 'accounts:login' %}">Log in</a></p>
+    {% endif %}
+</section>
 {% endblock %}
