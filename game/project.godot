@@ -22,10 +22,15 @@ buses/default_bus_layout="uid://cokj5nrp37iia"
 [autoload]
 
 DayProgression="*res://ui/day_progression/day_progression.gd"
+GameAuth="*res://services/game_auth/game_auth.gd"
 ClaudeDialogue="*res://services/claude_dialogue/claude_dialogue.gd"
 RoomTransition="*res://services/room_transition/room_transition.gd"
 GameSettings="*res://services/game_settings/game_settings.gd"
 EvidenceState="*res://services/evidence_state/evidence_state.gd"
+
+[backend]
+
+base_url="http://127.0.0.1:8000"
 
 [display]
 

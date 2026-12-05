@@ -3,10 +3,6 @@
 extends Node
 
 ### Variables ###
-# 127.0.0.1 only reaches a backend running on the same computer as the game
-# TODO: this needs to be configured somewhere more accesible instead of being hardcoded
-@export var base_url := "http://127.0.0.1:8000"
-
 var _http: HTTPRequest
 var _pending := false
 var _game_session_id: String
@@ -17,6 +13,7 @@ func _ready() -> void:
 	_game_session_id = _generate_session_id()
 	_http = HTTPRequest.new()
 	_http.timeout = 60.0
+	_http.max_redirects = 0
 	add_child(_http)
 
 func is_pending() -> bool:
@@ -26,13 +23,19 @@ func is_pending() -> bool:
 func send_message(npc_id: String, message: String) -> Dictionary:
 	if _pending:
 		return _error("request_pending", "A dialogue request is already in progress.")
+	var token := GameAuth.access_token()
+	if token.is_empty():
+		return _error("game_auth_required", "Connect your account to interview a suspect.")
 
 	var body := JSON.stringify({
 		"game_session_id": _game_session_id,
 		"npc_id": npc_id,
 		"message": message,
 	})
-	var headers := PackedStringArray(["Content-Type: application/json", "Accept: application/json"])
+	var headers := PackedStringArray([
+		"Content-Type: application/json", "Accept: application/json", "Authorization: Bearer " + token,
+	])
+	var base_url := GameAuth.backend_url()
 
 	var err := _http.request(base_url + "/api/dialogue/message/", headers, HTTPClient.METHOD_POST, body)
 	if err != OK:
@@ -41,9 +44,13 @@ func send_message(npc_id: String, message: String) -> Dictionary:
 	_pending = true
 	var response: Array = await _http.request_completed
 	_pending = false
+	if token != GameAuth.access_token():
+		return _error("game_auth_required", "Connect your account to interview a suspect.")
 
 	var result: int = response[0]
 	var status: int = response[1]
+	if result == HTTPRequest.RESULT_SUCCESS and status == 401:
+		GameAuth.reject_token(token)
 
 	if result == HTTPRequest.RESULT_TIMEOUT:
 		return _error("timeout", "The backend took too long to respond.")
