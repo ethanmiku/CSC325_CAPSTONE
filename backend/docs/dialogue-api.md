@@ -60,7 +60,9 @@ MongoDB profile, and remove any game interactions that use its ID.
 
 ## Connection and conventions
 
-- Local base URL: `http://127.0.0.1:8000`.
+- Hosted base URL: `https://blackwood.mozzydash.com`. Local base URL:
+  `http://127.0.0.1:8000`. The game reads its base URL from
+  `game/config/backend.json` (see `game/docs/backend-url.md`).
 - Use the trailing slash shown on each endpoint.
 - Request bodies use `Content-Type: application/json`.
 - Responses use JSON. Clients should send `Accept: application/json`.
@@ -220,11 +222,13 @@ request will succeed.
 Start with a desktop Godot client and Django running on the same computer. Each
 teammate can run their own local backend using the Windows or macOS setup guide.
 `127.0.0.1` refers to the computer running the client; it does not reach a teammate's
-computer. A shared remote backend is a separate deployment task.
+computer. The shared hosted backend is described in [deployment.md](deployment.md).
+The game uses it by default; launch Godot with
+`BLACKWOOD_BACKEND_URL=http://127.0.0.1:8000` to use a local backend instead.
 
 | Backend owner | Godot owner |
 | --- | --- |
-| Maintain the API contract and communicate changes. | Use one configurable API base URL, initially `http://127.0.0.1:8000`. |
+| Maintain the API contract and communicate changes. | Use one configurable API base URL: `base_url` in `game/config/backend.json`. |
 | Validate input and return documented JSON responses. | Send `Content-Type: application/json` and `Accept: application/json`. |
 | Maintain NPC profiles, case facts, and prompts. | Send the ID of the NPC being interviewed. |
 | Configure Claude credentials, model, output budget, and timeout. | Keep credentials out of client requests and game files. |
