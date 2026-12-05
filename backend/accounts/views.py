@@ -16,6 +16,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_http_methods
@@ -104,23 +105,28 @@ def api_key_remove_view(request):
 @sensitive_post_parameters('password1', 'password2')
 @ratelimit(key='ip', rate='20/h', method='POST', block=False)
 def signup_view(request):
+    next_url = request.POST.get('next', '') if request.method == 'POST' else request.GET.get('next', '')
+    if not next_url.startswith('/') or not url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts=set(),
+    ):
+        next_url = ''
     if request.method == 'POST' and request.limited:
         # Unbound, so rendering it doesn't run validation or database lookups.
         form = SignupForm(initial={
             'username': request.POST.get('username', ''),
             'email': request.POST.get('email', ''),
         })
-        context = {'form': form, 'limited': True}
+        context = {'form': form, 'limited': True, 'next': next_url}
         return render(request, 'accounts/signup.html', context, status=429)
     if request.method == 'POST':
         form = SignupForm(request.POST)
         if form.is_valid():
             user = form.save()
             login(request, user)
-            return redirect('accounts:home')
+            return redirect(next_url or 'accounts:home')
     else:
         form = SignupForm()
-    return render(request, 'accounts/signup.html', {'form': form})
+    return render(request, 'accounts/signup.html', {'form': form, 'next': next_url})
 
 
 _login_page = LoginView.as_view(

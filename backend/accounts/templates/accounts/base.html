@@ -15,8 +15,8 @@
             <button type="submit">Log out</button>
         </form>
         {% else %}
-        <a href="{% url 'accounts:login' %}">Log in</a> |
-        <a href="{% url 'accounts:signup' %}">Sign up</a> |
+        <a href="{% url 'accounts:login' %}{% if next %}?next={{ next|urlencode:'' }}{% endif %}">Log in</a> |
+        <a href="{% url 'accounts:signup' %}{% if next %}?next={{ next|urlencode:'' }}{% endif %}">Sign up</a> |
         <a href="{% url 'accounts:password_reset' %}">Reset password</a>
         {% endif %}
     </nav>
