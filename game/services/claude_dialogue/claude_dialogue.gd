@@ -3,9 +3,11 @@
 extends Node
 
 ### Variables ###
-# 127.0.0.1 only reaches a backend running on the same computer as the game
-# TODO: this needs to be configured somewhere more accesible instead of being hardcoded
-@export var base_url := "http://127.0.0.1:8000"
+const CONFIG_PATH := "res://config/backend.json"
+const BASE_URL_ENV := "BLACKWOOD_BACKEND_URL"
+
+# Set in _ready(). See resolve_base_url().
+var base_url := ""
 
 var _http: HTTPRequest
 var _pending := false
@@ -13,6 +15,7 @@ var _game_session_id: String
 
 ### Functions ###
 func _ready() -> void:
+	base_url = resolve_base_url()
 	# The autoload lives for the entire playthrough, including scene changes.
 	_game_session_id = _generate_session_id()
 	_http = HTTPRequest.new()
@@ -59,6 +62,20 @@ func send_message(npc_id: String, message: String) -> Dictionary:
 
 	var reply: String = data.get("reply", "")
 	return {"ok": true, "reply": reply}
+
+# The backend address comes from "base_url" in game/config/backend.json.
+# To use a backend on this computer without editing that file, launch Godot with
+# BLACKWOOD_BACKEND_URL=http://127.0.0.1:8000. 127.0.0.1 is the device running
+# the game, so a phone can't reach a backend on your computer that way.
+static func resolve_base_url() -> String:
+	var url := OS.get_environment(BASE_URL_ENV).strip_edges()
+	if url.is_empty():
+		var config = JSON.parse_string(FileAccess.get_file_as_string(CONFIG_PATH))
+		if config is Dictionary:
+			url = str(config.get("base_url", "")).strip_edges()
+	if url.is_empty():
+		push_error("No backend URL: set \"base_url\" in %s or %s." % [CONFIG_PATH, BASE_URL_ENV])
+	return url.trim_suffix("/")
 
 func _generate_session_id() -> String:
 	var bytes := Crypto.new().generate_random_bytes(16)
