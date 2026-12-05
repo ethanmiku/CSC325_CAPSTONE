@@ -1,0 +1,80 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://maps/story_intro/story_intro.gd" id="1_intro"]
+[ext_resource type="PackedScene" path="res://ui/dialogue_box/dialogue_box.tscn" id="2_dialogue"]
+[ext_resource type="Texture2D" path="res://entities/player/player_idle.png" id="3_arlen"]
+[ext_resource type="Texture2D" path="res://entities/edmund_blackwood/edmund_idle.png" id="4_edmund"]
+[ext_resource type="Texture2D" path="res://entities/arthur_graves/arthur_idle.png" id="5_arthur"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_arlen"]
+atlas = ExtResource("3_arlen")
+region = Rect2(64, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_edmund"]
+atlas = ExtResource("4_edmund")
+region = Rect2(0, 0, 32, 32)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_arthur"]
+atlas = ExtResource("5_arthur")
+region = Rect2(32, 0, 32, 32)
+
+[node name="StoryIntro" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("1_intro")
+
+[node name="Darkness" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.025, 0.021, 0.027, 1)
+
+[node name="Artwork" type="Control" parent="."]
+layout_mode = 1
+anchor_right = 1.0
+anchor_bottom = 0.68
+mouse_filter = 2
+texture_filter = 1
+
+[node name="Backdrop" type="TextureRect" parent="Artwork"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Cast" type="HBoxContainer" parent="Artwork"]
+layout_mode = 1
+anchor_left = 0.5
+anchor_top = 0.59
+anchor_right = 0.5
+anchor_bottom = 0.59
+offset_left = -108.0
+offset_right = 108.0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Arlen" type="TextureRect" parent="Artwork/Cast"]
+custom_minimum_size = Vector2(64, 64)
+mouse_filter = 2
+texture = SubResource("AtlasTexture_arlen")
+stretch_mode = 5
+
+[node name="Edmund" type="TextureRect" parent="Artwork/Cast"]
+custom_minimum_size = Vector2(64, 64)
+mouse_filter = 2
+texture = SubResource("AtlasTexture_edmund")
+stretch_mode = 5
+
+[node name="Arthur" type="TextureRect" parent="Artwork/Cast"]
+custom_minimum_size = Vector2(64, 64)
+mouse_filter = 2
+texture = SubResource("AtlasTexture_arthur")
+stretch_mode = 5
+
+[node name="DialogueBox" parent="." instance=ExtResource("2_dialogue")]

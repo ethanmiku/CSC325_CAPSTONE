@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="EvidenceData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://entities/evidence/evidence_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+evidence_id = &"blackwood_bloodstained_letter_opener"
+evidence_name = "Bloodstained Letter Opener"
+description = "An ornate letter opener stained with blood. It appears to belong to Edmund, although it is unclear whether it was used to commit the murder."

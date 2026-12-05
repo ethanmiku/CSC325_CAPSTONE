@@ -170,13 +170,13 @@ class ClaudeServiceTests(SimpleTestCase):
         self.assertEqual(body['max_tokens'], 300)
         self.assertEqual(
             body['system'],
-            'You are Arthur, an NPC in a fictional murder mystery game.\n'
+            'You are Arthur Graves, an NPC in a fictional murder mystery game.\n'
             'Personality: Formal, reserved, and careful with his words.\n'
-            'Background: The butler who manages the household at the manor.\n'
+            "Background: Edmund Blackwood's longtime butler and groundskeeper.\n"
             'Facts you know:\n'
-            '- You were preparing dinner in the kitchen last night.\n'
-            '- You heard a loud noise from the hallway while preparing dinner.\n'
-            '- You did not see who caused the noise.\n\n'
+            '- Your account is that you were preparing dinner in the kitchen.\n'
+            '- You heard a loud noise.\n'
+            '- You say you witnessed nothing.\n\n'
             'Speak in character in first person, using a few short sentences. '
             'Use only the supplied facts when discussing the case. '
             'If asked about something you do not know, say that you do not know. '

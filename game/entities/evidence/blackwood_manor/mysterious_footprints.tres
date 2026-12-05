@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="EvidenceData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://entities/evidence/evidence_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+evidence_id = &"blackwood_mysterious_footprints"
+evidence_name = "Mysterious Footprints"
+description = "An unusual trail of footprints leading toward the surrounding forest. The falling snow has partially obscured their shape, making their origin difficult to determine."

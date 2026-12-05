@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="EvidenceData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://entities/evidence/evidence_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+evidence_id = &"blackwood_financial_ledger"
+evidence_name = "Financial Ledger"
+description = "An old financial ledger contains a confidential compensation entry dating back approximately ten years.\n\nSubject: Lazarus Appleton\n\nRecipient: Eve Appleton — Mother\n\nPurpose: Private compensation following disappearance.\n\nThe entry indicates that the matter was to remain confidential."

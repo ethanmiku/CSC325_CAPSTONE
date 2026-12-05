@@ -14,9 +14,18 @@ extends Control
 @onready var missing_label: Label = $Panel/Scroll/Content/Missing
 @onready var missing_entries: VBoxContainer = $Panel/Scroll/Content/MissingEntries
 @onready var section_gap: Control = $Panel/Scroll/Content/SectionGap
+@onready var detail: VBoxContainer = %Detail
+@onready var back_button: Button = %BackButton
+@onready var detail_scroll: ScrollContainer = %DetailScroll
+@onready var detail_title: Label = %DetailTitle
+@onready var detail_description: Label = %DetailDescription
+@onready var detail_location: Label = %DetailLocation
 
 const GOLD = Color("f0c75e")
 const BODY_FONT_SIZE := 16
+const BADGE_SIZE := 24.0
+
+var _reviewed_entry: Button
 
 
 func _ready() -> void:
@@ -26,13 +35,15 @@ func _ready() -> void:
 	journal_font.oversampling = 2.0
 	journal_theme.default_font = journal_font
 	theme = journal_theme
+	back_button.pressed.connect(_back_to_entries)
 	EvidenceState.evidence_discovered.connect(_on_evidence_collected)
-	EvidenceState.discoveries_reset.connect(refresh)
+	EvidenceState.discoveries_reset.connect(_on_discoveries_reset)
 	refresh()
 
 
 func set_open(value: bool) -> void:
 	panel.visible = value
+	_show_entries()
 	if value:
 		scroll.scroll_vertical = 0
 		tab_button.grab_focus()
@@ -40,6 +51,14 @@ func set_open(value: bool) -> void:
 
 func _on_evidence_collected(_evidence: EvidenceData) -> void:
 	refresh()
+
+
+func _on_discoveries_reset() -> void:
+	_show_entries()
+	refresh()
+	if panel.visible:
+		scroll.scroll_vertical = 0
+		tab_button.grab_focus()
 
 
 func refresh() -> void:
@@ -56,17 +75,36 @@ func refresh() -> void:
 	if entries.is_empty():
 		found_entries.add_child(_text("No clues discovered yet.", BODY_FONT_SIZE))
 	for index in entries.size():
-		var clue := entries[index]
-		var entry := VBoxContainer.new()
-		entry.add_theme_constant_override("separation", 7)
-		entry.add_child(_row("%02d" % (index + 1), clue.evidence_name, true))
-		var detail := clue.description
-		if not clue.location.is_empty():
-			detail += "\nLocation: %s" % clue.location
-		entry.add_child(_text(detail, BODY_FONT_SIZE))
-		found_entries.add_child(entry)
+		found_entries.add_child(_clue_button(entries[index], index + 1))
 	for index in range(entries.size(), total):
-		missing_entries.add_child(_row("?", "Unknown clue %02d" % (index + 1), false))
+		missing_entries.add_child(_missing_row(index + 1))
+
+
+func _review_clue(clue: EvidenceData, entry: Button) -> void:
+	_reviewed_entry = entry
+	detail_title.text = clue.evidence_name
+	detail_description.text = clue.description
+	detail_location.text = "Location: %s" % clue.location
+	detail_location.visible = not clue.location.is_empty()
+	scroll.hide()
+	detail.show()
+	detail_scroll.scroll_vertical = 0
+	back_button.grab_focus()
+
+
+func _back_to_entries() -> void:
+	var entry := _reviewed_entry
+	_show_entries()
+	if is_instance_valid(entry) and entry.is_visible_in_tree():
+		entry.grab_focus()
+	else:
+		tab_button.grab_focus()
+
+
+func _show_entries() -> void:
+	detail.hide()
+	scroll.show()
+	_reviewed_entry = null
 
 
 func _clear_rows(container: Container) -> void:
@@ -84,23 +122,47 @@ func _text(value: String, font_size: int) -> Label:
 	return label
 
 
-func _row(badge_text: String, title: String, found: bool) -> HBoxContainer:
+func _clue_button(clue: EvidenceData, slot: int) -> Button:
+	var entry := Button.new()
+	entry.theme_type_variation = &"ClueEntry"
+	entry.text = clue.evidence_name
+	entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	entry.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	entry.custom_minimum_size.y = 40
+	var badge := _badge("%02d" % slot, 14)
+	entry.add_child(badge)
+	badge.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	badge.offset_left = 8
+	badge.offset_right = badge.offset_left + BADGE_SIZE
+	badge.offset_top = -BADGE_SIZE / 2
+	badge.offset_bottom = BADGE_SIZE / 2
+	entry.pressed.connect(_review_clue.bind(clue, entry))
+	return entry
+
+
+func _missing_row(slot: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 9)
+	row.add_child(_badge("?", BODY_FONT_SIZE))
+	var title_label := _text("Unknown clue %02d" % slot, BODY_FONT_SIZE)
+	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	row.add_child(title_label)
+	return row
+
+
+func _badge(value: String, font_size: int) -> Panel:
 	var badge := Panel.new()
-	badge.custom_minimum_size = Vector2(24, 24)
+	badge.custom_minimum_size = Vector2(BADGE_SIZE, BADGE_SIZE)
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.add_theme_stylebox_override("panel", get_theme_stylebox("clue_badge", "Panel"))
 	var number := Label.new()
-	number.text = badge_text
-	number.add_theme_font_size_override("font_size", 14 if found else BODY_FONT_SIZE)
+	number.text = value
+	number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	number.add_theme_font_size_override("font_size", font_size)
 	number.add_theme_color_override("font_color", GOLD)
 	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	badge.add_child(number)
 	number.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	row.add_child(badge)
-	var title_label := _text(title, 17 if found else BODY_FONT_SIZE)
-	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	row.add_child(title_label)
-	return row
+	return badge

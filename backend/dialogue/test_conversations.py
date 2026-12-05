@@ -170,8 +170,11 @@ class ConversationIntegrationTests(SimpleTestCase):
 
     def test_same_question_only_sends_each_npcs_authorized_facts(self):
         requests = []
-        npc_ids = ('butler', 'clara_blackwood')
-        question = 'What happened in the hallway?'
+        npc_ids = (
+            'butler', 'clara_blackwood', 'benedict_saintclair', 'eve_appleton', 'victor_cain',
+        )
+        self.assertEqual(set(SEED_PROFILES), set(npc_ids))
+        question = 'What did you do and what did you notice?'
 
         def respond(request):
             requests.append(json.loads(request.content))
@@ -183,16 +186,24 @@ class ConversationIntegrationTests(SimpleTestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(response.json()['npc_id'], npc_id)
 
-        self.assertEqual(self.lookup.call_count, 2)
-        for request, npc_id, other_id in zip(requests, npc_ids, reversed(npc_ids), strict=True):
+        self.assertEqual(self.lookup.call_count, len(npc_ids))
+        for request, npc_id in zip(requests, npc_ids, strict=True):
             with self.subTest(npc_id=npc_id):
                 profile = SEED_PROFILES[npc_id]
+                system = request['system']
                 for field in ('name', 'personality', 'background'):
-                    self.assertIn(profile[field], request['system'])
-                for fact in profile['known_facts']:
-                    self.assertIn(fact, request['system'])
-                for fact in SEED_PROFILES[other_id]['known_facts']:
-                    self.assertNotIn(fact, request['system'])
+                    self.assertIn(profile[field], system)
+                facts = system.split('Facts you know:\n', 1)[1].split('\n\n', 1)[0]
+                self.assertEqual(facts.splitlines(), [f'- {fact}' for fact in profile['known_facts']])
+                for other_id in set(npc_ids) - {npc_id}:
+                    other = SEED_PROFILES[other_id]
+                    for detail in (other['personality'], other['background'], *other['known_facts']):
+                        self.assertNotIn(detail, system)
+                self.assertNotRegex(
+                    system.lower(),
+                    r'\b(?:lazarus|cover[- ]up|creature|growl|revenge|resentment|confess\w*)\b'
+                    r'|\b(?:your son|killed edmund|murdered edmund)\b',
+                )
                 self.assertEqual(request['messages'], [{'role': 'user', 'content': question}])
 
     @patch('dialogue.services.anthropic.Anthropic')
