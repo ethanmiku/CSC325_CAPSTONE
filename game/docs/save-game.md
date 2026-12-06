@@ -1,6 +1,6 @@
 # Manual Save Game
 
-Contributors: Steve and Sean Wallace agreed on feature scope. OpenAI Codex implemented and tested the Godot changes and wrote this document.
+Contributors: Fred Zheng and Sean Wallace agreed on feature scope. OpenAI Codex implemented and tested the Godot changes and wrote this document.
 
 ## Player flow
 
