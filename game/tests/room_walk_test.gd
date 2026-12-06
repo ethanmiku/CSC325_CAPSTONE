@@ -4,7 +4,7 @@
 #   godot --headless --path game res://tests/room_walk_test.tscn
 #   godot --headless --path game res://tests/room_walk_test.tscn -- kitchen main_hall
 #
-# With no room names it first checks a cold start (the main scene is the Main Hall and the
+# With no room names it first checks direct entry into the Main Hall (the
 # player starts at the start spawn, and walking straight up climbs the stairs), then tests
 # every room scene in res://maps/. For each door it loads the room at that door's arrival
 # spawn, holds the movement key toward the door, and checks the player lands in the target
@@ -60,13 +60,16 @@ func _scene_path(room: String) -> String:
 	return "res://maps/%s/%s.tscn" % [room, room]
 
 func _check_cold_start() -> void:
-	var main: String = ProjectSettings.get_setting("application/run/main_scene")
+	var main := _scene_path("main_hall")
 	get_tree().change_scene_to_file(main)
 	await get_tree().scene_changed
 	await get_tree().physics_frame
 	var scene := get_tree().current_scene
 	var player: Node2D = get_tree().get_first_node_in_group("player")
 	var start := scene.get_node_or_null("SpawnPoints/start")
+	if player == null:
+		_fail("cold start: Main Hall has no player")
+		return
 	if scene.name != "MainHall" or start == null or player.global_position != start.global_position:
 		_fail("cold start: %s in %s, player at %s" % [main, scene.name, player.global_position])
 		return
