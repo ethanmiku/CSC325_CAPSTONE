@@ -25,6 +25,8 @@ func _ready() -> void:
 	EvidenceState.reset()
 	var completed := await _play_case()
 	EvidenceState.reset()
+	GameAudio.end_investigation()
+	await get_tree().create_timer(0.15).timeout
 	print("Case evidence tests: %d checks, %d failures" % [_checks, _failures])
 	get_tree().quit(0 if completed and _failures == 0 else 1)
 
@@ -117,8 +119,11 @@ func _check_locked(placement: Array) -> void:
 	var animation: AnimationPlayer = sparkle.get_node("AnimationPlayer")
 	_check(not sparkle.is_visible_in_tree() and not animation.is_playing(),
 		"%s has no sparkle while locked" % clue.evidence.evidence_name)
+	var chime := GameAudio.get_node("EvidenceChime") as AudioStreamPlayer
+	chime.stop()
 	_check(not display.interactor.investigate() and not EvidenceState.discover(clue.evidence),
 		"%s cannot be collected before its day or prerequisite" % clue.evidence.evidence_name)
+	_check(not chime.playing, "Locked %s leaves the evidence chime silent" % clue.evidence.evidence_name)
 	if placement == LEDGER:
 		await _check_other_ledger_sides(player, false)
 
@@ -181,7 +186,12 @@ func _collect(placement: Array) -> bool:
 	var animation: AnimationPlayer = sparkle.get_node("AnimationPlayer")
 	_check(sparkle.is_visible_in_tree() and animation.is_playing(),
 		"%s sparkles while available to inspect" % record.evidence_name)
+	var chime := GameAudio.get_node("EvidenceChime") as AudioStreamPlayer
+	chime.stop()
 	button.pressed.emit()
+	var playback := chime.get_stream_playback()
+	_check(chime.bus == &"SFX" and chime.playing and playback != null,
+		"%s plays the evidence chime through SFX" % record.evidence_name)
 	var discovered := _check(display.clue_notice.visible and display.clue_notice.text == "New Clue Found!"
 			and not display.interactor.is_display_open and EvidenceState.get_discovered().has(record),
 			"The player collects %s with a non-blocking notice and stores its full resource" % record.evidence_name)
@@ -204,6 +214,8 @@ func _collect(placement: Array) -> bool:
 		_check(not clue.is_visible_in_tree() and clue.collision_layer == 0
 				and pickup_point.collision_layer == 0 and player.get_interact_target(true) != pickup_point,
 			"Collecting %s removes its sprite and collision" % record.evidence_name)
+		_check(not display.interactor.investigate(), "Collected %s cannot be inspected again" % record.evidence_name)
+	_check(chime.get_stream_playback() == playback, "Reinspection does not restart the chime for %s" % record.evidence_name)
 	if placement == LEDGER:
 		await _check_other_ledger_sides(player, false)
 	return discovered
