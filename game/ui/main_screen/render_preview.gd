@@ -1,8 +1,8 @@
 extends SceneTree
 
 func _initialize() -> void:
-	root.size = Vector2i(874, 402)
-	root.content_scale_size = Vector2i(874, 402)
+	root.size = Vector2i(1152, 648)
+	root.content_scale_size = Vector2i(1152, 648)
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	var screen := load("res://ui/main_screen/main_screen_preview.tscn") as PackedScene
 	root.add_child(screen.instantiate())

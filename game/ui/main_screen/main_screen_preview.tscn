@@ -5,43 +5,56 @@
 [ext_resource type="Script" path="res://ui/main_screen/preview.gd" id="script"]
 
 [node name="MainScreenPreview" type="Control"]
-custom_minimum_size = Vector2(874, 402)
+layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
 script = ExtResource("script")
 
 [node name="Background" parent="." instance=ExtResource("background")]
+layout_mode = 1
 
-[node name="Title" parent="." instance=ExtResource("title")]
-offset_left = 34.0
-offset_top = 8.0
-offset_right = 464.0
-offset_bottom = 80.0
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
-[node name="NewGame" parent="." instance=ExtResource("menu_button")]
-offset_left = 638.0
-offset_top = 162.0
-offset_right = 838.0
-offset_bottom = 200.0
+[node name="Column" type="VBoxContainer" parent="Center"]
+layout_mode = 2
+theme_override_constants/separation = 28
+
+[node name="Title" parent="Center/Column" instance=ExtResource("title")]
+layout_mode = 2
+
+[node name="Buttons" type="VBoxContainer" parent="Center/Column"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_constants/separation = 14
+
+[node name="NewGame" parent="Center/Column/Buttons" instance=ExtResource("menu_button")]
+unique_name_in_owner = true
 modulate = Color(1, 1, 1, 0.45)
+layout_mode = 2
 disabled = true
 text = "New Game"
 
-[node name="Continue" parent="." instance=ExtResource("menu_button")]
-offset_left = 638.0
-offset_top = 208.0
-offset_right = 838.0
-offset_bottom = 246.0
+[node name="Continue" parent="Center/Column/Buttons" instance=ExtResource("menu_button")]
+unique_name_in_owner = true
 modulate = Color(1, 1, 1, 0.45)
+layout_mode = 2
 disabled = true
 text = "Continue"
 
-[node name="Settings" parent="." instance=ExtResource("menu_button")]
-offset_left = 638.0
-offset_top = 254.0
-offset_right = 838.0
-offset_bottom = 292.0
+[node name="Settings" parent="Center/Column/Buttons" instance=ExtResource("menu_button")]
+unique_name_in_owner = true
 modulate = Color(1, 1, 1, 0.45)
+layout_mode = 2
 disabled = true
 text = "Settings"

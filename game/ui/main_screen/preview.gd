@@ -3,5 +3,5 @@ extends Control
 signal menu_requested(action: String)
 
 func _ready() -> void:
-	for button in [$NewGame, $Continue, $Settings]:
+	for button in [%NewGame, %Continue, %Settings]:
 		button.pressed.connect(func(): menu_requested.emit(button.text))
