@@ -110,14 +110,16 @@ func _check_journal(expected: Array[Dictionary]) -> void:
 		})
 	_check(collected == expected,
 		"The session retains all %d ordered clues in %s" % [expected.size(), room_name])
-	_check(journal.found_entries.get_child_count() == expected.size(),
-		"The journal shows %d collected entries in %s" % [expected.size(), room_name])
-	var entry_text := PackedStringArray()
-	for control in journal.found_entries.find_children("*", "Control", true, false):
-		if control is Label or control is Button:
-			entry_text.append(control.text)
+	var expected_names := PackedStringArray()
 	for record in expected:
-		_check(entry_text.has(record.evidence_name), "%s is available in %s" % [record.evidence_name, room_name])
+		expected_names.append(record.evidence_name)
+	var displayed_names := PackedStringArray()
+	for entry in journal.found_entries.get_children():
+		if entry is Button and entry.is_visible_in_tree():
+			displayed_names.append(entry.text)
+	_check(displayed_names == expected_names,
+		"The journal shows clue buttons in discovery order in %s. Expected %s, got %s."
+		% [room_name, expected_names, displayed_names])
 	await _click(journal.tab_button)
 	_check(not journal.panel.visible and not display.interactor.is_display_open,
 		"Closing the journal restores room controls in %s" % room_name)
