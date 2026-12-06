@@ -97,3 +97,15 @@ On 2026-12-05 the image was built and run as above, with Cloudflare mode on and 
 - A request without `X-Forwarded-Proto: https` was redirected to HTTPS.
 - A request with an unknown host name got 400.
 - The process ran as uid 10001.
+
+### README verification follow-up — December 5, 2026
+
+Author: OpenAI Codex, at John Rosario Castro's request.
+
+Updated the root README to replace the outdated claim that Backend-Image had not
+run. All three jobs passed in workflow run
+[47588744257](https://github.com/ethanmiku/CSC325_CAPSTONE/actions/runs/47588744257),
+including the image build and registry push. A read-only request to
+`https://blackwood.mozzydash.com/api/health/` returned HTTP 200 and
+`{"status":"ok"}`. This does not verify the deployed image revision, database
+connectivity, or live NPC dialogue.
