@@ -15,6 +15,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	check(DayProgressionGuide._route_day == 1 and DayProgressionGuide.visible, "Final clue activates a reminder without requiring earlier tutorial acknowledgment")
 	check(DayProgressionGuide._message.text.contains("feeling tired"), "The reminder explains why to rest")
+	check(DayProgressionGuide._message.text.contains("next investigation day") and DayProgressionGuide._message.text.contains("new clues"), "The reminder explains the purpose of sleeping")
 	var marker = DayProgressionGuide._route_marker
 	check(is_instance_valid(marker) and marker.visible and not marker.bed_target, "The bathroom has a visible route marker")
 	var door = DayProgressionGuide._next_door(get_tree().current_scene)

@@ -26,9 +26,27 @@ func _draw() -> void:
 	if origin.distance_to(target) < 15:
 		return
 	var direction := (target - origin).normalized()
-	var side := direction.orthogonal()
-	var tail := origin + direction * 13
-	var tip := origin + direction * 29
-	draw_line(tail, tip - direction * 5, dark, 5, true)
-	draw_line(tail, tip - direction * 5, gold, 2, true)
-	draw_colored_polygon(PackedVector2Array([tip, tip - direction * 9 + side * 5, tip - direction * 9 - side * 5]), gold)
+	# One solid silhouette keeps the head and shaft joined at every angle.
+	var center := origin + direction * (24.0 + sin(_time * 3.0) * 1.0)
+	draw_set_transform(center, direction.angle())
+	var silhouette := PackedVector2Array([
+		Vector2(-10, -2.5), Vector2(-1, -2.5), Vector2(-1, -6),
+		Vector2(8, 0), Vector2(-1, 6), Vector2(-1, 2.5), Vector2(-10, 2.5),
+	])
+	var shadow := PackedVector2Array()
+	for point in silhouette:
+		shadow.append(point + Vector2(0, 1.5))
+	draw_colored_polygon(shadow, Color("19121be0"))
+	draw_colored_polygon(silhouette, Color("d5a640"))
+	var edge := silhouette.duplicate()
+	edge.append(silhouette[0])
+	draw_polyline(edge, dark, 2.0, false)
+	# Cream top edge and bronze underside give the small pointer a clear bevel.
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(-8, -1.25), Vector2(0, -1.25), Vector2(0, -3.5),
+		Vector2(5, 0), Vector2(-8, 0),
+	]), Color("ffe6a0"))
+	draw_colored_polygon(PackedVector2Array([
+		Vector2(-8, 0.75), Vector2(0, 0.75), Vector2(0, 3.5), Vector2(5, 0),
+	]), Color("a46c29"))
+	draw_set_transform(Vector2.ZERO)
