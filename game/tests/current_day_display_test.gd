@@ -23,5 +23,13 @@ func _run() -> void:
         push_error("Expected Day 2 to stay visible across the room change")
         get_tree().quit(1)
         return
+    if get_tree().change_scene_to_file("res://ui/main_screen/main_screen_preview.tscn") != OK:
+        get_tree().quit(1)
+        return
+    await get_tree().scene_changed
+    if DayProgression.day_label.is_visible_in_tree() or DayProgression.day_label.text != "Day 2":
+        push_error("Expected the login screen to hide the readout without changing the day")
+        get_tree().quit(1)
+        return
     print("Current day display checks passed")
     get_tree().quit(0)
