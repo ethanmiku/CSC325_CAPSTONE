@@ -14,6 +14,9 @@ var _alert_remaining := 0.0
 
 func _ready() -> void:
     layer = 15
+    hide()
+    get_tree().scene_changed.connect(_update_visibility)
+    _update_visibility.call_deferred()
     var serif := SystemFont.new()
     serif.font_names = PackedStringArray(["Baskerville Old Face", "Georgia", "Noto Serif", "serif"])
     var column := VBoxContainer.new()
@@ -68,6 +71,9 @@ func _ready() -> void:
     var bed_sleep := preload("res://progression/bed_sleep.gd").new()
     bed_sleep.name = "BedSleep"
     add_child(bed_sleep)
+    
+func _update_visibility() -> void:
+    visible = get_tree().current_scene is Room
 
 
 func style_caption(label: Label, font: Font, point_size: int) -> void:
