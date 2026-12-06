@@ -91,7 +91,9 @@ func _enter() -> void:
 	_entering = true
 	_set_open(true)
 	await get_tree().create_timer(OPEN_DELAY).timeout
-	RoomTransition.go_to(target_scene, target_spawn)
+	# The same trigger script also handles open passages such as the grand staircase.
+	var opens_door := closed_texture != null and open_texture != null and closed_texture != open_texture
+	RoomTransition.go_to(target_scene, target_spawn, opens_door)
 	# go_to() returns early when a transition is already running or the scene is missing.
 	# Then this door must close again and work again instead of staying open and dead
 	if not RoomTransition.is_busy():
