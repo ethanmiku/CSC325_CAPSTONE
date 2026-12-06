@@ -32,7 +32,24 @@ SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DJANGO_DEBUG", "False").lower() == "true"
 
-ALLOWED_HOSTS = []
+def _env_list(name, default=''):
+    return [item.strip() for item in os.getenv(name, default).split(',') if item.strip()]
+
+ALLOWED_HOSTS = _env_list('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]')
+CSRF_TRUSTED_ORIGINS = _env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
+
+# Only turn this on when a Cloudflare Tunnel is the only way to reach the
+# server (no published port). It trusts the X-Forwarded-Proto and
+# CF-Connecting-IP headers without checking them, so anyone who can reach
+# the server directly could fake HTTPS or their IP address. Requests
+# without CF-Connecting-IP make the rate-limited views raise
+# ImproperlyConfigured. See docs/deployment.md.
+if os.getenv('DJANGO_BEHIND_CLOUDFLARE', 'False').lower() == 'true':
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SECURE_SSL_REDIRECT = True
+    RATELIMIT_IP_META_KEY = 'HTTP_CF_CONNECTING_IP'
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
 
 
 # Application definition
@@ -173,6 +190,11 @@ USE_TZ = True
 STATIC_URL = 'static/'
 # `python manage.py collectstatic` copies the files here for WhiteNoise to serve when DEBUG is off.
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+}
+
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
