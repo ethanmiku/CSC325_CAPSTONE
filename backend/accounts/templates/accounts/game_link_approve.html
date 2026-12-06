@@ -3,20 +3,29 @@
 {% block title %}Connect game{% endblock %}
 
 {% block content %}
-<h1>Connect game</h1>
-{% if approved %}
-    <p>Game approved. You can return to Blackwood Manor.</p>
-{% elif unavailable %}
-    <p>This link is no longer available. Start a new connection in the game.</p>
-{% else %}
-    <p>Enter the eight-digit code displayed in Blackwood Manor to connect the game to this account.</p>
-    {% if wrong_code %}<p role="alert">The code did not match. Check the game and try again.</p>{% endif %}
+<section class="panel game-link">
+    {% if unavailable %}
+    <h1>Link unavailable</h1>
+    <p class="about">Return to Blackwood Manor and select Connect Account for a new code.</p>
+    {% else %}
+    <h1>Connect game</h1>
+    <p id="confirmation-code-help" class="about">Enter the eight-digit code shown in Blackwood Manor.</p>
     <form method="post">
         {% csrf_token %}
-        <label for="confirmation_code">Confirmation code</label>
-        <input id="confirmation_code" name="confirmation_code" type="text" inputmode="numeric"
-               pattern="[0-9]{8}" maxlength="8" required>
+        <p>
+            <label for="confirmation_code">Confirmation code</label>
+            <input id="confirmation_code" name="confirmation_code" type="text" inputmode="numeric"
+                   autocomplete="off" pattern="[0-9]{8}" maxlength="8" required
+                   aria-describedby="confirmation-code-help{% if wrong_code %} confirmation-code-error{% endif %}"
+                   {% if wrong_code %}aria-invalid="true"{% endif %}>
+        </p>
+        {% if wrong_code %}
+        <ul id="confirmation-code-error" class="errorlist" role="alert">
+            <li>The code did not match. Check the game and try again.</li>
+        </ul>
+        {% endif %}
         <button type="submit">Approve</button>
     </form>
-{% endif %}
+    {% endif %}
+</section>
 {% endblock %}

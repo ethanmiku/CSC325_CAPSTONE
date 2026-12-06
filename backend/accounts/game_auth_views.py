@@ -3,10 +3,11 @@ from datetime import timedelta
 from secrets import compare_digest, randbelow, token_urlsafe
 from uuid import uuid4
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import F
 from django.http import JsonResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
@@ -85,7 +86,8 @@ def approve_game_link(request, link_id):
 
     if not current.update(user_id=request.user.pk):
         return render(request, template, {'unavailable': True}, status=410)
-    return render(request, template, {'approved': True})
+    messages.success(request, 'Game approved. Save an Anthropic API key here if you need one for dialogue.')
+    return redirect('accounts:home')
 
 
 @never_cache

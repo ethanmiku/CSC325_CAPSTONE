@@ -376,17 +376,37 @@ class GameLinkTests(SimpleTestCase):
         current = filter_links.return_value.filter.return_value
         current.first.return_value = self.link
         current.update.return_value = 1
-        with patch('django.contrib.auth.get_user', return_value=self.user):
+        with patch('django.contrib.auth.get_user', return_value=self.user), \
+                patch('accounts.views.get_saved_key', return_value=None):
             page = self.client.get(self.approve_url)
             mismatch = self.client.post(self.approve_url, {'confirmation_code': '76543210'})
             self.assertEqual(mismatch.status_code, 400)
             self.assertEqual(list(current.update.call_args.kwargs), ['failed_attempts'])
             matched = self.client.post(self.approve_url, {'confirmation_code': self.code})
+            account = self.client.get(reverse('accounts:home'))
 
         self.assertNotContains(page, self.code)
+        self.assertContains(page, '<section class="panel game-link">')
+        self.assertContains(page, 'pattern="[0-9]{8}"')
         self.assertContains(page, 'csrfmiddlewaretoken')
-        self.assertContains(matched, 'Game approved.')
+        self.assertContains(mismatch, 'aria-invalid="true"', status_code=400)
+        self.assertContains(mismatch, 'The code did not match.', status_code=400)
+        self.assertNotContains(mismatch, '76543210', status_code=400)
+        self.assertRedirects(matched, reverse('accounts:home'), fetch_redirect_response=False)
+        self.assertContains(account, 'Game approved.')
+        self.assertContains(account, 'Save key')
+        self.assertNotContains(account, 'name="confirmation_code"')
         current.update.assert_called_with(user_id=self.user.pk)
+
+    @patch.object(GameLink.objects, 'filter')
+    def test_unavailable_link_explains_how_to_get_a_new_code(self, filter_links):
+        filter_links.return_value.filter.return_value.first.return_value = None
+        with patch('django.contrib.auth.get_user', return_value=self.user):
+            response = self.client.get(self.approve_url)
+
+        self.assertContains(response, '<h1>Link unavailable</h1>', status_code=410, html=True)
+        self.assertContains(response, 'select Connect Account for a new code.', status_code=410)
+        self.assertNotContains(response, 'name="confirmation_code"', status_code=410)
 
     def test_approval_post_requires_csrf(self):
         with patch('django.contrib.auth.get_user', return_value=self.user):
@@ -1320,7 +1340,8 @@ class MongoDBSignupTests(TransactionTestCase):
         self.assertEqual(GameLink.objects.get().failed_attempts, 1)
 
         response = self.client.post(data['approval_path'], {'confirmation_code': data['confirmation_code']})
-        self.assertEqual(response.status_code, 200)
+        self.assertRedirects(response, reverse('accounts:home'), fetch_redirect_response=False)
+        self.assertContains(self.client.get(reverse('accounts:home')), 'Game approved.')
         game = Client()
         poll = {'poll_secret': data['poll_secret']}
         response = game.post(data['poll_path'], poll, content_type='application/json')

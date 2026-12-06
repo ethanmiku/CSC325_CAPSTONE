@@ -267,7 +267,9 @@ The game uses it by default; launch Godot with
 1. Check `GET /api/health/` to confirm connectivity.
 2. Open `game/maps/dialogue_test/dialogue_test.tscn` in Godot and run the scene
    with **F6**. Select **Connect account**, log in or sign up in the browser,
-   and type the eight-digit code shown in Godot. Wait for **Account connected**.
+   and type the eight-digit code shown in Godot. After approval the browser opens
+   the account page, where you can save a key. Godot shows **Account connected**
+   once it redeems the link.
 3. Approach Arthur or Clara and submit a question. `ClaudeDialogue` sends the
    bearer token and keeps the same game session UUID across NPCs and scene changes.
 4. For `api_key_missing`, `api_key_unreadable`, or `api_key_rejected`, select
