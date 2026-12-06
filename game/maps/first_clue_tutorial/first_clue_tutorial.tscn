@@ -1,9 +1,10 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="PackedScene" path="res://maps/grand_study/grand_study.tscn" id="1"]
 [ext_resource type="Script" path="res://maps/first_clue_tutorial/first_clue_tutorial.gd" id="2"]
 [ext_resource type="PackedScene" path="res://entities/evidence/evidence_object.tscn" id="3"]
 [ext_resource type="Resource" path="res://entities/evidence/blackwood_manor/broken_pocket_watch.tres" id="4"]
+[ext_resource type="Resource" path="res://entities/evidence/blackwood_manor/bloodstained_letter_opener.tres" id="5"]
 
 [sub_resource type="StyleBoxFlat" id="Prompt"]
 bg_color = Color(0.10, 0.075, 0.09, 0.96)
@@ -38,4 +39,4 @@ theme_override_constants/margin_bottom = 8
 layout_mode = 2
 mouse_filter = 2
 autowrap_mode = 3
-text = "Follow the gold arrow to the broken watch on the study floor."
+text = "Follow the gold arrow to a clue on the study floor."

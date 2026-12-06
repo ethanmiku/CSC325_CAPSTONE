@@ -2,6 +2,7 @@ extends Node
 
 func _ready() -> void:
 	get_tree().create_timer(10.0).timeout.connect(func(): _fail("First-clue lesson timed out"))
+	get_tree().root.size = Vector2i(1152, 648)
 	await get_tree().process_frame
 	EvidenceState.reset()
 	var study := preload("res://maps/first_clue_tutorial/first_clue_tutorial.tscn").instantiate()
@@ -13,9 +14,6 @@ func _ready() -> void:
 	var journal := display.journal
 	var interaction: InteractionButton = study.get_node("InteractionButton")
 	var player: CharacterBody2D = study.get_node("Entities/Player")
-	if not _check(study._clue_markers.pending_clues().size() == 2,
-			"Both first-encounter clues have tutorial circles"):
-		return
 
 	if not _check(not journal.visible and not display.interactor.investigate(),
 			"Clues starts hidden and the watch is out of reach"):
@@ -29,10 +27,6 @@ func _ready() -> void:
 			"The production watch is selected by the shared Interact control"):
 		return
 	interaction.get_node("Button").pressed.emit()
-	if not _check(study._clue_markers.pending_clues().size() == 1
-			and not study._clue_markers.pending_clues().has(watch),
-			"Collecting the watch hides only its circle"):
-		return
 	if not _check(display.clue_notice.visible and EvidenceState.is_discovered(watch.evidence.evidence_id),
 			"Interact must collect the watch using the normal evidence system"):
 		return
@@ -67,16 +61,89 @@ func _ready() -> void:
 	if not _check(EvidenceState.discovered_count() == 1 and study._step == study.Step.COMPLETE,
 			"Inspecting the watch again must not duplicate it or restart the tutorial"):
 		return
+	var opener: EvidenceObject = study.get_node("Entities/Clue_bloodstained_letter_opener")
+	if not _check(study._next_clue() == opener, "Watch-first practice must guide players to the opener next"):
+		return
+	player.global_position = opener.global_position + Vector2(0, 16)
+	player.face("up")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	interaction.get_node("Button").pressed.emit()
+	if not _check(EvidenceState.is_discovered(opener.evidence.evidence_id),
+			"The letter opener must be collected through Interact"):
+		return
+	if not _check(journal._new_evidence_highlight != null and journal._new_evidence_highlight.is_visible_in_tree(), "The second clue must bring back the review cue"):
+		return
+	journal.tab_button.pressed.emit()
+	journal.tab_button.pressed.emit()
+	if not _check(journal._new_evidence_highlight.visible,
+			"Closing the list must keep the current review pending"):
+		return
+	journal.tab_button.pressed.emit()
+	if not _check(not journal.found_entries.get_child(0).get_node("TutorialHighlight").visible
+			and journal.found_entries.get_child(1).get_node("TutorialHighlight").is_visible_in_tree(),
+			"Only the pending clue entry should be highlighted"):
+		return
+	journal.found_entries.get_child(1).pressed.emit()
+	if not _check(study._continue.is_visible_in_tree(), "The second clue must offer the same review step"):
+		return
+	journal.tab_button.pressed.emit()
+	if not _check(not journal.panel.visible and not journal._new_evidence_highlight.visible and not study._prompt_panel.visible,
+			"Closing Clues from the active detail must acknowledge the review"):
+		return
 	study.free()
-	study = load("res://maps/first_clue_tutorial/first_clue_tutorial.tscn").instantiate()
+	EvidenceState.reset()
+	if not await _check_opener_first():
+		return
+	print("PASS: collect and review clues in either order, then return to exploration")
+	get_tree().quit()
+
+
+func _check_opener_first() -> bool:
+	var study := preload("res://maps/first_clue_tutorial/first_clue_tutorial.tscn").instantiate()
 	get_tree().root.add_child(study)
 	get_tree().current_scene = study
-	if not _check(study._clue_markers.pending_clues().size() == 1
-			and study._clue_markers.pending_clues()[0].evidence.evidence_id == &"blackwood_bloodstained_letter_opener",
-			"Revisiting preserves first-time circle visibility without restoring the collected watch"):
-		return
-	print("PASS: discover, collect, review, acknowledge, and first-time clue circles")
-	get_tree().quit()
+	var opener: EvidenceObject = study.get_node("Entities/Clue_bloodstained_letter_opener")
+	var player: CharacterBody2D = study.get_node("Entities/Player")
+	var display: EvidenceDisplay = study.get_node("EvidenceDisplay")
+	var journal := display.journal
+	player.global_position = opener.global_position + Vector2(0, 16)
+	player.face("up")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not _check(study._guided_clue == opener and display.interactor.investigate(),
+			"The nearby opener should be guided and inspectable before the watch"):
+		return false
+	if not _check(journal.visible and study._clue_to_review == opener.evidence,
+			"Collecting the opener first must reveal Clues and select it for review"):
+		return false
+	var watch: EvidenceObject = study.get_node("Entities/Clue_broken_pocket_watch")
+	player.global_position = watch.global_position + Vector2(16, 3)
+	player.face("left")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not _check(study._guided_clue == watch and display.interactor.investigate(),
+			"The uncollected watch must still be guided while the opener awaits review"):
+		return false
+	journal.tab_button.pressed.emit()
+	journal.found_entries.get_child(0).pressed.emit()
+	if not _check(study._continue.is_visible_in_tree(), "The opener must satisfy the first-clue review"):
+		return false
+	journal.back_button.pressed.emit()
+	var opener_entry: Button = journal.found_entries.get_child(0)
+	var watch_entry: Button = journal.found_entries.get_child(1)
+	if not _check(journal.panel.visible and journal.scroll.visible and not journal.detail.visible
+			and not opener_entry.get_node("TutorialHighlight").visible
+			and watch_entry.get_node("TutorialHighlight").is_visible_in_tree(), "Back to clues must move the highlight without closing the panel"):
+		return false
+	watch_entry.pressed.emit()
+	if not _check(not study._detail_hint.visible and study._continue.is_visible_in_tree(),
+			"The second detail should skip the introduction and retain its continue control"):
+		return false
+	journal.back_button.pressed.emit()
+	return _check(journal.panel.visible and not watch_entry.get_node("TutorialHighlight").visible
+			and study._step == study.Step.COMPLETE and not study._prompt_panel.visible,
+			"Returning from the second detail must clear its highlight and finish the lesson")
 
 
 func _walk(action: StringName, frames: int) -> void:

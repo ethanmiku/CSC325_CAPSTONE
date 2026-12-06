@@ -13,7 +13,7 @@ After the murder reveal, route the first investigation to `res://maps/first_clue
 1. Run the first-clue tutorial scene with **F6**. Clues should be hidden while you follow the arrow.
 2. Walk toward the watch and press **!** when it appears. The brief New Clue Found notice does not pause movement.
 3. The gold outline around **Clues** should pulse until you review the new clue. Open **Clues**, select **Broken Pocket Watch**, and press **Continue investigating**.
-4. Check that the journal closes and you can move again. Return to the watch's collection point: its production sprite and interaction are gone, the journal still contains one copy, and the guide stays closed.
+4. Check that the journal closes and you can move again. Return to the watch’s collection point: its sprite and interaction are gone, the journal contains one copy, and the guide stays closed.
 
 Authors â€” rosaj21 (project work), Codex (AI-assisted tutorial implementation).
 
