@@ -135,7 +135,9 @@ branch ruleset requires status checks by name, so renaming it would mean updatin
 the ruleset too. The job has read-only repository permissions. Its timeout is ten
 minutes for pushes and PRs and thirty minutes for the manual live evaluation.
 
-Game-Test runs alongside it, with the same permissions and timeout:
+Game-Test runs alongside it with read-only repository permissions and a ten-minute
+timeout. It is skipped for manual workflow runs; the thirty-minute manual evaluation
+timeout applies only to Build-Test-Deploy.
 
 | Stage | Behavior |
 | --- | --- |
@@ -183,7 +185,28 @@ For the game, install Godot 4.7.2 and run from the repository root:
 
 ```sh
 godot --headless --path game --import
-godot --headless --path game res://tests/room_walk_test.tscn
+```
+
+Then run every test scene, as CI does. From PowerShell:
+
+```powershell
+Get-ChildItem game/tests/*_test.tscn | ForEach-Object {
+    & godot --headless --path game "res://tests/$($_.Name)"
+    if ($LASTEXITCODE -ne 0) { throw "Godot test failed: $($_.Name)" }
+}
+```
+
+From Bash (macOS/Linux):
+
+```bash
+for test in game/tests/*_test.tscn; do
+    godot --headless --path game "res://tests/$(basename "$test")" || exit 1
+done
+```
+
+Finally, validate the generated room data from the repository root:
+
+```sh
 python -m pip install Pillow==12.3.0
 python tools/build_rooms.py --check
 ```
@@ -273,7 +296,7 @@ The ruleset includes the following protections:
 2. **Required approvals:** At least **1 approval** from an eligible teammate is required before merging.
 3. **Dismiss stale approvals:** New commits pushed to a pull request dismiss previous approvals.
 4. **Required status checks:** GitHub Actions checks must pass before merging. The intended required checks are `Build-Test-Deploy` and `Game-Test`.
-5. **Branch synchronization:** Pull requests should be up to date with `main` before merging.
+5. **Branch synchronization (team recommendation):** Update pull requests with `main` before merging. The current ruleset does not enforce this; strict required status checks are disabled.
 6. **Block force pushes:** Force pushes to `main` are prohibited.
 7. **Restrict deletions:** The protected branch cannot be deleted by users without bypass permission.
 8. **Bypass permissions:** No bypass exceptions should be configured.
@@ -327,16 +350,18 @@ After obtaining repository write access, a teammate can:
 3. Make changes, run checks, commit, and push with
    `git push -u origin your-feature-name`.
 4. Open a PR targeting `main` and inspect the **Build-Test-Deploy**, **Game-Test** and **Backend-Image** checks in the PR's Checks tab.
-5. Address failures and request a teammate's review. Once the ruleset is active,
+5. Address failures and request a teammate's review. The active ruleset means
    passing tests and approval are required before merging.
 6. After merging, open **Actions > Backend & Godot CI/CD** and inspect the run for `main`.
    It repeats the tests, then builds the backend image and pushes it to GitHub Container Registry.
 
-**Sanity-check status:** local tests pass, and Build-Test-Deploy and Game-Test have
-passed on GitHub for branch pushes, pull requests and merges to `main`. The backend
-image builds and runs locally, but Backend-Image hasn't run on GitHub yet, and the
-hosted backend isn't verified as running. Until it is, the assignment's requirement
-to see a running deployment is not yet satisfied.
+**Verification on December 5, 2026:** all three jobs passed in
+[the main-branch workflow for commit 217b934](https://github.com/ethanmiku/CSC325_CAPSTONE/actions/runs/47588744257),
+including Backend-Image's build and push to GitHub Container Registry.
+The hosted [health endpoint](https://blackwood.mozzydash.com/api/health/) returned
+HTTP `200` with `{"status":"ok"}`. This verifies that the API is reachable;
+it does not establish that the latest image is running, MongoDB is healthy, or a
+complete NPC conversation succeeds. Those require separate integration checks.
 
 ## AI-use statement
 
@@ -372,5 +397,6 @@ guide for the Docker image, the Cloudflare settings and the Backend-Image job. A
 teammate made the changes on the `backend-hosting` branch. Claude Code then reviewed the
 branch: it built the image and ran it against a temporary MongoDB with Cloudflare
 mode on. Migrations ran, the health check passed, plain HTTP was redirected to
-HTTPS and an unknown host name was rejected. As of now, the webpage will be hosted at
-[https://blackwood.mozzydash.com](https://blackwood.mozzydash.com).
+HTTPS and an unknown host name was rejected. The backend is reachable at
+[https://blackwood.mozzydash.com](https://blackwood.mozzydash.com); see the dated
+health and CI verification above for the checks performed.
