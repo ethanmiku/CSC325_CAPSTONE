@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://maps/room.gd" id="1_room"]
+[ext_resource type="Script" path="res://maps/snowy_backyard/snowy_backyard.gd" id="1_room"]
 [ext_resource type="Texture2D" path="res://maps/snowy_backyard/snowy_backyard_tileset.png" id="2_snowy_backyard_tileset"]
 [ext_resource type="PackedScene" path="res://entities/player/player.tscn" id="3_player"]
 [ext_resource type="PackedScene" path="res://maps/door/door.tscn" id="4_door"]
@@ -659,7 +659,7 @@ scale = Vector2(0.5, 0.5)
 texture = ExtResource("23_clue_004_footprints")
 
 [node name="Player" parent="Entities" instance=ExtResource("3_player")]
-position = Vector2(40, 207)
+position = Vector2(264, 175)
 speed = 80
 
 [node name="Overhead" type="Node2D" parent="."]
@@ -694,9 +694,9 @@ shape = SubResource("Rect_16x272")
 [node name="SpawnPoints" type="Node2D" parent="."]
 
 [node name="start" type="Marker2D" parent="SpawnPoints" groups=["spawn_points"]]
-position = Vector2(40, 207)
+position = Vector2(264, 175)
 metadata/facing = "down"
-metadata/note = "default spawn when this room is the first scene"
+metadata/note = "added by build_rooms.py"
 
 [node name="from_dining_room" type="Marker2D" parent="SpawnPoints" groups=["spawn_points"]]
 position = Vector2(24, 83)
