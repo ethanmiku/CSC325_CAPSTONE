@@ -60,7 +60,9 @@ text = "Connect Account"
 
 [node name="ManageApiKeys" parent="Center/Column/Buttons" instance=ExtResource("menu_button")]
 unique_name_in_owner = true
+modulate = Color(1, 1, 1, 0.45)
 layout_mode = 2
+disabled = true
 text = "Manage API Keys"
 
 [node name="Settings" parent="Center/Column/Buttons" instance=ExtResource("menu_button")]

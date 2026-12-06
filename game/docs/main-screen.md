@@ -12,7 +12,7 @@ The menu buttons, in order:
 
 1. **New Game** and 2. **Continue**: disabled until gameplay routing is connected. `preview.gd` emits `menu_requested(action)` when they are pressed.
 3. **Connect Account**: opens `<base_url>/accounts/signup/` in the system browser.
-4. **Manage API Keys**: opens `<base_url>/accounts/`, where players add or remove their Anthropic API key.
+4. **Manage API Keys**: opens `<base_url>/accounts/`, where players add or remove their Anthropic API key. It is greyed out and disabled like New Game and Continue, because the game has no sign-in yet. The link is already wired for when sign-in enables it.
 5. **Settings**: opens the same settings overlay the rooms use (`res://ui/settings_menu/settings_overlay.tscn`).
 
 `base_url` is the backend address from `game/config/backend.json` (`ClaudeDialogue.base_url`), so by default the links go to https://blackwood.mozzydash.com/accounts/signup/ and https://blackwood.mozzydash.com/accounts/. The links use `OS.shell_open`. Tests replace the screen's `open_url` to capture the URL instead of opening a browser.
@@ -39,8 +39,8 @@ Authors: rosaj21 (original main screen assets, PR #52); Codex (AI-assisted accou
 
 ## PR review
 
-Open the preview with F6 and confirm that the title and buttons are centered, the buttons appear in the order above, **New Game** and **Continue** are disabled, **Connect Account** and **Manage API Keys** open the account pages in a browser, and **Settings** opens the settings menu. F5 opens the same scene at startup. To test gameplay while sign-in is being integrated, open Main Hall and press F6.
+Open the preview with F6 and confirm that the title and buttons are centered, the buttons appear in the order above, **New Game**, **Continue** and **Manage API Keys** are greyed out, **Connect Account** opens the signup page in a browser, and **Settings** opens the settings menu. F5 opens the same scene at startup. To test gameplay while sign-in is being integrated, open Main Hall and press F6.
 
 ## Validation
 
-The revised preview is rendered with Godot 4.7.2. `res://tests/main_screen_test.tscn` checks the button order, the link URLs, that Settings opens and closes the overlay, that New Game and Continue stay disabled, and that the title and buttons are centered. These assets do not add authentication or gameplay routing.
+The revised preview is rendered with Godot 4.7.2. `res://tests/main_screen_test.tscn` checks the button order, the link URLs, that Settings opens and closes the overlay, that New Game, Continue and Manage API Keys stay disabled, and that the title and buttons are centered. These assets do not add authentication or gameplay routing.

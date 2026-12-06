@@ -36,7 +36,8 @@ func _run() -> void:
 	var labels := buttons.map(func(b: Button) -> String: return b.text)
 	_check(labels == ORDER, "button order is %s" % [labels])
 
-	# The default backend config points the links at the account site.
+	# The default backend config points the links at the account site. Manage API Keys
+	# is disabled until sign-in, but its link is still wired for when it is enabled.
 	var opened: Array[String] = []
 	screen.open_url = func(url: String) -> void: opened.append(url)
 	(screen.get_node("%ConnectAccount") as Button).pressed.emit()
@@ -44,8 +45,10 @@ func _run() -> void:
 	_check(opened == [SITE + "/accounts/signup/", SITE + "/accounts/"], "account links opened %s" % [opened])
 
 	var settings: Button = screen.get_node("%Settings")
-	_check(screen.get_node("%NewGame").disabled and screen.get_node("%Continue").disabled,
-		"New Game and Continue should stay disabled until they are wired")
+	for locked in ["%NewGame", "%Continue", "%ManageApiKeys"]:
+		var button: Button = screen.get_node(locked)
+		_check(button.disabled and button.modulate.a < 1.0, "%s should be greyed out until sign-in" % button.text)
+	_check(not screen.get_node("%ConnectAccount").disabled, "Connect Account should be enabled")
 	_check(not settings.disabled, "Settings should be enabled")
 
 	# The title and every button share the screen's vertical center line.
