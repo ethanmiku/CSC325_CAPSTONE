@@ -184,4 +184,6 @@ func _finish(exit_code: int) -> void:
 	_finished = true
 	Input.action_release("left")
 	DirAccess.remove_absolute(TEST_STORAGE_PATH)
+	GameAudio.end_investigation()
+	await get_tree().create_timer(0.15).timeout
 	get_tree().quit(exit_code)
