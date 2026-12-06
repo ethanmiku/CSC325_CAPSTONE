@@ -1,0 +1,77 @@
+extends Node
+# Checks the start screen: centered title and buttons, account links and Settings.
+#   godot --headless --path game res://tests/main_screen_test.tscn
+
+const SITE := "https://blackwood.mozzydash.com"
+const ORDER := ["New Game", "Continue", "Connect Account", "Manage API Keys", "Settings"]
+
+var _failures := 0
+
+func _ready() -> void:
+	call_deferred("_run")
+
+func _check(ok: bool, message: String) -> void:
+	if not ok:
+		_failures += 1
+		push_error(message)
+
+func _run() -> void:
+	# Keep the test alive while the main screen replaces the current scene.
+	get_tree().current_scene = null
+	if get_tree().change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene")) != OK:
+		get_tree().quit(1)
+		return
+	await get_tree().scene_changed
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var screen: Control = get_tree().current_scene
+
+	_check(screen.find_child("Subtitle", true, false) == null, "the murder mystery subtitle is still shown")
+	_check(screen.get_node("Center").find_children("*", "LineEdit", true, false).is_empty(), "the main screen should have no text fields")
+
+	var buttons: Array[Button] = []
+	for child in screen.get_node("%Buttons").get_children():
+		if child is Button:
+			buttons.append(child)
+	var labels := buttons.map(func(b: Button) -> String: return b.text)
+	_check(labels == ORDER, "button order is %s" % [labels])
+
+	# The default backend config points the links at the account site.
+	var opened: Array[String] = []
+	screen.open_url = func(url: String) -> void: opened.append(url)
+	(screen.get_node("%ConnectAccount") as Button).pressed.emit()
+	(screen.get_node("%ManageApiKeys") as Button).pressed.emit()
+	_check(opened == [SITE + "/accounts/signup/", SITE + "/accounts/"], "account links opened %s" % [opened])
+
+	var settings: Button = screen.get_node("%Settings")
+	_check(screen.get_node("%NewGame").disabled and screen.get_node("%Continue").disabled,
+		"New Game and Continue should stay disabled until they are wired")
+	_check(not settings.disabled, "Settings should be enabled")
+
+	# The title and every button share the screen's vertical center line.
+	var center_x: float = screen.get_viewport_rect().size.x / 2.0
+	var title: Control = screen.find_child("Title", true, false)
+	_check(absf(title.get_global_rect().get_center().x - center_x) <= 2.0, "the title is not centered")
+	for button in buttons:
+		var rect := button.get_global_rect()
+		_check(absf(rect.get_center().x - center_x) <= 2.0, "%s is not centered" % button.text)
+		_check(rect.size == buttons[0].size, "%s is a different size" % button.text)
+		_check(rect.size.y >= 48.0, "%s is too small" % button.text)
+	_check(buttons[0].global_position.y >= title.get_global_rect().end.y, "the buttons should sit below the title")
+
+	# Settings opens the shared settings overlay and the overlay's button closes it.
+	var overlay := screen.get_node("SettingsOverlay")
+	var close_button: Button = overlay.get_node("SettingsButton")
+	_check(not close_button.visible, "the overlay's Settings button should be hidden while closed")
+	settings.pressed.emit()
+	_check(overlay.is_open() and get_tree().paused, "Settings should open the menu and pause")
+	_check(close_button.visible and close_button.text == "Close Settings", "the close button should show while open")
+	close_button.pressed.emit()
+	_check(not overlay.is_open() and not get_tree().paused, "Close Settings should close the menu")
+	_check(not close_button.visible, "the overlay's button should hide again after closing")
+
+	if _failures > 0:
+		get_tree().quit(1)
+		return
+	print("Main screen checks passed")
+	get_tree().quit(0)
