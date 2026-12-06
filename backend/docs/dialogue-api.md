@@ -47,7 +47,11 @@ does not know where the noise came from, and Clara could not tell which sound
 came first. The evaluation accepts supported expressions of uncertainty and
 still rejects definite source or timing claims in those cases. To use the new
 prompt facts in an existing database, refresh Arthur and Clara's stored
-profiles from the updated seed defaults.
+profiles from the updated seed defaults. From `backend` on the configured host,
+run `python manage.py seed_npc_profiles --update`. This refreshes the Day 1
+facts for Arthur and Clara and seeds either profile in full if it is missing.
+Codex added this option and regression coverage for replies that hedge before
+claiming a source for the noise.
 
 ## Database setup
 

@@ -54,7 +54,25 @@ SEED_PROFILES = {
 class Command(BaseCommand):
     help = 'Create the default dialogue profiles that are missing from MongoDB.'
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--update',
+            action='store_true',
+            help="Refresh only Arthur and Clara's Day 1 facts.",
+        )
+
     def handle(self, *args, **options):
+        if options['update']:
+            for npc_id in ('butler', 'clara_blackwood'):
+                profile = SEED_PROFILES[npc_id]
+                _, created = NPCProfile.objects.update_or_create(
+                    npc_id=npc_id,
+                    defaults={'known_facts': profile['known_facts']},
+                    create_defaults=profile,
+                )
+                self.stdout.write(f'{"Created" if created else "Updated"}: {npc_id}')
+            return
+
         for npc_id, profile in SEED_PROFILES.items():
             _, created = NPCProfile.objects.get_or_create(npc_id=npc_id, defaults=profile)
             self.stdout.write(f'{"Created" if created else "Already exists"}: {npc_id}')
