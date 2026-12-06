@@ -48,8 +48,8 @@ Git ignores the MP3 and its `.mp3.import` sidecar while redistribution permissio
 
 ## Main menu and Continue integration
 
-- **John, New Game.** The current development launch into Main Hall starts music automatically. With a main menu as the startup scene, leave the tutorial and intro quiet. The existing intro arms investigation audio as it transitions into Main Hall.
-- **John, Continue.** After the save loader successfully changes to the restored room, call `GameAudio.begin_investigation()`. A failed Continue leaves the menu quiet. Changing from an investigation room to a menu scene stops the audio. If the menu stays in the current room, call `GameAudio.end_investigation()` when returning to it.
+- **John, New Game.** The current development launch into Main Hall starts the investigation automatically. With a main menu as the startup scene, the tutorial and intro stay free of investigation music, fireplaces, wind, and footsteps. The intro still plays the Day 1 title cue and arms investigation audio as it transitions into Main Hall.
+- **John, Continue.** After the save loader successfully changes to the restored room, call `GameAudio.begin_investigation()`. This starts the room's ambience and enables footsteps. Leaving gameplay for a menu scene ends the investigation audio session. If the menu stays in the current room, call `GameAudio.end_investigation()` when returning to it. Entering another room after the session ends leaves investigation ambience and footsteps silent until the next begin call.
 - **Day progression.** The opening cutscene calls `GameAudio.play_new_day(1)` when it presents the Day 1 title. The case now advances when the current day's required clues are collected. That path updates the HUD. Once the later-day title sequence is integrated, call `GameAudio.play_new_day(day)` when it first shows the genuine title. Keep this call out of label refresh, room initialization, and Continue. If a later day uses a separate cutscene scene, preserve the investigation's music session across it.
 
 ## Test

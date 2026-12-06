@@ -14,6 +14,8 @@ func _ready() -> void:
 	await get_tree().process_frame
 	var music: AudioStreamPlayer = GameAudio.get_node("InvestigationMusic")
 	var door: AudioStreamPlayer = GameAudio.get_node("DoorOpen")
+	var wind: AudioStreamPlayer = GameAudio.get_node("SnowWind")
+	var footstep: AudioStreamPlayer = GameAudio.get_node("Footstep")
 	_check(music.bus == &"Master" and music.volume_db < 0.0, "Music uses Master with a quiet trim")
 	_check(door.bus == &"SFX" and door.stream is AudioStreamWAV, "Door clip is available on SFX")
 	if music.stream != null:
@@ -39,17 +41,25 @@ func _ready() -> void:
 
 	get_tree().change_scene_to_file(BACKYARD)
 	await get_tree().scene_changed
-	_check(not music.playing and not door.playing, "A tutorial room stays silent without investigation entry")
+	GameAudio.update_footsteps(GameAudio.STEP_DISTANCE)
+	_check(not music.playing and not door.playing and not wind.playing and not footstep.playing,
+		"Tutorial room entry and movement are silent before investigation entry")
 	get_tree().change_scene_to_file(INTRO)
 	await get_tree().scene_changed
 	await get_tree().process_frame
-	_check(not music.playing and not door.playing, "Opening cutscene starts without investigation audio")
+	_check(not music.playing and not door.playing and not wind.playing and not footstep.playing,
+		"Opening cutscene starts without investigation audio")
 
 	GameAudio.begin_investigation()
 	_check(not music.playing, "Arming the investigation leaves the cutscene quiet")
 	RoomTransition.go_to(HALL, "start")
 	await RoomTransition.transition_finished
 	_check(music.playing and not door.playing, "Intro handoff starts music without a door cue")
+	var fires := _fireplaces()
+	_check(fires.size() == 1 and fires[0].playing, "Intro handoff starts the Main Hall fireplace")
+	GameAudio.update_footsteps(GameAudio.STEP_DISTANCE)
+	_check(footstep.playing and footstep.stream.resource_path.ends_with("footstep-wood.wav"),
+		"Indoor movement plays footsteps after investigation entry")
 	var playback := music.get_stream_playback()
 	DayProgression.set_displayed_day(2)
 	GameAudio.begin_investigation()
@@ -108,18 +118,51 @@ func _ready() -> void:
 	_check(not music.playing and not door.playing, "In-room menu exit stops both players")
 	RoomTransition.go_to(HALL, "start")
 	await RoomTransition.transition_finished
-	_check(not music.playing and not door.playing, "Unrelated room transition does not start audio")
+	GameAudio.update_footsteps(GameAudio.STEP_DISTANCE)
+	_check(not music.playing and not door.playing and not footstep.playing and _fireplaces().is_empty(),
+		"Room entry after the investigation ends leaves fireplaces and footsteps silent")
 	GameAudio.begin_investigation()
-	_check(music.playing, "Continue can start music after restoring a room")
+	fires = _fireplaces()
+	_check(music.playing and fires.size() == 1 and fires[0].playing,
+		"Continue starts music and the fireplace in the restored room")
+	GameAudio.update_footsteps(GameAudio.STEP_DISTANCE)
+	GameAudio.end_investigation()
+	_check(not music.playing and not footstep.playing and not _any_playing(fires),
+		"Ending the investigation in place stops music, fireplace, and footsteps")
+
+	RoomTransition.go_to(BACKYARD, "start")
+	await RoomTransition.transition_finished
+	GameAudio.update_footsteps(GameAudio.STEP_DISTANCE)
+	_check(not wind.playing and not footstep.playing,
+		"Backyard entry and movement stay silent after the investigation ends")
+	GameAudio.begin_investigation()
+	GameAudio.update_footsteps(GameAudio.STEP_DISTANCE)
+	_check(music.playing and wind.playing and footstep.playing
+		and footstep.stream.resource_path.get_file().begins_with("footstep-snow-"),
+		"Beginning the investigation in the backyard starts wind and enables snow footsteps")
+	GameAudio.end_investigation()
+	_check(not music.playing and not wind.playing and not footstep.playing,
+		"Ending the investigation in the backyard stops wind and footsteps immediately")
+	GameAudio.begin_investigation()
+	GameAudio.update_footsteps(GameAudio.STEP_DISTANCE)
 	get_tree().change_scene_to_file(INTRO)
 	await get_tree().scene_changed
 	await get_tree().process_frame
-	_check(not music.playing, "Leaving gameplay for a non-room scene stops music")
+	_check(not music.playing and not wind.playing and not footstep.playing,
+		"Leaving gameplay for a non-room scene stops music, wind, and footsteps")
 	playback = null
 	door_playback = null
 	music.stream = null
 	await get_tree().create_timer(0.15).timeout
 	get_tree().quit(1 if _failures else 0)
+
+
+func _fireplaces() -> Array[Node]:
+	return get_tree().current_scene.find_children("FireplaceAmbience", "AudioStreamPlayer2D", false, false)
+
+
+func _any_playing(fires: Array[Node]) -> bool:
+	return fires.any(func(fire: AudioStreamPlayer2D) -> bool: return fire.playing)
 
 
 func _start_walk(direction: String) -> bool:

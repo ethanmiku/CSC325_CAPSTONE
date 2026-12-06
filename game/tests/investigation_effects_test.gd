@@ -21,6 +21,7 @@ func _ready() -> void:
 	for effect in [footstep, wind, clue, day]:
 		_check(effect.bus == &"SFX", "%s uses SFX" % effect.name)
 
+	GameAudio.begin_investigation()
 	for key in FIREPLACE_ROOMS:
 		await _enter("res://maps/%s/%s.tscn" % [key, key])
 		var room := get_tree().current_scene

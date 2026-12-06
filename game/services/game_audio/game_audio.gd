@@ -89,7 +89,7 @@ func play_door_open() -> void:
 
 ## Receives real travel after collision resolution, in world pixels.
 func update_footsteps(distance: float) -> void:
-	if _audio_room == null or get_tree().paused or RoomTransition.is_busy() or distance <= 0.01:
+	if not _investigating or _audio_room == null or get_tree().paused or RoomTransition.is_busy() or distance <= 0.01:
 		_step_distance = 0.0
 		return
 	_step_distance += distance
@@ -125,11 +125,11 @@ func _on_scene_changed() -> void:
 			begin_investigation()
 			return
 
-	if scene is Room:
+	if not scene is Room:
+		end_investigation()
+	elif _investigating:
 		_sync_room_audio(scene)
 		_play_music_in_room()
-	else:
-		end_investigation()
 
 
 func _play_music_in_room() -> void:
