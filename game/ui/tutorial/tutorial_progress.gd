@@ -3,11 +3,14 @@ extends Node
 signal step_completed(step: StringName)
 
 var _completed: Dictionary = {}
+var _case_clue_reviews: Dictionary[StringName, bool] = {}
+var _case_clue_discoveries: Dictionary[StringName, bool] = {}
 var has_finished_intro := false
 var tutorial_in_progress := false
 var storage_path := "user://tutorial_progress.cfg"
 
 func _ready() -> void:
+	EvidenceState.discoveries_reset.connect(_reset_case_lessons)
 	var config := ConfigFile.new()
 	if config.load(storage_path) == OK:
 		for step in config.get_value("tutorial", "completed_steps", []):
@@ -50,7 +53,29 @@ func complete_step(step: StringName) -> void:
 
 func reset_progress() -> void:
 	_completed.clear()
+	_reset_case_lessons()
 
 func clear_step(step: StringName) -> void:
 	_completed.erase(step)
 	_save_preferences()
+
+## Case-local teaching state survives rooms, independently of journal unread state.
+func record_clue_discovery(clue_id: StringName) -> void:
+	if _case_clue_discoveries.has(clue_id):
+		return
+	_case_clue_discoveries[clue_id] = true
+	step_completed.emit(StringName("clue_discovery:" + String(clue_id)))
+
+func has_acknowledged_clue(clue_id: StringName) -> bool:
+	return _case_clue_reviews.has(clue_id)
+
+func acknowledge_clue(clue_id: StringName) -> bool:
+	if has_acknowledged_clue(clue_id) or not EvidenceState.is_discovered(clue_id) or EvidenceState.is_unread(clue_id):
+		return false
+	_case_clue_reviews[clue_id] = true
+	step_completed.emit(StringName("clue_review:" + String(clue_id)))
+	return true
+
+func _reset_case_lessons() -> void:
+	_case_clue_reviews.clear()
+	_case_clue_discoveries.clear()
