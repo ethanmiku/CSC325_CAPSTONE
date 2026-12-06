@@ -1,23 +1,13 @@
-# US-14: Tutorial — Automatic Day Progression
+# US-13: Tutorial - Sleep-based day progression
 
-As a new player, I want guidance explaining when the investigation advances to the next day so that I understand how collecting the required clues progresses the case.
+Tracks issue #12. Authors: John Rosario Castro; Codex (AI-assisted integration).
 
-Acceptance Criteria:
+After the two study clues are acknowledged, the tutorial reads DailyRequirements through DayProgression.requirements. Missing clues keep Sleep blocked. Once all assigned clues are collected, the explanation directs players to the existing ground-floor Guest Room bed, explains Sleep and its confirmation, and says Keep investigating cancels. Collection does not change the day.
 
-- Given the player has reviewed the two study clues, when this tutorial begins, then it explains that the day advances automatically after all current-day clues are collected.
-- Given the current day's requirements are incomplete, when another clue is collected, then the guide updates its remaining-clue count using CaseProgression's authored requirements.
-- Given the last required Day 1 clue is discovered, when CaseProgression reports Day 2, then the guide explains the new day and completes this lesson once.
-- Given the lesson is complete, when a later day begins, then the introduction does not repeat.
+Only CaseProgression's actual day_changed signal after confirmed sleep completes the objective. The day-change explanation lasts five seconds, records shared tutorial completion, and emits lesson_finished for US-14. Later day changes do not repeat it. The tutorial does not change requirements or call end_day itself.
 
-Possible Technical Tasks:
+Dependency: codex/user-story-1-sleep (production sleep implementation). Its commits are merged as a dependency, not reimplemented as tutorial work. CaseProgression preserves its public query and signal. The source sleep branch is not yet merged into main, so this dependency remains visible in the tutorial PR until integrated upstream.
 
-- Show a non-blocking guide after the two study clues have been reviewed.
-- Read the existing CaseProgression clue requirements and subscribe to its day_changed signal.
-- Keep the hint available across room changes and hide it during cutscenes.
-- Explain the first successful day change and record session-local completion.
-- Reset the guide when EvidenceState starts a new case.
-- Test incomplete requirements, automatic advancement, completion, and reset.
+EvidenceState.reset clears discoveries without rewinding the gameplay day. The guide refreshes its missing count but does not treat this as a new Day 1 case. A coordinated New Game controller must reset gameplay and tutorial services together; the tutorial's explicit _reset method resets only its own lesson. Implementing the global New Game reset remains separate integration work.
 
-There is no End Day button in PR #89. This guide never advances the day or defines its own requirements. It uses the production case's eight clues and respects their day/prerequisite gates. Discovery uses the brief gold notice; detailed evidence remains in Clues.
-
-Authors — John Rosario Castro (project work), Codex (AI-assisted implementation).
+Validation: day_progression_guide_test uses the real Guest Room bed to check blocked attempts, completed clue requirements without advancement, cancellation, confirmed sleep, success text, completion tracking, non-repetition, and reset semantics. Production sleep, requirements, and case tests remain part of validation. For manual testing, F6 the first-clue tutorial, review both study clues, collect the medicine vial, travel to the Guest Room bed, select Sleep, and confirm. US-14 follows the day explanation when its branch is present.
