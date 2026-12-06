@@ -6,7 +6,7 @@ After the two study clues are acknowledged, the tutorial reads DailyRequirements
 
 Only CaseProgression's actual day_changed signal after confirmed sleep completes the objective. The day-change explanation lasts five seconds, records shared tutorial completion, and emits lesson_finished for US-14. Later day changes do not repeat it. The tutorial does not change requirements or call end_day itself.
 
-Dependency: codex/user-story-1-sleep (production sleep implementation). Its commits are merged as a dependency, not reimplemented as tutorial work. CaseProgression preserves its public query and signal. The source sleep branch is not yet merged into main, so this dependency remains visible in the tutorial PR until integrated upstream.
+Production sleep is now merged into main through PR #95. The original sleep commits remain preserved in history, while the PR diff is limited to tutorial changes relative to the updated #85 base. CaseProgression preserves its public query and day-change signal.
 
 EvidenceState.reset clears discoveries without rewinding the gameplay day. The guide refreshes its missing count but does not treat this as a new Day 1 case. A coordinated New Game controller must reset gameplay and tutorial services together; the tutorial's explicit _reset method resets only its own lesson. Implementing the global New Game reset remains separate integration work.
 
