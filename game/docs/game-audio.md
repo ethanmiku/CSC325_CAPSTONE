@@ -16,16 +16,16 @@ All six effects use the SFX bus. Master Volume controls the whole mix. SFX Volum
 |---|---:|---|
 | Wood footsteps | −20 dB | One step per 28 world pixels of actual post-collision movement. Pitch varies between 0.94 and 1.06. |
 | Snow footsteps | −20 dB | Same cadence, with five individually trimmed clips selected at random in Snowy Backyard. |
-| Fireplace | 0 dB | One positional player per fireplace, with a 240-world-pixel range and a 0.7 attenuation exponent. The listener follows the player even in rooms with a fixed camera. |
+| Fireplace | -3.74 dB | One positional player per fireplace, with a 160-world-pixel range and a 0.7 attenuation exponent. The listener follows the player even in rooms with a fixed camera. |
 | Evidence pickup | −12 dB | The interaction plays the cue only after successfully adding a new clue. Journal access, duplicates, and direct state restoration are silent. |
 | Snowy Backyard wind | −10 dB | A stereo loop plays only in the backyard. It fades up over 0.6 seconds and fades down during the outgoing room transition. |
 | New day | −15 dB | One cue at the genuine day title. The opening cutscene supplies the Day 1 hook. |
 
 Fireplace players come from the existing `fireplace_lit.png` and `fireplace_mahogany.png` sprites. The seven local fireplace rooms are Main Hall, Dining Room, Library Study, Master Bedroom, Guest Room B, Grand Study, and Edmund's Bedroom. The room scenes and generator do not require audio-specific edits. Fireplaces and wind share one stream resource per sound type. Both loops use a crossfaded edit encoded as Ogg Vorbis at 24 kHz for mobile. The fireplace is mono, wind was downmixed from surround to stereo, and the step and chime excerpts are 24 kHz mono WAVs.
 
-The previous fireplace loop measured −39.2 dBFS RMS with a −3.5 dBFS peak before player gain. Offline 2.2:1 compression, makeup gain, and peak limiting raised the quieter crackle without amplifying the loudest transients. The updated 23-second loop measures −28.8 dBFS RMS and peaks at −17.3 dBFS before positional attenuation. At 120 world pixels, the distance curve reduces gain by about 4.2 dB relative to the source position. The sound reaches silence at 240 pixels. [Godot 4.7.2 attenuation implementation](https://github.com/godotengine/godot/blob/4.7.2-stable/scene/2d/audio_stream_player_2d.cpp#L142-L174)
+The previous fireplace loop measured −39.2 dBFS RMS with a −3.5 dBFS peak before player gain. Offline 2.2:1 compression, makeup gain, and peak limiting raised the quieter crackle without amplifying the loudest transients. The updated 23-second loop measures −28.8 dBFS RMS and peaks at −17.3 dBFS before positional attenuation. Sean's PR #98 listening feedback prompted a source trim of -3.74 dB (about 65% of the previous linear amplitude) and a shorter audible range. With the existing 0.7 attenuation exponent, the distance curve reduces gain by about 8.4 dB at 120 world pixels relative to the source position. The sound reaches silence at 160 world pixels. [Godot 4.7.2 attenuation implementation](https://github.com/godotengine/godot/blob/4.7.2-stable/scene/2d/audio_stream_player_2d.cpp#L142-L174)
 
-An in-engine capture in Main Hall measured −34.7 dBFS RMS at 24 pixels and −39.3 dBFS RMS at 120 pixels on the SFX bus. At 264 pixels the fireplace was silent. A separate Master bus capture with fireplace, music, door, wood step, evidence, and day audio playing together peaked at −14.3 dBFS with Master and SFX at full volume.
+Before the gain and range adjustment, an in-engine capture in Main Hall measured −34.7 dBFS RMS at 24 pixels and −39.3 dBFS RMS at 120 pixels on the SFX bus. At 264 pixels the fireplace was silent. A separate Master bus capture with fireplace, music, door, wood step, evidence, and day audio playing together peaked at −14.3 dBFS with Master and SFX at full volume.
 
 ## Audio credits
 
@@ -62,7 +62,7 @@ From the repository root, run `godot --headless --path game res://tests/game_aud
 
 For the new effects, run `godot --headless --path game res://tests/investigation_effects_test.tscn`. For a listening check:
 
-1. In Main Hall, walk on wood and then hold movement against a wall. Approach and leave the fireplace to hear the distance change.
+1. In Main Hall, walk on wood and then hold movement against a wall. Approach the fireplace in the northwest corner, then walk away across the hall. Listen for quieter crackle up close, a gradual fade with distance, and silence at 160 world pixels from the emitter (10 map tiles). Walk back toward it and listen for the crackle to return.
 2. Walk from Main Hall through the Kitchen into Snowy Backyard. Wait for wind to fade in, walk to hear the snow clips, and return indoors to check that the wind fades away and wooden steps return.
 3. **Evidence cue.** Open `res://maps/evidence_demo/evidence_demo.tscn` and press **F6**. Use **!** on the highlighted demo clue. Dismiss the result, investigate the same object again, and open **CLUES**. Only the first discovery should chime. The scene provides its own clues.
 4. **Day cue.** Open `res://maps/story_intro/story_intro.tscn` and press **F6**. Use **Continue** until **Day 1 — The Murder** appears. Listen for one chime at the title. This uses the scripted opening title and requires no evidence or sleep progression. The isolated test also exercises the Day 2 and Day 3 hooks.

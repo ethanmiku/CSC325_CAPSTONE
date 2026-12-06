@@ -187,8 +187,8 @@ func _add_fireplaces(room: Room) -> void:
 		emitter.name = "FireplaceAmbience"
 		emitter.stream = _fireplace_stream
 		emitter.bus = &"SFX"
-		emitter.volume_db = 0.0
-		emitter.max_distance = 240.0
+		emitter.volume_db = -3.74
+		emitter.max_distance = 160.0
 		emitter.attenuation = 0.7
 		room.add_child(emitter)
 		emitter.global_position = sprite.to_global(sprite.get_rect().get_center())

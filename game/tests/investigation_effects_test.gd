@@ -28,10 +28,10 @@ func _ready() -> void:
 		var fires := room.find_children("FireplaceAmbience", "AudioStreamPlayer2D", false, false)
 		var listener := get_tree().get_first_node_in_group("player").get_node_or_null("FireplaceListener") as AudioListener2D
 		_check(fires.size() == 1 and fires[0].playing and fires[0].bus == &"SFX"
-			and fires[0].stream.loop and is_zero_approx(fires[0].volume_db)
-			and is_equal_approx(fires[0].max_distance, 240.0)
+			and fires[0].stream.loop and is_equal_approx(fires[0].volume_db, -3.74)
+			and is_equal_approx(fires[0].max_distance, 160.0)
 			and is_equal_approx(fires[0].attenuation, 0.7) and listener != null
-			and listener.is_current(), "%s has one positional fireplace with the gentler distance curve" % key)
+			and listener.is_current(), "%s has one positional fireplace at -3.74 dB with a 160-pixel range and player listener" % key)
 	await _enter(KITCHEN)
 	_check(get_tree().current_scene.find_children("FireplaceAmbience", "AudioStreamPlayer2D", false, false).is_empty()
 		and not wind.playing, "Kitchen has neither fireplace nor wind")
