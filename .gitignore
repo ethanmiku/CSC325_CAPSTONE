@@ -39,6 +39,10 @@ dump/
 # Godot import cache
 .godot/
 
+# Locally installed Pixabay music and its import metadata
+/game/shared_assets/audio/atlasaudio-horror-ambience-512255.mp3
+/game/shared_assets/audio/atlasaudio-horror-ambience-512255.mp3.import
+
 # Godot Android build template
 android/
 
