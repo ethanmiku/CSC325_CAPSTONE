@@ -50,3 +50,7 @@ func complete_step(step: StringName) -> void:
 
 func reset_progress() -> void:
 	_completed.clear()
+
+func clear_step(step: StringName) -> void:
+	_completed.erase(step)
+	_save_preferences()
