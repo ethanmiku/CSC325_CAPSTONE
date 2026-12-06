@@ -200,15 +200,23 @@ func _draw_door_marker() -> void:
 	var direction := -player_center.normalized()
 	if direction.is_zero_approx():
 		direction = Vector2.LEFT
-	var center := player_center + direction * 18.0
-	var side := direction.orthogonal()
-	var tip := center + direction * 8.0
-	var base := center + direction * 2.0
-	var tail := center - direction * 7.0
-	var outline := Color("302631")
-	var head := PackedVector2Array([tip, base + side * 4.0, base - side * 4.0])
-	_marker.draw_line(tail, base, outline, 4.0, true)
-	_marker.draw_line(tail, base, color, 2.0, true)
-	_marker.draw_colored_polygon(head, color)
-	head.append(tip)
-	_marker.draw_polyline(head, outline, 1.0, true)
+	# One solid silhouette keeps the head and shaft joined at every angle.
+	var center := player_center + direction * (24.0 + sin(_pulse * 3.0) * 1.0)
+	_marker.draw_set_transform(center, direction.angle())
+	var silhouette := PackedVector2Array([
+		Vector2(-10, -2.5), Vector2(-1, -2.5), Vector2(-1, -6),
+		Vector2(8, 0), Vector2(-1, 6), Vector2(-1, 2.5), Vector2(-10, 2.5),
+	])
+	_marker.draw_colored_polygon(silhouette, Color("d5a640"))
+	var edge := silhouette.duplicate()
+	edge.append(silhouette[0])
+	_marker.draw_polyline(edge, Color("302631"), 2.0, false)
+	# Cream top edge and bronze underside give the small pointer a clear bevel.
+	_marker.draw_colored_polygon(PackedVector2Array([
+		Vector2(-8, -1.25), Vector2(0, -1.25), Vector2(0, -3.5),
+		Vector2(5, 0), Vector2(-8, 0),
+	]), Color("ffe6a0"))
+	_marker.draw_colored_polygon(PackedVector2Array([
+		Vector2(-8, 0.75), Vector2(0, 0.75), Vector2(0, 3.5), Vector2(5, 0),
+	]), Color("a46c29"))
+	_marker.draw_set_transform(Vector2.ZERO)

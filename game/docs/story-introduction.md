@@ -28,3 +28,5 @@ When save loading is available, **Continue** should restore the saved gameplay r
 The prologue supplies local text through `DialogueBox.show_scripted_line()` and advances on `scripted_line_finished`. Both modes use the same typewriter, pagination, and advance controls. NPC interviews still open through `DialogueBox.open()`, submit questions through `question_submitted`, and display replies or errors from the existing `ClaudeDialogue` flow.
 
 The final scripted line presents the Day 1 objective, and the handoff enters ordinary gameplay. Jeffrey owns Day Progression. The new-game flow can initialize Day 1 at this handoff when progression is integrated.
+
+The kitchen guide uses the same joined, beveled gold arrow as the US-13 sleep route, with a dark outline and no drop shadow. This visual update was made by Codex.
