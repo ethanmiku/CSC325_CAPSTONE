@@ -3,7 +3,7 @@ extends CanvasLayer
 
 signal tutorial_completed
 
-const EXPLANATION := "To solve the case, investigate the manor, collect and review its evidence, and uncover what happened to Edmund. Finding the required clues advances the investigation through three days; advancing a day is not the same as solving the case. On Day 3, find the Brass Key and Financial Ledger to reach the final evidence and case resolution.\n\nThis lesson only explains your goal. Acknowledging it completes the tutorial, not the actual case."
+const EXPLANATION := "To solve the case, investigate the manor, collect and review its evidence, and uncover what happened to Edmund. Collect each day's required clues, then confirm Sleep at the Guest Room bed to advance through the investigation's three days. Advancing a day is not the same as solving the case. On Day 3, find the Brass Key and Financial Ledger to reach the final evidence and case resolution.\n\nThis lesson only explains your goal. Acknowledging it completes the tutorial, not the actual case."
 var _panel: PanelContainer
 var _message: Label
 var _acknowledge: Button

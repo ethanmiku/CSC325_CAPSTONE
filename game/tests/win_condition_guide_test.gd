@@ -22,8 +22,15 @@ func _ready() -> void:
 	WinConditionGuide.begin()
 	check(not WinConditionGuide.visible, "Completed instructions do not repeat")
 	# A case with all authored clues also remains under the gameplay system's ownership.
-	for clue in CaseProgression.CLUES:
-		EvidenceState.discover(clue)
+	for investigation_day in range(1, 4):
+		for clue in CaseProgression.CLUES:
+			if clue.available_from_day == investigation_day:
+				EvidenceState.discover(clue)
+		if investigation_day < 3:
+			DayProgression.requirements.refresh()
+			check(DayProgression.state.end_day(investigation_day), "The fixture advances only after production requirements are met")
+			await get_tree().process_frame
+	check(EvidenceState.discovered_count() == CaseProgression.CLUES.size(), "The fully investigated fixture includes all eight clues")
 	TutorialProgress.clear_step(&"win_condition")
 	TutorialProgress.clear_step(&"tutorial")
 	day = CaseProgression.current_day()
