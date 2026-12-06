@@ -1,9 +1,9 @@
 extends Node
-# Checks the start screen: centered title and buttons, account links and Settings.
+# Checks the start screen layout, game account linking, and Settings.
 #   godot --headless --path game res://tests/main_screen_test.tscn
 
-const SITE := "https://blackwood.mozzydash.com"
 const ORDER := ["New Game", "Continue", "Connect Account", "Manage API Keys", "Settings"]
+const APPROVAL_PATH := "/accounts/game-link/test/approve/"
 
 var _failures := 0
 
@@ -36,23 +36,15 @@ func _run() -> void:
 	var labels := buttons.map(func(b: Button) -> String: return b.text)
 	_check(labels == ORDER, "button order is %s" % [labels])
 
-	# The default backend config points the links at the account site. Manage API Keys
-	# is disabled until sign-in, but its link is still wired for when it is enabled.
-	var opened: Array[String] = []
-	screen.open_url = func(url: String) -> void: opened.append(url)
-	(screen.get_node("%ConnectAccount") as Button).pressed.emit()
-	(screen.get_node("%ManageApiKeys") as Button).pressed.emit()
-	_check(opened == [SITE + "/accounts/signup/", SITE + "/accounts/"], "account links opened %s" % [opened])
-
 	var settings: Button = screen.get_node("%Settings")
 	for locked in ["%NewGame", "%Continue", "%ManageApiKeys"]:
 		var button: Button = screen.get_node(locked)
-		_check(button.disabled and button.modulate.a < 1.0, "%s should be greyed out until sign-in" % button.text)
+		_check(button.disabled and button.modulate.a < 1.0, "%s should start greyed out" % button.text)
 	_check(not screen.get_node("%ConnectAccount").disabled, "Connect Account should be enabled")
 
-	# A teal hint above New Game says an account is needed to play.
+	# The account status uses the existing teal style above New Game.
 	var hint: Label = screen.get_node("%ConnectHint")
-	_check(hint.is_visible_in_tree() and hint.text == "CONNECT AN ACCOUNT TO PLAY", "the connect-account hint is missing")
+	_check(hint.is_visible_in_tree() and hint.text == "Not connected.", "the disconnected status is missing")
 	_check(hint.get_theme_color("font_color").is_equal_approx(Color(0.2, 0.678, 0.62)), "the hint should be teal")
 	var new_game_top: float = screen.get_node("%NewGame").global_position.y
 	_check(hint.get_global_rect().end.y <= new_game_top and new_game_top - hint.get_global_rect().end.y <= 24.0,
@@ -82,8 +74,68 @@ func _run() -> void:
 	_check(not overlay.is_open() and not get_tree().paused, "Close Settings should close the menu")
 	_check(not close_button.visible, "the overlay's button should hide again after closing")
 
+	_check_account_link(screen, hint)
+	# Enter a different scene with the same game token. Gameplay button routing is separate.
+	var token := GameAuth.access_token()
+	var scene_error := get_tree().change_scene_to_file("res://maps/dialogue_test/dialogue_test.tscn")
+	if scene_error != OK:
+		get_tree().quit(1)
+		return
+	await get_tree().scene_changed
+	_check(not token.is_empty() and GameAuth.access_token() == token, "the connection should survive leaving the title screen")
+	GameAuth.disconnect_account()
+
 	if _failures > 0:
 		get_tree().quit(1)
 		return
 	print("Main screen checks passed")
 	get_tree().quit(0)
+
+
+func _check_account_link(screen: Control, hint: Label) -> void:
+	var connect_button: Button = screen.get_node("%ConnectAccount")
+	var manage_keys: Button = screen.get_node("%ManageApiKeys")
+	var code: Label = screen.get_node("%ConfirmationCode")
+	var browser: LinkButton = screen.get_node("%OpenBrowser")
+	var opened: Array[String] = []
+	screen.open_url = func(url: String) -> int:
+		opened.append(url)
+		return ERR_CANT_OPEN if opened.size() == 1 else OK
+
+	# A rejected local configuration proves the button starts GameAuth without making a request.
+	var base_url := GameAuth.backend_url()
+	GameAuth._base_url = "http://invalid.example"
+	connect_button.pressed.emit()
+	_check(hint.text.begins_with("Configure an HTTPS backend URL"), "Connect Account did not start linking")
+	GameAuth._base_url = base_url
+	manage_keys.pressed.emit()
+	_check(opened.is_empty(), "Manage API Keys should wait for a linked account")
+
+	var link := {
+		"confirmation_code": "01234567", "approval_path": APPROVAL_PATH,
+		"poll_path": "/accounts/game-link/test/poll/", "poll_secret": "p".repeat(43),
+		"poll_interval_seconds": 5, "expires_in_seconds": 600,
+	}
+	_check(GameAuth._receive_link(link), "the test link should be accepted")
+	_check(code.is_visible_in_tree() and code.text == "01234567", "the pending state should show all eight code digits")
+	_check(manage_keys.disabled and connect_button.text == "Cancel", "the pending state should offer cancellation")
+	_check(browser.is_visible_in_tree() and hint.text.begins_with("Could not open the browser"), "the browser can be reopened after a failed launch")
+	browser.pressed.emit()
+	var approval_url := base_url + APPROVAL_PATH
+	_check(opened == [approval_url, approval_url], "the browser should open the specific approval URL")
+	_check(hint.text == GameAuth.APPROVAL_INSTRUCTIONS, "a successful browser retry should restore the instructions")
+	connect_button.pressed.emit()
+	_check(not GameAuth.is_connecting() and not code.visible and not browser.visible, "cancelling should clear the pending link")
+
+	_check(GameAuth._receive_link(link), "the second test link should be accepted")
+	var token := "t".repeat(43)
+	var token_response := {"access_token": token, "expires_in_seconds": 3600}
+	_check(GameAuth._receive_token(token_response), "the test token should be accepted")
+	_check(hint.text == "Account connected." and not code.visible and not browser.visible, "approval should clear the code and show connection status")
+	_check(not manage_keys.disabled and is_equal_approx(manage_keys.modulate.a, 1.0), "approval should enable Manage API Keys")
+	manage_keys.pressed.emit()
+	_check(opened.size() == 4 and opened.back() == base_url + "/accounts/", "Manage API Keys should open the account page")
+	_check(screen.get_node("%NewGame").disabled and screen.get_node("%Continue").disabled, "gameplay buttons still need their scene routing")
+	connect_button.pressed.emit()
+	_check(GameAuth.access_token().is_empty() and manage_keys.disabled and connect_button.text == "Connect Account", "disconnecting should reset the title screen")
+	_check(GameAuth._receive_token(token_response), "the token should be available for the scene transition check")

@@ -81,7 +81,7 @@ Google sign-in is left for later. It would mean adding `django-allauth` and Djan
 
 ## Game account linking
 
-1. **Connect account** in the Godot dialogue test scene sends `POST /accounts/game-link/`. A `201` response includes `confirmation_code`, `approval_path`, `poll_path`, `poll_secret`, `poll_interval_seconds`, and `expires_in_seconds`.
+1. **Connect Account** on the Godot title screen or **Connect account** in the dialogue test scene sends `POST /accounts/game-link/`. A `201` response includes `confirmation_code`, `approval_path`, `poll_path`, `poll_secret`, `poll_interval_seconds`, and `expires_in_seconds`.
 2. Godot displays the eight-digit code and opens `approval_path` on the backend. Login and signup preserve that approval path as their return destination, including when a player switches between the two forms. The signed-in player types the code from Godot and selects **Approve**. This POST requires CSRF protection and a matching code for that specific link. After approval, Django redirects to `/accounts/` with a confirmation message so the player can save a key before returning to Godot.
 3. Godot sends a JSON body with `poll_secret` to `poll_path` every five seconds while waiting. It receives `202 pending` until the player approves, then one `200 approved` response with `access_token` and `expires_in_seconds`. A repeated redemption returns `409 already_redeemed`. An expired or locked link returns `410 link_unavailable`, so the player starts a new link.
 

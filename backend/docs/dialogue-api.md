@@ -93,7 +93,7 @@ MongoDB profile, and remove any game interactions that use its ID.
 - Godot calls Django only. The Claude API key stays on the backend.
 
 Use a reachable HTTPS backend URL on Android. The loopback default points to the
-device running Godot. The dialogue test scene is the current Godot entry point.
+device running Godot. The title screen supports account linking. The dialogue test scene is the current place to try live interviews.
 
 ### Claude configuration
 

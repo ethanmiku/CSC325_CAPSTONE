@@ -9,6 +9,7 @@ const LOOPBACK_URL := "^http://(127\\.0\\.0\\.1|localhost)(:[0-9]+)?(/[^?#]*)?$"
 const CREDENTIAL_LENGTH := 43
 const CONFIG_PATH := "res://config/backend.json"
 const BASE_URL_ENV := "BLACKWOOD_BACKEND_URL"
+const APPROVAL_INSTRUCTIONS := "Enter this code in the browser."
 
 enum RequestStage { IDLE, STARTING, POLLING }
 
@@ -75,10 +76,14 @@ func start_link() -> void:
 		_set_status("Starting account connection…")
 
 
-func open_approval_page() -> void:
+func open_approval_page(opener: Callable = Callable()) -> void:
 	if not _approval_path.is_empty():
-		if OS.shell_open(backend_url() + _approval_path) != OK:
+		var url := backend_url() + _approval_path
+		var error: int = opener.call(url) if opener.is_valid() else OS.shell_open(url)
+		if error != OK:
 			_set_status("Could not open the browser. Select Open browser to try again.")
+		elif status_message != APPROVAL_INSTRUCTIONS:
+			_set_status(APPROVAL_INSTRUCTIONS)
 
 
 func disconnect_account() -> void:
@@ -160,7 +165,7 @@ func _receive_link(data: Dictionary) -> bool:
 	_poll_interval_ms = int(interval * 1000)
 	_next_poll_ms = now + _poll_interval_ms
 	_link_expires_ms = now + int(lifetime * 1000)
-	_set_status("Enter this code in the browser.")
+	_set_status(APPROVAL_INSTRUCTIONS)
 	approval_ready.emit()
 	return true
 
