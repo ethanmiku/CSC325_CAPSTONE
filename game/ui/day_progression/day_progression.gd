@@ -68,6 +68,9 @@ func _ready() -> void:
     var bed_sleep := preload("res://progression/bed_sleep.gd").new()
     bed_sleep.name = "BedSleep"
     add_child(bed_sleep)
+    var story_events := preload("res://progression/story_events.gd").new()
+    story_events.name = "StoryEvents"
+    add_child(story_events)
 
 
 func style_caption(label: Label, font: Font, point_size: int) -> void:
