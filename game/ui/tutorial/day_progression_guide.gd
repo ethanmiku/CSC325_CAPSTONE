@@ -12,7 +12,7 @@ var _route_marker
 var _panel: PanelContainer
 var _scene_links: Dictionary = {}
 const GUEST_ROOM := "res://maps/guest_room/guest_room.tscn"
-const TIRED := "You're feeling tired after today's investigation. Today's required clues are collected. "
+const TIRED := "You're feeling tired. Sleep to begin the next investigation day and discover new clues. "
 
 
 func _ready() -> void:
@@ -117,17 +117,16 @@ func _update_route() -> void:
 		var bed := room.get_node("Entities/BD/Body/Shape") as CollisionShape2D
 		_route_marker.target_position = bed.global_position
 		_route_marker.bed_target = true
-		_message.text = TIRED + "You reached the Guest Room bed. Select Sleep and confirm to start the next day. Choose Keep investigating to cancel."
+		_message.text = TIRED + "Select Sleep at the Guest Room bed and confirm, or choose Keep investigating to stay on this day."
 	else:
 		var door := _next_door(room)
 		_route_marker.visible = not blocked and door != null
 		if door != null:
 			_route_marker.target_position = door.global_position + door.trigger_size * 0.5
 			_route_marker.bed_target = false
-			var next_room := door.target_scene.get_file().get_basename().replace("_", " ").capitalize()
-			_message.text = TIRED + "Follow the gold arrow to the Guest Room bed, then select Sleep and confirm. Next: %s." % next_room
+			_message.text = TIRED + "Follow the gold arrow to your bed in the Guest Room."
 		else:
-			_message.text = TIRED + "Go to the ground-floor Guest Room bed, then select Sleep and confirm to begin the next day."
+			_message.text = TIRED + "Go to your bed in the ground-floor Guest Room to rest."
 
 func _next_door(room: Room) -> Door:
 	var best: Door
