@@ -60,6 +60,7 @@ func _advance_line() -> void:
 	_beat += 1
 	_line = 0
 	if _beat == BEATS.size():
+		SaveGame.begin_investigation()
 		RoomTransition.go_to(MAIN_HALL, "start")
 		return
 

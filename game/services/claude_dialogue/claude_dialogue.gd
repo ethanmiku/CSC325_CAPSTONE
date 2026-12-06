@@ -22,6 +22,15 @@ func _ready() -> void:
 	_http.timeout = 60.0
 	add_child(_http)
 
+func get_playthrough_id() -> String:
+	return _game_session_id
+
+func start_new_playthrough() -> void:
+	_game_session_id = _generate_session_id()
+
+func restore_playthrough_id(playthrough_id: String) -> void:
+	_game_session_id = playthrough_id
+
 func is_pending() -> bool:
 	return _pending
 

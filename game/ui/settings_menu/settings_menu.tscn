@@ -157,6 +157,56 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 text = "Restore Defaults"
 
+[node name="SaveGameButton" type="Button" parent="Scroll/Center/Panel/Contents"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 44)
+text = "Save Game"
+
+[node name="SaveConfirmation" type="PanelContainer" parent="Scroll/Center/Panel/Contents"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"SettingsSection"
+
+[node name="Prompt" type="VBoxContainer" parent="Scroll/Center/Panel/Contents/SaveConfirmation"]
+layout_mode = 2
+
+[node name="Question" type="Label" parent="Scroll/Center/Panel/Contents/SaveConfirmation/Prompt"]
+layout_mode = 2
+text = "Would you like to save your game?"
+autowrap_mode = 2
+
+[node name="Actions" type="HBoxContainer" parent="Scroll/Center/Panel/Contents/SaveConfirmation/Prompt"]
+layout_mode = 2
+
+[node name="ConfirmSave" type="Button" parent="Scroll/Center/Panel/Contents/SaveConfirmation/Prompt/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Yes"
+
+[node name="CancelSave" type="Button" parent="Scroll/Center/Panel/Contents/SaveConfirmation/Prompt/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "No"
+
+[node name="SaveFeedback" type="Label" parent="Scroll/Center/Panel/Contents"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+autowrap_mode = 2
+
+[node name="LogOutButton" type="Button" parent="Scroll/Center/Panel/Contents"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 44)
+disabled = true
+text = "Log Out"
+
 [node name="TestSFXPlayer" type="AudioStreamPlayer" parent="." unique_id=1308648744]
 stream = ExtResource("2_kvsec")
 bus = &"SFX"
