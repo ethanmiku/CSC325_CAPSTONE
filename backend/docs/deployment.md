@@ -109,8 +109,3 @@ including the image build and registry push. A read-only request to
 `https://blackwood.mozzydash.com/api/health/` returned HTTP 200 and
 `{"status":"ok"}`. This does not verify the deployed image revision, database
 connectivity, or live NPC dialogue.
-
-The README also now distinguishes the recommendation to update PRs with `main`
-from the ruleset's actual enforcement, clarifies job timeouts, and provides
-PowerShell and Bash commands for running all game test scenes. These are
-documentation corrections; no workflow or runtime behavior changed.

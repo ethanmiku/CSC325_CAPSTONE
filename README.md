@@ -136,8 +136,7 @@ the ruleset too. The job has read-only repository permissions. Its timeout is te
 minutes for pushes and PRs and thirty minutes for the manual live evaluation.
 
 Game-Test runs alongside it with read-only repository permissions and a ten-minute
-timeout. It is skipped for manual workflow runs; the thirty-minute manual evaluation
-timeout applies only to Build-Test-Deploy.
+timeout. It is skipped for manual workflow runs.
 
 | Stage | Behavior |
 | --- | --- |
@@ -187,7 +186,7 @@ For the game, install Godot 4.7.2 and run from the repository root:
 godot --headless --path game --import
 ```
 
-Then run every test scene, as CI does. From PowerShell:
+Then run every test scene. From PowerShell:
 
 ```powershell
 Get-ChildItem game/tests/*_test.tscn | ForEach-Object {
@@ -295,8 +294,8 @@ The ruleset includes the following protections:
 1. **Require pull requests:** All changes to `main` must go through a pull request rather than a direct push.
 2. **Required approvals:** At least **1 approval** from an eligible teammate is required before merging.
 3. **Dismiss stale approvals:** New commits pushed to a pull request dismiss previous approvals.
-4. **Required status checks:** GitHub Actions checks must pass before merging. The intended required checks are `Build-Test-Deploy` and `Game-Test`.
-5. **Branch synchronization (team recommendation):** Update pull requests with `main` before merging. The current ruleset does not enforce this; strict required status checks are disabled.
+4. **Required status checks:** GitHub Actions checks must pass before merging. The required checks are `Build-Test-Deploy` and `Game-Test`.
+5. **Branch synchronization (team recommendation):** Update pull requests with `main` before merging. The current ruleset does not enforce this.
 6. **Block force pushes:** Force pushes to `main` are prohibited.
 7. **Restrict deletions:** The protected branch cannot be deleted by users without bypass permission.
 8. **Bypass permissions:** No bypass exceptions should be configured.
@@ -358,10 +357,6 @@ After obtaining repository write access, a teammate can:
 **Verification on December 5, 2026:** all three jobs passed in
 [the main-branch workflow for commit 217b934](https://github.com/ethanmiku/CSC325_CAPSTONE/actions/runs/47588744257),
 including Backend-Image's build and push to GitHub Container Registry.
-The hosted [health endpoint](https://blackwood.mozzydash.com/api/health/) returned
-HTTP `200` with `{"status":"ok"}`. This verifies that the API is reachable;
-it does not establish that the latest image is running, MongoDB is healthy, or a
-complete NPC conversation succeeds. Those require separate integration checks.
 
 ## AI-use statement
 
@@ -398,5 +393,4 @@ teammate made the changes on the `backend-hosting` branch. Claude Code then revi
 branch: it built the image and ran it against a temporary MongoDB with Cloudflare
 mode on. Migrations ran, the health check passed, plain HTTP was redirected to
 HTTPS and an unknown host name was rejected. The backend is reachable at
-[https://blackwood.mozzydash.com](https://blackwood.mozzydash.com); see the dated
-health and CI verification above for the checks performed.
+[https://blackwood.mozzydash.com](https://blackwood.mozzydash.com).
