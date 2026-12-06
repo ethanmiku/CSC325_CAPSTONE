@@ -41,6 +41,9 @@ func _ready() -> void:
 	if rooms.has("kitchen") or rooms.size() > 1:
 		await _check_no_drift("kitchen" if rooms.has("kitchen") else rooms[0])
 
+	# Release any door clip still playing before the headless mixer shuts down.
+	GameAudio.end_investigation()
+	await get_tree().create_timer(0.15).timeout
 	print("RESULT passes=%d failures=%d" % [_passes, _failures])
 	get_tree().quit(1 if _failures else 0)
 

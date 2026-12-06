@@ -57,6 +57,7 @@ func investigate() -> bool:
 	# Discovery listeners may immediately remove the world object.
 	var evidence := selected.evidence
 	if evidence != null and EvidenceState.discover(evidence) and is_instance_valid(_player):
+		GameAudio.play_evidence_discovery()
 		clue_found.emit(_player)
 	return true
 
