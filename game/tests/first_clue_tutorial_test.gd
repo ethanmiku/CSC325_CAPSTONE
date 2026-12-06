@@ -76,6 +76,8 @@ func _ready() -> void:
 			"Revisiting preserves first-time circle visibility without restoring the collected watch"):
 		return
 	print("PASS: discover, collect, review, acknowledge, and first-time clue circles")
+	GameAudio.end_investigation()
+	await get_tree().create_timer(0.15).timeout
 	get_tree().quit()
 
 
