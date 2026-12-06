@@ -41,6 +41,10 @@ func _ready() -> void:
 		_fit_camera()
 		_camera.reset_smoothing()
 	_setup_evidence_interaction(settings_overlay.get_node("SettingsButton") as Control)
+	var location := preload("res://ui/current_location/current_location.gd").new()
+	location.name = "CurrentLocationDisplay"
+	location.room = self
+	add_child(location)
 
 func _setup_evidence_interaction(settings_button: Control) -> void:
 	var button := get_node_or_null("InteractionButton") as InteractionButton
