@@ -14,6 +14,7 @@ enum Step { FIND, OPEN_JOURNAL, REVIEW, COMPLETE }
 @onready var _prompt: Label = $Tutorial/Prompt/Margin/Label
 
 var _clue_markers
+var _callouts
 var _opened_with_hints := false
 var _display: EvidenceDisplay
 var _journal: EvidenceJournal
@@ -34,12 +35,15 @@ func _ready() -> void:
 	add_child(_clue_markers)
 	_display = $EvidenceDisplay
 	_journal = _display.journal
-	_journal_hints = [
-		_add_callout_after(_journal.found_label, "Clues you collect appear here. Select the Broken Pocket Watch to review it."),
-		_add_callout_after(_journal.missing_label, "These clues are still undiscovered. Keep exploring to find them."),
-	]
-
-	_detail_hint = _add_callout_after(_journal.detail_description, "Clue details record what you observed. The damage suggests a possible struggle before Edmund died. Use Back to clues to review another entry.")
+	_callouts = preload("res://ui/tutorial/journal_callouts.gd").new()
+	_callouts.journal = _journal
+	_journal.add_child(_callouts)
+	_journal_hints.assign([_callouts.found_hint, _callouts.missing_hint])
+	_journal_hints[1].get_child(0).text = "These clues are still undiscovered. Keep exploring to find them."
+	_detail_hint = _callouts.detail_hint
+	_journal_hints[0].get_child(0).text = "Clues you collect appear here. Select the Broken Pocket Watch to review it."
+	_detail_hint.get_child(0).text = "Clue details record what you observed. The damage suggests a possible struggle before Edmund died. Select Continue investigating to acknowledge this explanation."
+	_callouts.clue_id = WATCH.evidence_id
 	_continue = Button.new()
 	_continue.text = "Continue investigating"
 	_continue.pressed.connect(_complete_review)
@@ -52,7 +56,8 @@ func _ready() -> void:
 	_journal.panel.visibility_changed.connect(_on_journal_visibility_changed)
 
 	if EvidenceState.is_discovered(WATCH.evidence_id):
-		_step = Step.OPEN_JOURNAL
+		TutorialProgress.record_clue_discovery(WATCH.evidence_id)
+		_step = Step.COMPLETE if TutorialProgress.has_acknowledged_clue(WATCH.evidence_id) else Step.OPEN_JOURNAL
 	_update_prompt()
 
 
@@ -70,6 +75,7 @@ func _on_evidence_discovered(evidence: EvidenceData) -> void:
 	_journal.show()
 	if _step != Step.FIND or evidence.evidence_id != WATCH.evidence_id:
 		return
+	TutorialProgress.record_clue_discovery(evidence.evidence_id)
 	_step = Step.OPEN_JOURNAL
 	_watch.queue_redraw()
 	_update_prompt()
@@ -95,6 +101,8 @@ func _on_clue_reviewed(clue: EvidenceData) -> void:
 func _complete_review() -> void:
 	if _step != Step.REVIEW or not _continue.is_visible_in_tree():
 		return
+	if not TutorialProgress.acknowledge_clue(WATCH.evidence_id):
+		return
 	_step = Step.COMPLETE
 	_detail_hint.hide()
 	_continue.hide()
@@ -112,30 +120,6 @@ func _update_prompt() -> void:
 
 
 
-
-
-func _add_callout_after(anchor: Control, message: String) -> PanelContainer:
-	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("392b22")
-	style.border_color = GOLD
-	style.border_width_left = 2
-	style.content_margin_left = 8
-	style.content_margin_right = 8
-	style.content_margin_top = 5
-	style.content_margin_bottom = 5
-	panel.add_theme_stylebox_override("panel", style)
-
-	var label := Label.new()
-	label.text = message
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_color_override("font_color", GOLD)
-	label.add_theme_font_size_override("font_size", 14)
-	panel.add_child(label)
-	var container := anchor.get_parent()
-	container.add_child(panel)
-	container.move_child(panel, anchor.get_index() + 1)
-	return panel
 
 
 func _hints_available() -> bool:
