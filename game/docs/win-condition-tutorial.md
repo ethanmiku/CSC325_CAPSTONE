@@ -11,3 +11,9 @@ The final-evidence objective follows the existing story-conclusion integration c
 Run res://tests/win_condition_guide_test.tscn headlessly. It checks acknowledgment, message, shared completion, non-repetition, reset, and unchanged case state both before and after collecting all authored clues. Manually review both study clues, collect the remaining Day 1 clue, confirm Sleep at the ground-floor Guest Room bed and wait for the day explanation, acknowledge the final lesson, and verify normal investigation continues.
 
 The US-13 dependency now incorporates codex/user-story-1-sleep. Collecting clues unlocks sleep instead of advancing automatically. Evidence clearing and a coordinated New Game reset are distinct; this tutorial does not reset gameplay days.
+
+## Replay the final lesson during testing
+
+Tutorial completion is stored outside Git, so restarting with F6 does not clear it. To replay only US-14 safely: stop the running game; use Godot's Project > Open User Data Folder and back up tutorial_progress.cfg. In that file's completed_steps list remove only &"win_condition" and &"tutorial", preserving other entries and preferences. For example, [&"investigation_intro", &"day_progression", &"win_condition", &"tutorial"] becomes [&"investigation_intro", &"day_progression"]. Do not delete the user-data folder, game saves, or account data. Restart the first-clue scene with F6, collect Day 1 requirements, confirm Sleep, and wait for the day explanation. The win-condition lesson can now appear again. This changes only tutorial test completion flags; it is not a gameplay New Game/reset implementation.
+
+The sleep gameplay dependency (#95) is now merged into main. This branch inherits the current baseline through #84, #85, and #93. Main's F5 entry opens the account/menu shell; New Game and Continue routing remains separate work, so use the documented F6 scene for tutorial checks.
