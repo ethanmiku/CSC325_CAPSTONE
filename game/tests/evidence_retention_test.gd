@@ -90,9 +90,9 @@ func _inspect(clue: EvidenceObject) -> void:
 		return
 	await _click(button)
 	var display: EvidenceDisplay = room.get_node("EvidenceDisplay")
-	if _check(display.modal.visible and display.title_label.text == clue.evidence.evidence_name,
-			"The discovery result shows %s" % clue.evidence.evidence_name):
-		await _click(display.close_button)
+	_check(display.clue_notice.is_visible_in_tree() and display.clue_notice.text == "New Clue Found!"
+			and not display.interactor.is_display_open and EvidenceState.is_discovered(clue.evidence.evidence_id),
+			"Collecting %s shows the notice while leaving movement available" % clue.evidence.evidence_name)
 
 
 func _check_journal(expected: Array[Dictionary]) -> void:

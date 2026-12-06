@@ -50,7 +50,7 @@ Git ignores the MP3 and its `.mp3.import` sidecar while redistribution permissio
 
 - **John, New Game.** The current development launch into Main Hall starts music automatically. With a main menu as the startup scene, leave the tutorial and intro quiet. The existing intro arms investigation audio as it transitions into Main Hall.
 - **John, Continue.** After the save loader successfully changes to the restored room, call `GameAudio.begin_investigation()`. A failed Continue leaves the menu quiet. Changing from an investigation room to a menu scene stops the audio. If the menu stays in the current room, call `GameAudio.end_investigation()` when returning to it.
-- **Day progression.** The opening cutscene calls `GameAudio.play_new_day(1)` when it presents the Day 1 title. This branch has a day readout but no finalized Day 2 or 3 progression. Call `GameAudio.play_new_day(day)` from the future progression code once its title is first shown for a genuine new day. Keep this call out of label refresh, room initialization, and Continue. If a later day uses a separate cutscene scene, preserve the investigation's music session across it.
+- **Day progression.** The opening cutscene calls `GameAudio.play_new_day(1)` when it presents the Day 1 title. The case now advances when the current day's required clues are collected. That path updates the HUD. Once the later-day title sequence is integrated, call `GameAudio.play_new_day(day)` when it first shows the genuine title. Keep this call out of label refresh, room initialization, and Continue. If a later day uses a separate cutscene scene, preserve the investigation's music session across it.
 
 ## Test
 
@@ -67,3 +67,9 @@ For the new effects, run `godot --headless --path game res://tests/investigation
 3. **Evidence cue.** Open `res://maps/evidence_demo/evidence_demo.tscn` and press **F6**. Use **!** on the highlighted demo clue. Dismiss the result, investigate the same object again, and open **CLUES**. Only the first discovery should chime. The scene provides its own clues.
 4. **Day cue.** Open `res://maps/story_intro/story_intro.tscn` and press **F6**. Use **Continue** until **Day 1 — The Murder** appears. Listen for one chime at the title. This uses the scripted opening title and requires no evidence or sleep progression. The isolated test also exercises the Day 2 and Day 3 hooks.
 5. **Footstep mixer.** Try a low **SFX Volume** setting on wood and then in snow. Turn off **Enable Sound Effects**, close Settings, and walk again. Both surfaces should be quiet while horror music keeps playing at its current level. Re-enable SFX to check that the previous SFX volume applies again. **Master Volume** changes both music and effects.
+
+### Test the placed Day 1 clues
+
+Run the project with **F5** to start at Main Hall, then go up the central staircase. Enter the **Grand Study** through the rightmost door on the north wall of Upstairs Hallway. Look for the **Broken Pocket Watch** just right of the executive chair and the **Bloodstained Letter Opener** near the fireplace. For the **Medicine Vial**, take the door at the far left of Upstairs Hallway into the **Master Bedroom**, then use the east door to reach the **Attached Bathroom**. The vial is by the cabinet.
+
+Face each sparkling object and press **!**. Each new pickup plays one chime and shows the non-blocking **New Clue Found!** notice. Opening **CLUES** or returning to an already collected clue should be silent. The production `case_evidence_test.tscn` covers the chime on the actual placed clues.

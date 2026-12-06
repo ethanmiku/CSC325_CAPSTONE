@@ -24,6 +24,18 @@ extends Control
 const GOLD = Color("f0c75e")
 const BODY_FONT_SIZE := 16
 const BADGE_SIZE := 24.0
+const FIVE_PIXELS := [
+	"########.",
+	"########.",
+	"##.......",
+	"##.......",
+	"#######..",
+	"########.",
+	"......##.",
+	"##....##.",
+	".#######.",
+	"..#####..",
+]
 
 var _reviewed_entry: Button
 
@@ -33,12 +45,39 @@ func _ready() -> void:
 	var journal_theme := theme.duplicate() as Theme
 	var journal_font := theme.default_font.duplicate() as FontFile
 	journal_font.oversampling = 2.0
-	journal_theme.default_font = journal_font
+	journal_theme.default_font = _font_with_clear_five(journal_font)
 	theme = journal_theme
 	back_button.pressed.connect(_back_to_entries)
 	EvidenceState.evidence_discovered.connect(_on_evidence_collected)
 	EvidenceState.discoveries_reset.connect(_on_discoveries_reset)
 	refresh()
+
+
+func _font_with_clear_five(pixel_font: FontFile) -> FontFile:
+	# Pixelify Sans draws a rounded 5 that resembles S at HUD sizes.
+	var five := FontFile.new()
+	five.fixed_size = BODY_FONT_SIZE
+	five.fixed_size_scale_mode = TextServer.FIXED_SIZE_SCALE_ENABLED
+	five.allow_system_fallback = false
+	five.fallbacks = [pixel_font]
+	var glyph_size := Vector2i(FIVE_PIXELS[0].length(), FIVE_PIXELS.size())
+	var bitmap := Image.create_empty(glyph_size.x, glyph_size.y, false, Image.FORMAT_RGBA8)
+	for y in glyph_size.y:
+		for x in glyph_size.x:
+			if FIVE_PIXELS[y][x] == "#":
+				bitmap.set_pixel(x, y, Color.WHITE)
+	var cache_size := Vector2i(BODY_FONT_SIZE, 0)
+	var glyph_index := "5".unicode_at(0)
+	var advance := pixel_font.get_string_size("5", HORIZONTAL_ALIGNMENT_LEFT, -1, BODY_FONT_SIZE).x
+	five.set_texture_image(0, cache_size, 0, bitmap)
+	five.set_glyph_texture_idx(0, cache_size, glyph_index, 0)
+	five.set_glyph_uv_rect(0, cache_size, glyph_index, Rect2(Vector2.ZERO, Vector2(glyph_size)))
+	five.set_glyph_size(0, cache_size, glyph_index, Vector2(glyph_size))
+	five.set_glyph_offset(0, cache_size, glyph_index, Vector2(0, -glyph_size.y))
+	five.set_glyph_advance(0, BODY_FONT_SIZE, glyph_index, Vector2(advance, 0))
+	five.set_cache_ascent(0, BODY_FONT_SIZE, pixel_font.get_ascent(BODY_FONT_SIZE))
+	five.set_cache_descent(0, BODY_FONT_SIZE, pixel_font.get_descent(BODY_FONT_SIZE))
+	return five
 
 
 func set_open(value: bool) -> void:

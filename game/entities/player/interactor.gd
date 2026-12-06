@@ -2,7 +2,7 @@ class_name EvidenceInteractor
 extends Node
 ## Completes an investigation on the evidence object selected by the player's ray.
 
-signal investigation_completed(title: String, description: String, already_discovered: bool)
+signal clue_found(player: CharacterBody2D)
 signal display_open_changed(is_open: bool)
 
 @export var show_unavailable_button := false
@@ -54,22 +54,11 @@ func investigate() -> bool:
 	var selected := _evidence_target(true)
 	if selected == null:
 		return false
-	# Signal listeners may immediately remove the world object. Keep the resource
-	# and display text before notifying listeners, and don't read the node again.
+	# Discovery listeners may immediately remove the world object.
 	var evidence := selected.evidence
-	var title := selected.object_name
-	var description := "No useful evidence was found."
-	if evidence != null:
-		title = evidence.evidence_name
-		description = evidence.description
-	var already_discovered := false
-	_set_display_open(true)
-	if evidence != null:
-		var state := get_node("/root/EvidenceState")
-		already_discovered = not state.discover(evidence)
-		if not already_discovered:
-			GameAudio.play_evidence_discovery()
-	investigation_completed.emit(title, description, already_discovered)
+	if evidence != null and EvidenceState.discover(evidence) and is_instance_valid(_player):
+		GameAudio.play_evidence_discovery()
+		clue_found.emit(_player)
 	return true
 
 
@@ -77,7 +66,7 @@ func dismiss() -> void:
 	_set_display_open(false)
 
 
-## Acquires the same display lock for the journal without selecting a clue.
+## Acquires the display lock for the journal.
 func try_open_display() -> bool:
 	if not _can_use_controls():
 		return false

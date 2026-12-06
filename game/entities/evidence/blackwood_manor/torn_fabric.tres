@@ -6,4 +6,6 @@
 script = ExtResource("1")
 evidence_id = &"blackwood_torn_fabric"
 evidence_name = "Torn Fabric"
+location = "Clara's Bedroom, beside the dressing screen"
+available_from_day = 2
 description = "A small piece of lavender fabric caught against a rough surface. Its color resembles the clothing worn by Clara."

@@ -101,24 +101,22 @@ func _test_discovery_and_journal() -> void:
 	_check(EvidenceState.get_discovered().is_empty(), "Failed discovery adds nothing")
 	await _select(scenario, 1)
 	await _click(action_button)
-	_check(display.description_label.text == "No useful evidence was found.", "Empty objects reuse the US-19 result")
+	_check(not display.clue_notice.visible, "Empty objects do not show a new clue notice")
 	_check(EvidenceState.get_discovered().is_empty(), "Empty objects add nothing")
-	await _click(display.close_button)
 	await _select(scenario, 0)
 	await _click(action_button)
 	_check(EvidenceState.discovered_count() == 1, "The shared ! button collects immediately on completed discovery")
 	_check(tab.text == "CLUES  1 / 8", "Closed tab updates immediately after collection")
-	_check(display.title_label.text == "Torn Note", "The original discovery result still appears")
-	_check(tab.disabled, "Journal cannot replace an open discovery result")
-	await _click(display.close_button)
+	_check(display.clue_notice.visible and not tab.disabled, "A discovery notice leaves the journal available")
+	await _click(tab)
+	_check(journal.panel.visible and not display.clue_notice.visible, "Opening the journal clears the notice")
+	await _click(tab)
 	await _click(action_button)
-	_check(display.status_label.text == "Already discovered", "Repeat investigations retain US-19 feedback")
+	_check(not display.clue_notice.visible, "Repeat investigations do not show a new clue notice")
 	_check(EvidenceState.get_discovered().size() == 1, "Repeat interactions create no duplicate")
-	await _click(display.close_button)
 	await _select(scenario, 4)
 	await _click(action_button)
 	_check(EvidenceState.discovered_count() == 2, "Collecting another clue retains the first")
-	await _click(display.close_button)
 	for viewport_size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390)]:
 		get_tree().root.size = viewport_size
 		await _click(tab)
@@ -171,7 +169,6 @@ func _test_discovery_and_journal() -> void:
 	await _click(tab)
 	await _click(action_button)
 	_check(EvidenceState.discovered_count() == 1, "Discovery still works after closing and resetting the journal")
-	await _click(display.close_button)
 	await _select(scenario, 3)
 	var reset_button: Button = demo.get_node("DemoControls/Margin/Content/Status/ResetButton")
 	await _click(reset_button)
@@ -191,10 +188,17 @@ func _test_room_hud() -> void:
 	var display: EvidenceDisplay = room.get_node("EvidenceDisplay")
 	var journal := display.journal
 	var settings: Button = room.get_node("SettingsOverlay/SettingsButton")
+	var journal_font := journal.tab_button.get_theme_font("font")
 	_check(
-		journal.tab_button.get_theme_font("font").get_font_name() == settings.get_theme_font("font").get_font_name(),
-		"CLUES uses the same font family as Settings",
+		journal_font.fallbacks.size() == 1
+			and journal_font.fallbacks[0].get_font_name() == settings.get_theme_font("font").get_font_name(),
+		"CLUES uses the Settings font for the rest of the text",
 	)
+	var count_digit := TextLine.new()
+	count_digit.add_string("5", journal_font, journal.tab_button.get_theme_font_size("font_size"))
+	var glyphs := TextServerManager.get_primary_interface().shaped_text_get_glyphs(count_digit.get_rid())
+	_check(glyphs.size() == 1 and glyphs[0]["font_rid"] == journal_font.get_rids()[0],
+		"The CLUES count uses the clearer 5 glyph")
 	var original_size := get_tree().root.size
 	for viewport_size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390)]:
 		get_tree().root.size = viewport_size

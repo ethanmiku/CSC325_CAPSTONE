@@ -26,7 +26,10 @@
 [ext_resource type="Texture2D" path="res://shared_assets/furniture/seating/loveseat_w_clara.png" id="24_loveseat_w_clara"]
 [ext_resource type="Texture2D" path="res://shared_assets/decorations/lighting/candlestick.png" id="25_candlestick"]
 [ext_resource type="Texture2D" path="res://shared_assets/decorations/objects/vase_flowers.png" id="26_vase_flowers"]
-[ext_resource type="Texture2D" path="res://shared_assets/decorations/lighting/chandelier_small.png" id="27_chandelier_small"]
+[ext_resource type="Texture2D" path="res://shared_assets/decorations/evidence/clue_008_torn_fabric.png" id="27_clue_008_torn_fabric"]
+[ext_resource type="Resource" path="res://entities/evidence/blackwood_manor/torn_fabric.tres" id="28_torn_fabric"]
+[ext_resource type="PackedScene" path="res://entities/evidence/case_clue.tscn" id="29_case_clue"]
+[ext_resource type="Texture2D" path="res://shared_assets/decorations/lighting/chandelier_small.png" id="30_chandelier_small"]
 
 [sub_resource type="TileSetAtlasSource" id="Atlas_room"]
 texture = ExtResource("2_clara_bedroom_tileset")
@@ -68,6 +71,9 @@ size = Vector2(48, 16)
 
 [sub_resource type="RectangleShape2D" id="Rect_32x32"]
 size = Vector2(32, 32)
+
+[sub_resource type="RectangleShape2D" id="Rect_14x14"]
+size = Vector2(14, 14)
 
 [sub_resource type="RectangleShape2D" id="Rect_112x32"]
 size = Vector2(112, 32)
@@ -344,6 +350,16 @@ position = Vector2(8, -28)
 texture = ExtResource("26_vase_flowers")
 centered = false
 
+[node name="Clue_torn_fabric" parent="Entities" instance=ExtResource("29_case_clue")]
+position = Vector2(23, 196)
+evidence = ExtResource("28_torn_fabric")
+collision_shape = SubResource("Rect_14x14")
+
+[node name="ClueArt" type="Sprite2D" parent="Entities/Clue_torn_fabric"]
+position = Vector2(0, 0)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("27_clue_008_torn_fabric")
+
 [node name="Player" parent="Entities" instance=ExtResource("3_player")]
 position = Vector2(120, 79)
 speed = 80
@@ -353,7 +369,7 @@ z_index = 20
 
 [node name="C1" type="Sprite2D" parent="Overhead"]
 position = Vector2(112, 92)
-texture = ExtResource("27_chandelier_small")
+texture = ExtResource("30_chandelier_small")
 centered = false
 
 [node name="Walls" type="StaticBody2D" parent="."]
