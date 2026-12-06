@@ -9,8 +9,9 @@ const ACCOUNT_PATH := "/accounts/"
 var open_url: Callable = func(url: String) -> void: OS.shell_open(url)
 
 func _ready() -> void:
-	for button in [%NewGame, %Continue, %Settings]:
+	for button in [%NewGame, %Continue]:
 		button.pressed.connect(func(): menu_requested.emit(button.text))
+	%Settings.pressed.connect($SettingsOverlay.open_settings)
 	%ConnectAccount.pressed.connect(func(): open_url.call(account_url(SIGNUP_PATH)))
 	%ManageApiKeys.pressed.connect(func(): open_url.call(account_url(ACCOUNT_PATH)))
 

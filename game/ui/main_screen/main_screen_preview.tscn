@@ -1,8 +1,9 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 [ext_resource type="PackedScene" path="res://ui/main_screen/background.tscn" id="background"]
 [ext_resource type="PackedScene" path="res://ui/main_screen/title.tscn" id="title"]
 [ext_resource type="PackedScene" path="res://shared_assets/ui/menu_button.tscn" id="menu_button"]
 [ext_resource type="Script" path="res://ui/main_screen/preview.gd" id="script"]
+[ext_resource type="PackedScene" path="res://ui/settings_menu/settings_overlay.tscn" id="settings_overlay"]
 
 [node name="MainScreenPreview" type="Control"]
 layout_mode = 3
@@ -64,7 +65,8 @@ text = "Manage API Keys"
 
 [node name="Settings" parent="Center/Column/Buttons" instance=ExtResource("menu_button")]
 unique_name_in_owner = true
-modulate = Color(1, 1, 1, 0.45)
 layout_mode = 2
-disabled = true
 text = "Settings"
+
+[node name="SettingsOverlay" parent="." instance=ExtResource("settings_overlay")]
+show_button_when_closed = false
