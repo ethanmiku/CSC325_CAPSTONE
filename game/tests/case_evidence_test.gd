@@ -37,13 +37,17 @@ func _play_case() -> bool:
 	for index in DAY_ONE.size():
 		if not await _collect(DAY_ONE[index]):
 			return false
-		_check_day(1 if index < DAY_ONE.size() - 1 else 2)
+		_check_day(1)
+	await _sleep_to_next_day()
+	_check_day(2)
 
 	await _check_locked(KEY)
 	for index in DAY_TWO.size():
 		if not await _collect(DAY_TWO[index]):
 			return false
-		_check_day(2 if index < DAY_TWO.size() - 1 else 3)
+		_check_day(2)
+	await _sleep_to_next_day()
+	_check_day(3)
 
 	await _check_locked(LEDGER)
 	var collected_watch := await _approach(DAY_ONE[2])
@@ -71,8 +75,8 @@ func _play_case() -> bool:
 		"The footprints remain uninspectable when the player returns to the backyard")
 	var trail := get_tree().current_scene.get_node("Rugs/FootprintTrail") as Node2D
 	EvidenceState.reset()
-	_check_day(1)
-	_check(not trail.is_visible_in_tree(), "The trail hides again when the case resets")
+	_check_day(3)
+	_check(trail.is_visible_in_tree(), "Clearing evidence does not rewind the investigation day")
 	await _check_locked(LEDGER)
 	_check(EvidenceState.discovered_count() == 0, "A reset starts a fresh case")
 	var reset_watch := await _approach(DAY_ONE[2])
@@ -81,6 +85,18 @@ func _play_case() -> bool:
 	_check(reset_watch.is_visible_in_tree() and reset_watch.collision_layer != 0,
 		"A fresh case restores the Day 1 watch")
 	return true
+
+
+func _sleep_to_next_day() -> void:
+	RoomTransition.go_to("res://maps/guest_room/guest_room.tscn", "start")
+	await RoomTransition.transition_finished
+	get_tree().get_first_node_in_group("player").position = Vector2(48, 91)
+	var bed = DayProgression.get_node("BedSleep")
+	bed.request_sleep()
+	_check(bed.prompt.visible, "Collected daily clues unlock the bed confirmation")
+	bed.prompt.confirm_button.pressed.emit()
+	await get_tree().create_timer(1.7).timeout
+	_check(not get_tree().paused and not bed._sleeping, "Sleep completes and releases controls")
 
 
 func _check_day(expected: int) -> void:
