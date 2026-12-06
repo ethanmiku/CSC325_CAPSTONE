@@ -21,10 +21,9 @@ buses/default_bus_layout="uid://cokj5nrp37iia"
 
 [autoload]
 
+WinConditionGuide="*res://ui/tutorial/win_condition_guide.gd"
 DayProgressionGuide="*res://ui/tutorial/day_progression_guide.gd"
-
 TutorialProgress="*res://ui/tutorial/tutorial_progress.gd"
-
 DayProgression="*res://ui/day_progression/day_progression.gd"
 ClaudeDialogue="*res://services/claude_dialogue/claude_dialogue.gd"
 RoomTransition="*res://services/room_transition/room_transition.gd"
