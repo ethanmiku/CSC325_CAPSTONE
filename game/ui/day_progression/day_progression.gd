@@ -35,6 +35,10 @@ func _ready() -> void:
     set_displayed_day(_displayed_day)
 
 
+func get_displayed_day() -> int:
+    return _displayed_day
+
+
 func set_displayed_day(day: int) -> void:
     if day < 1:
         return
