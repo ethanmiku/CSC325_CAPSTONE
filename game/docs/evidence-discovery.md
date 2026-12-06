@@ -4,8 +4,9 @@ Authors: Ethan Mikucki (US-19 implementation). Codex reorganized the discovery
 files and wired evidence into the game's existing interaction controls after PR review.
 
 The player can investigate an object by facing it and tapping the shared **!**
-button. The result shows the clue's name and description, or the message
-`No useful evidence was found.` for an object without a clue.
+button. A first discovery briefly shows **New Clue Found!** above the player
+in outlined gold Pixelify Sans on the topmost canvas layer. The clue's name
+and description are available in **CLUES**.
 
 ## Repository layout
 
@@ -15,7 +16,7 @@ button. The result shows the clue's name and description, or the message
 | `entities/player/player.gd` | Resolves the nearest collider in the player's facing direction through `InteractRay`. |
 | `entities/player/interactor.gd` and `.tscn` | Uses the existing interaction button to investigate the evidence the ray hits. |
 | `services/evidence_state/` | `EvidenceState` AutoLoad that retains discovered clue resources for the playthrough. |
-| `ui/evidence_display/` | Evidence result panel. |
+| `ui/evidence_display/` | Discovery notice and clue journal. |
 | `maps/evidence_demo/` | Playable demo using the production player and shared interaction button. |
 | `tests/evidence_discovery_test.gd` and `.tscn` | Headless discovery regression suite. |
 
@@ -29,13 +30,13 @@ button. The result shows the clue's name and description, or the message
   `InteractionButton` scene. It reuses the room's button if one is present or
   supplies that same scene for generated rooms. The button appears when the ray
   reaches eligible evidence. Rooms use their existing walk-through doors.
-- The result panel temporarily locks movement and hides the action button and
-  the room's touch controls. **Close** releases that lock. The interactor
-  captures the clue and its display text before emitting any signals, allowing
-  listeners to free the world object during investigation.
+- The discovery notice follows the player and fades on its own. Movement and
+  touch controls stay available. The interactor captures the clue resource
+  before emitting any signals, so listeners can safely free the world object
+  during investigation.
 - The first discovery records the full `EvidenceData` resource and emits
-  `evidence_discovered`. Revisiting a clue shows `Already discovered` and keeps
-  the original record. `get_discovered() -> Array[EvidenceData]` returns the
+  `evidence_discovered`. Revisiting a clue keeps the original record.
+  `get_discovered() -> Array[EvidenceData]` returns the
   records in discovery order, including after the source room is freed.
   Treat those records as authored content.
 - `EvidenceState.reset()` clears the playthrough's discoveries. The data stays
@@ -84,14 +85,14 @@ check that it blocks movement, then step farther to the side to go around.
 
 | Action | Expected result |
 | --- | --- |
-| Choose **Evidence in front** and press **!**. | Torn Note and its description appear. Discovery count becomes 1. |
-| Close the result and investigate the note again. | The result shows `Already discovered`. Count stays 1. |
-| Choose **Empty object in front** and press **!**. | Vase shows `No useful evidence was found.`. Count stays the same. |
+| Choose **Evidence in front** and press **!**. | **New Clue Found!** appears above the player. Torn Note is added to **CLUES** and the count becomes 1. |
+| Investigate the note again. | The count stays at 1. |
+| Choose **Empty object in front** and press **!**. | The count stays the same. |
 | Choose **Evidence out of reach** or **Evidence behind player**. | The **!** button is hidden until the player's ray hits an eligible object. |
-| Close the result, press **Reset**, then investigate the note again. | The note counts as a first discovery in a new playthrough. |
+| Press **Reset demo**, then investigate the note again. | The note counts as a first discovery in a new playthrough. |
 
-Check portrait and landscape on a mobile device as well, including holding the
-joystick in a room while opening and closing the evidence result.
+Check portrait and landscape on a mobile device as well. Hold the joystick
+after finding a clue and verify that the notice follows the player.
 
 ## Automated checks
 
@@ -108,13 +109,13 @@ with status 1 on a failed check and 0 on success. No extra test plugin is requir
 The import must contain no `SCRIPT ERROR`. These commands keep the project's
 Mobile renderer setting.
 
-The suite uses the real player ray, interaction button, result panel, and
+The suite uses the real player ray, interaction button, discovery notice, and
 AutoLoad. It covers the ray's reach and facing, blocked targets, a turn between
 physics frames, invalid or empty evidence, repeated discovery, retained clue
-content, shared room wiring, mouse and simulated touch, scrolling, and movement
-around the demo props. It also verifies that the result stays readable and
-dismissible if a signal listener frees the clue during investigation or the
-display is replaced.
+content, shared room wiring, mouse and simulated touch, and movement around the
+demo props. It also checks that the notice follows movement, fits the screen in
+either orientation, fades automatically, and appears if a discovery listener
+frees the clue.
 
 Verified with Godot **4.7.2** via the headless discovery and room-walk suites.
 Physical-device testing remains outstanding.

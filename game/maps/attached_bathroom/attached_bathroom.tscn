@@ -16,6 +16,9 @@
 [ext_resource type="Texture2D" path="res://maps/attached_bathroom/furniture/toilet.png" id="14_toilet"]
 [ext_resource type="Texture2D" path="res://maps/attached_bathroom/furniture/clawfoot_tub.png" id="15_clawfoot_tub"]
 [ext_resource type="Texture2D" path="res://maps/attached_bathroom/furniture/bath_cabinet.png" id="16_bath_cabinet"]
+[ext_resource type="Texture2D" path="res://shared_assets/decorations/evidence/clue_006_medicine_vial.png" id="17_clue_006_medicine_vial"]
+[ext_resource type="Resource" path="res://entities/evidence/blackwood_manor/medicine_vial.tres" id="18_medicine_vial"]
+[ext_resource type="PackedScene" path="res://entities/evidence/case_clue.tscn" id="19_case_clue"]
 
 [sub_resource type="TileSetAtlasSource" id="Atlas_room"]
 texture = ExtResource("2_attached_bathroom_tileset")
@@ -172,6 +175,17 @@ centered = false
 [node name="Shape" type="CollisionShape2D" parent="Entities/CB/Body"]
 position = Vector2(8, -8)
 shape = SubResource("Rect_16x16")
+
+[node name="Clue_medicine_vial" parent="Entities" instance=ExtResource("19_case_clue")]
+position = Vector2(88, 104)
+evidence = ExtResource("18_medicine_vial")
+sparkle_offset = Vector2(4, -5)
+
+[node name="ClueArt" type="Sprite2D" parent="Entities/Clue_medicine_vial"]
+z_index = 1
+position = Vector2(6, -10)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("17_clue_006_medicine_vial")
 
 [node name="Player" parent="Entities" instance=ExtResource("3_player")]
 position = Vector2(40, 79)

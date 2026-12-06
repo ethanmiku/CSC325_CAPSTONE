@@ -6,4 +6,6 @@
 script = ExtResource("1")
 evidence_id = &"blackwood_mysterious_footprints"
 evidence_name = "Mysterious Footprints"
+location = "Snowy Backyard, snow path"
+available_from_day = 2
 description = "An unusual trail of footprints leading toward the surrounding forest. The falling snow has partially obscured their shape, making their origin difficult to determine."

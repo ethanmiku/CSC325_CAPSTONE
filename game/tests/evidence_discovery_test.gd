@@ -11,7 +11,7 @@ const DISPLAY_SCENE = preload("res://ui/evidence_display/evidence_display.tscn")
 var failures: int = 0
 var checks: int = 0
 var discoveries: int = 0
-var results: int = 0
+var notices: int = 0
 var world: Node2D
 var player: CharacterBody2D
 var interaction_button: InteractionButton
@@ -56,7 +56,7 @@ func _fixture(reset_state := true) -> void:
 	if reset_state:
 		state.reset()
 		discoveries = 0
-		results = 0
+		notices = 0
 	world = Node2D.new()
 	get_tree().root.add_child(world)
 	player = PLAYER_SCENE.instantiate()
@@ -67,7 +67,7 @@ func _fixture(reset_state := true) -> void:
 	button = interaction_button.get_node("Button")
 	interactor = INTERACTOR_SCENE.instantiate()
 	world.add_child(interactor)
-	interactor.investigation_completed.connect(_on_result)
+	interactor.clue_found.connect(_on_clue_found)
 	object = OBJECT_SCENE.instantiate()
 	object.name = "AClue"
 	object.object_name = "Desk"
@@ -103,8 +103,8 @@ func _on_discovered(_data: EvidenceData) -> void:
 	discoveries += 1
 
 
-func _on_result(_title: String, _description: String, _already_discovered: bool) -> void:
-	results += 1
+func _on_clue_found(_player: CharacterBody2D) -> void:
+	notices += 1
 
 
 func _test_range_and_discovery() -> void:
@@ -112,17 +112,15 @@ func _test_range_and_discovery() -> void:
 	object.position.x = 19
 	await _settle_physics()
 	_check(not interactor.investigate(), "Out-of-range objects cannot be investigated")
-	_check(state.discovered_count() == 0 and results == 0, "Out-of-range attempts have no effects")
+	_check(state.discovered_count() == 0 and notices == 0, "Out-of-range attempts have no effects")
 	object.position.x = 17
 	await _settle_physics()
 	_check(interactor.investigate(), "A collider inside the player's 14-pixel ray can be investigated")
 	_check(state.is_discovered(&"test_note"), "First investigation records the evidence ID")
-	_check(discoveries == 1 and results == 1, "First investigation emits one discovery and result")
-	_check(not interactor.investigate(), "Open result blocks repeated investigations")
-	interactor.dismiss()
-	_check(interactor.investigate(), "Evidence can be reread")
-	_check(discoveries == 1 and state.discovered_count() == 1, "Rereading never duplicates discovery")
-	interactor.dismiss()
+	_check(discoveries == 1 and notices == 1, "First investigation emits one discovery and notice")
+	_check(not interactor.is_display_open and interactor.investigate(), "The notice leaves the shared interaction available")
+	_check(discoveries == 1 and notices == 1 and state.discovered_count() == 1,
+		"Repeat investigations do not duplicate discovery or show another notice")
 	player.face("left")
 	_check(not interactor.investigate(), "The press refreshes the ray after an immediate turn")
 	player.face("right")
@@ -135,8 +133,7 @@ func _test_empty_and_invalid() -> void:
 	await _fixture()
 	object.evidence = null
 	_check(interactor.investigate(), "Objects without evidence are investigable")
-	_check(state.discovered_count() == 0 and discoveries == 0, "Empty objects do not record discoveries")
-	interactor.dismiss()
+	_check(state.discovered_count() == 0 and discoveries == 0 and notices == 0, "Empty objects do not record or announce discoveries")
 	for field in ["evidence_id", "evidence_name", "description"]:
 		var invalid := _evidence()
 		invalid.set(field, "   ")
@@ -174,22 +171,20 @@ func _test_selection() -> void:
 	await _settle_physics()
 	_check(not interactor.investigate() and button.disabled, "Evidence behind the player cannot be investigated")
 	player.face("left")
-	_check(interactor.investigate() and results == 1, "Turning toward the same evidence allows investigation")
+	_check(interactor.investigate() and notices == 1, "Turning toward the same evidence allows investigation")
 	_check(discoveries == 1, "Only the ray-selected evidence is discovered")
 
 
 func _test_object_lifetime() -> void:
 	await _fixture()
 	interactor.investigate()
-	interactor.dismiss()
 	await _fixture(false)
 	var saved: Array[EvidenceData] = state.get_discovered()
 	_check(saved.size() == 1 and saved[0].description == "Meet me in the study.", "The clue content survives freeing its original level")
 	saved.clear()
 	_check(state.get_discovered().size() == 1, "Changing the returned list does not erase stored clues")
-	_check(interactor.investigate(), "Recreated objects remain readable")
+	_check(interactor.investigate(), "Recreated objects remain investigable")
 	_check(discoveries == 1 and state.discovered_count() == 1, "Discovery survives level recreation")
-	interactor.dismiss()
 	object.free()
 	_check(not interactor.investigate(), "Freed targets are discarded safely")
 	state.reset()
@@ -197,26 +192,21 @@ func _test_object_lifetime() -> void:
 
 
 func _test_object_removed_during_investigation() -> void:
-	for signal_name in ["display_open_changed", "evidence_discovered"]:
-		await _fixture()
-		display = DISPLAY_SCENE.instantiate()
-		display.interactor = interactor
-		get_tree().root.add_child(display)
-		# Immediate frees reproduce the review failure, unlike deferred queue_free().
-		var remove_object := func(_value): object.free()
-		if signal_name == "display_open_changed":
-			interactor.display_open_changed.connect(remove_object, CONNECT_ONE_SHOT)
-		else:
-			state.evidence_discovered.connect(remove_object, CONNECT_ONE_SHOT)
-		_check(interactor.investigate(), "Investigation completes if %s frees the object" % signal_name)
-		_check(not is_instance_valid(object), "The %s listener actually freed the object" % signal_name)
-		_check(display.modal.visible, "Object removal still displays the result")
-		_check(display.title_label.text == "Torn Note", "Object removal preserves the evidence title")
-		_check(display.description_label.text == "Meet me in the study.", "Object removal preserves the description")
-		_check(discoveries == 1 and state.discovered_count() == 1, "Object removal records exactly one discovery")
-		await _tap(display.close_button)
-		_check(not interactor.is_display_open and not display.modal.visible, "Result remains dismissible after object removal")
-		_check(button.disabled, "Freed object cannot be investigated again")
+	await _fixture()
+	display = DISPLAY_SCENE.instantiate()
+	display.interactor = interactor
+	get_tree().root.add_child(display)
+	# Free the clue immediately inside the discovery signal.
+	var remove_object := func(_value): object.free()
+	state.evidence_discovered.connect(remove_object, CONNECT_ONE_SHOT)
+	_check(interactor.investigate(), "Investigation completes if a discovery listener frees the object")
+	_check(not is_instance_valid(object), "The discovery listener actually freed the object")
+	_check(display.clue_notice.visible, "Object removal still shows the discovery notice")
+	var saved: Array[EvidenceData] = state.get_discovered()
+	_check(saved.size() == 1 and saved[0].evidence_name == "Torn Note" and saved[0].description == "Meet me in the study.",
+		"Object removal preserves the full clue")
+	await _settle_physics()
+	_check(button.disabled and not interactor.is_display_open, "A freed clue cannot be investigated again, and movement stays unlocked")
 
 
 func _test_display_replacement() -> void:
@@ -225,7 +215,9 @@ func _test_display_replacement() -> void:
 		display = DISPLAY_SCENE.instantiate()
 		display.interactor = interactor
 		get_tree().root.add_child(display)
-		_check(interactor.investigate() and display.modal.visible, "Open evidence before replacing the display")
+		_check(interactor.investigate() and display.clue_notice.visible, "Discover evidence before replacing the display")
+		await _tap(display.journal.tab_button)
+		_check(interactor.is_display_open, "The journal has the display lock")
 		if deferred:
 			display.queue_free()
 		else:
@@ -238,12 +230,9 @@ func _test_display_replacement() -> void:
 		display = DISPLAY_SCENE.instantiate()
 		display.interactor = interactor
 		get_tree().root.add_child(display)
-		_check(not display.modal.visible and not button.disabled, "Replacement display starts ready for interaction")
+		_check(not display.clue_notice.visible and not button.disabled, "Replacement display starts ready for interaction")
 		await _tap(button)
-		_check(display.modal.visible and display.status_label.text == "Already discovered", "Replacement display can reread evidence")
-		_check(discoveries == 1, "Replacing the display does not duplicate discovery")
-		await _tap(display.close_button)
-		_check(not interactor.is_display_open and not display.modal.visible, "Replacement display can dismiss evidence normally")
+		_check(not display.clue_notice.visible and discoveries == 1, "Replacing the display does not repeat the notice or duplicate discovery")
 
 
 func _test_display_input() -> void:
@@ -256,29 +245,21 @@ func _test_display_input() -> void:
 	_check(not button.disabled, "UI enables Interact for an in-range target")
 	_check(interaction_button.visible and button.text == "!", "Discovery uses the existing interaction button")
 	await _click(button)
-	_check(display.modal.visible, "Actual button input opens the panel")
-	_check(display.title_label.text == "Torn Note", "Panel shows evidence name")
-	_check(display.description_label.text == "Meet me in the study.", "Panel shows description")
-	_check(not display.status_label.visible, "First discovery is not labeled as a repeat")
-	_check(button.disabled, "Interact is disabled while panel is open")
-	await _click(display.close_button)
-	_check(not display.modal.visible and not interactor.is_display_open, "Close dismisses and unlocks interaction")
+	_check(display.clue_notice.visible and display.clue_notice.text == "New Clue Found!", "Actual button input shows the one-line notice")
+	_check(not button.disabled and not interactor.is_display_open, "The notice does not take the display lock")
+	await get_tree().create_timer(EvidenceDisplay.NOTICE_HOLD_TIME + EvidenceDisplay.NOTICE_FADE_TIME + 0.1).timeout
+	_check(not display.clue_notice.visible, "The notice fades out on its own")
 	await _click(button)
-	_check(display.status_label.visible and display.status_label.text == "Already discovered", "Reread is labeled")
-	_check(discoveries == 1, "UI reread does not emit another discovery")
-	await _click(display.close_button)
+	_check(not display.clue_notice.visible and discoveries == 1, "Repeat input does not show another notice or emit another discovery")
 	object.evidence = null
 	await _click(button)
-	_check(display.title_label.text == "Desk", "Empty result names the investigated object")
-	_check(display.description_label.text == "No useful evidence was found.", "Empty result has the required message")
-	_check(not display.status_label.visible, "Empty result clears the previous repeat label")
-	await _click(display.close_button)
+	_check(not display.clue_notice.visible and discoveries == 1, "Empty objects leave the notice hidden")
 	object.position.x = 500
 	await _settle_physics()
 	_check(button.disabled, "Leaving range disables Interact")
 	player.free()
 	await _settle_physics()
-	_check(not display.modal.visible and button.disabled, "Removing the player safely disables the shared button")
+	_check(not display.clue_notice.visible and button.disabled, "Removing the player safely disables the shared button")
 
 
 func _click(button: Button) -> void:
@@ -300,6 +281,7 @@ func _test_touch_and_layout() -> void:
 	get_tree().root.add_child(display)
 	var original_size := get_tree().root.size
 	for viewport_size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390)]:
+		state.reset()
 		get_tree().root.size = viewport_size
 		await get_tree().process_frame
 		await get_tree().process_frame
@@ -307,23 +289,18 @@ func _test_touch_and_layout() -> void:
 		_check(screen.encloses(_screen_rect(button)), "Interact fits viewport %s" % viewport_size)
 		_check(_screen_rect(button).size.y >= 48, "The shared button has a touch-sized target")
 		await _tap(button)
-		_check(display.modal.visible, "Touch input opens panel at %s" % viewport_size)
-		_check(screen.encloses(_screen_rect(display.close_button)), "Close fits viewport %s" % viewport_size)
-		await _tap(display.close_button)
-		_check(not display.modal.visible and not interactor.is_display_open, "Touch closes panel at %s" % viewport_size)
-	_check(discoveries == 1, "Touch reread does not duplicate discovery")
-	object.evidence.description = "A long description for scroll testing. ".repeat(250)
-	await _tap(button)
-	await get_tree().process_frame
-	_check(display.description_scroll.get_v_scroll_bar().max_value > display.description_scroll.size.y, "Long evidence text can scroll")
-	_check(_screen_rect(display.close_button).end.y <= get_tree().root.size.y, "Long text keeps Close on screen")
-	await _tap(display.close_button)
+		var notice_rect := _screen_rect(display.clue_notice)
+		var player_on_screen := get_tree().root.get_final_transform() * player.get_global_transform_with_canvas().origin
+		_check(display.clue_notice.visible and screen.encloses(notice_rect), "Touch shows a notice that fits viewport %s" % viewport_size)
+		_check(is_equal_approx(notice_rect.get_center().x, player_on_screen.x) and notice_rect.end.y < player_on_screen.y,
+			"The notice is centered above the player at %s" % viewport_size)
+		_check(state.discovered_count() == 1 and not interactor.is_display_open, "Touch collects without opening a panel")
 	get_tree().root.size = original_size
 	await get_tree().process_frame
 
 
 func _tap(button: Button) -> void:
-	# Containers finish relayout after a modal becomes visible or the window rotates.
+	# Containers finish relayout after the window rotates or the journal opens.
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var location := _screen_rect(button).get_center()
@@ -346,6 +323,7 @@ func _test_room_wiring() -> void:
 	_cleanup()
 	state.reset()
 	var room := Room.new()
+	room.static_camera = true
 	world = room
 	player = PLAYER_SCENE.instantiate()
 	room.add_child(player)
@@ -354,6 +332,7 @@ func _test_room_wiring() -> void:
 	room.add_child(spawns)
 	var spawn := Marker2D.new()
 	spawn.name = "start"
+	spawn.position = Vector2(160, 128)
 	spawn.set_meta("facing", "right")
 	spawns.add_child(spawn)
 	var existing_button: InteractionButton = BUTTON_SCENE.instantiate()
@@ -363,7 +342,7 @@ func _test_room_wiring() -> void:
 	room.add_child(touch_controls)
 	var clue: EvidenceObject = OBJECT_SCENE.instantiate()
 	clue.evidence = _evidence()
-	clue.position = Vector2(12, -3)
+	clue.position = spawn.position + Vector2(12, -3)
 	room.add_child(clue)
 	get_tree().root.add_child(room)
 	await _settle_physics()
@@ -375,19 +354,20 @@ func _test_room_wiring() -> void:
 			button_count += 1
 	_check(button_count == 1 and not room_button.disabled, "The room reuses its existing interaction button")
 	await _click(room_button)
-	_check(room_display.modal.visible and state.discovered_count() == 1, "A room clue opens through the shared button")
-	_check(not touch_controls.visible, "Opening the result hides the room's touch controls")
+	_check(room_display.clue_notice.visible and state.discovered_count() == 1, "A room shows the discovery notice through the shared button")
+	var notice_layer := room_display.clue_notice.get_parent() as CanvasLayer
+	var settings_layer: CanvasLayer = room.get_node("SettingsOverlay")
+	_check(notice_layer != null and notice_layer.layer > settings_layer.layer and notice_layer.layer > RoomTransition.layer,
+		"The notice renders above the room HUD and transition overlay")
+	_check(touch_controls.visible, "Discovery leaves the room's touch controls visible")
 	var position_before := player.position
+	var notice_before := _screen_rect(room_display.clue_notice).get_center()
 	Input.action_press("left")
 	await _settle_physics()
 	Input.action_release("left")
-	_check(player.position == position_before, "Movement is blocked while reading the evidence")
-	await _click(room_display.close_button)
-	_check(touch_controls.visible, "Closing the result restores the room's touch controls")
-	Input.action_press("left")
-	await _settle_physics()
-	Input.action_release("left")
-	_check(player.position.x < position_before.x, "Closing the result restores movement")
+	await get_tree().process_frame
+	_check(player.position.x < position_before.x, "The player can move during the notice")
+	_check(_screen_rect(room_display.clue_notice).get_center().x < notice_before.x, "The notice follows the player")
 
 
 func _test_demo() -> void:
@@ -402,15 +382,14 @@ func _test_demo() -> void:
 	var demo_target: Node = demo_player.get_interact_target()
 	_check(demo_target == world.get_node("Clue") and not demo_button.disabled, "The demo starts facing the evidence collider")
 	await _click(demo_button)
-	_check(demo_display.modal.visible and demo_display.title_label.text == "Torn Note", "Demo uses the real player and interaction button")
-	await _click(demo_display.close_button)
+	_check(demo_display.clue_notice.visible and state.is_discovered(&"demo_torn_note"), "Demo uses the real player and interaction button")
+	state.reset()
 	var options: OptionButton = world.get_node("DemoControls/Margin/Content/Scenario")
 	options.select(1)
 	options.item_selected.emit(1)
 	await _settle_physics()
 	await _click(demo_button)
-	_check(demo_display.description_label.text == "No useful evidence was found.", "Demo empty scenario displays required text")
-	await _click(demo_display.close_button)
+	_check(not demo_display.clue_notice.visible and state.discovered_count() == 0, "The demo's empty prop gives no discovery notice")
 	for scenario in [2, 3]:
 		options.select(scenario)
 		options.item_selected.emit(scenario)
