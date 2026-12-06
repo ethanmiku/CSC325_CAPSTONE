@@ -26,6 +26,7 @@ func _enter_tree() -> void:
 func _physics_process(delta: float) -> void:
 	process_movement()
 	move_and_slide()
+	GameAudio.update_footsteps(get_position_delta().length() if not _direction.is_zero_approx() else 0.0)
 	update_animation()
 
 func process_movement() -> void:

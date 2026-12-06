@@ -12,6 +12,7 @@ SEED_PROFILES = {
         'known_facts': [
             'Your account is that you were preparing dinner in the kitchen.',
             'You heard a loud noise.',
+            'You do not know where the noise came from.',
             'You say you witnessed nothing.',
         ],
     },
@@ -22,6 +23,7 @@ SEED_PROFILES = {
         'known_facts': [
             'Your account is that you were reading in the library.',
             'You heard a disturbance and hurried footsteps.',
+            'You could not tell which sound came first.',
             "You are devastated by your father's death.",
         ],
     },
@@ -52,7 +54,25 @@ SEED_PROFILES = {
 class Command(BaseCommand):
     help = 'Create the default dialogue profiles that are missing from MongoDB.'
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--update',
+            action='store_true',
+            help="Refresh only Arthur and Clara's Day 1 facts.",
+        )
+
     def handle(self, *args, **options):
+        if options['update']:
+            for npc_id in ('butler', 'clara_blackwood'):
+                profile = SEED_PROFILES[npc_id]
+                _, created = NPCProfile.objects.update_or_create(
+                    npc_id=npc_id,
+                    defaults={'known_facts': profile['known_facts']},
+                    create_defaults=profile,
+                )
+                self.stdout.write(f'{"Created" if created else "Updated"}: {npc_id}')
+            return
+
         for npc_id, profile in SEED_PROFILES.items():
             _, created = NPCProfile.objects.get_or_create(npc_id=npc_id, defaults=profile)
             self.stdout.write(f'{"Created" if created else "Already exists"}: {npc_id}')
