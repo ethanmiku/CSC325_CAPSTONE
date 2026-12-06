@@ -6,4 +6,6 @@
 script = ExtResource("1")
 evidence_id = &"blackwood_torn_letter"
 evidence_name = "Torn Letter"
+location = "Guest Room B, between the ochre and plum beds"
+available_from_day = 2
 description = "A fragment of an old handwritten letter reads:\n\n\"Mr. Blackwood,\n\nYears have passed, yet I still find myself remembering that dreadful winter. You assured us that remaining silent about Lazarus was for the benefit of everyone involved. I am beginning to question whether our silence protected anyone but yourself...\"\n\nThe remainder of the letter is missing."

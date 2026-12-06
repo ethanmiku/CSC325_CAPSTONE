@@ -7,8 +7,8 @@ Author: Codex, implementing Ethan Mikucki's requested US-20 scope.
 
 US-20 builds on the shared interaction changes in US-19 at commit `0bfc90a`.
 The player's 14-pixel ray selects a clue and the existing **!** button completes
-the investigation. The US-19 interactor records the result in `EvidenceState`
-before it shows the discovery panel. The journal reads those same
+the investigation. The interactor records a new clue in `EvidenceState`
+before showing **New Clue Found!** above the player. The journal reads those same
 `EvidenceData` records through `EvidenceState.get_discovered()` and refreshes on
 discovery and reset signals.
 
@@ -22,15 +22,16 @@ An empty object or a missed ray leaves the collection as it was.
 - `entities/evidence/evidence_data.gd` adds the optional location field.
 - `entities/player/interactor.gd` exposes the existing display lock for the
   journal. While the journal is open, movement and the **!** action are paused.
-- `ui/evidence_display/` hosts the journal and uses the shared lock to prevent
-  both panels from opening together. In gameplay rooms, the CLUES tab sits to
+- `ui/evidence_display/` hosts the journal and the brief discovery notice.
+  In gameplay rooms, the CLUES tab sits to
   the left of Settings and matches its height and font size. The list opens
   below the tab and keeps its responsive text scale.
 - `ui/evidence_journal/` contains the Figma Clue Log as a Godot control. It shows
   live found and missing counts and a scrolling list of names, descriptions,
   and any authored locations.
 - The journal uses Pixelify Sans from `ui/settings_menu/` for the CLUES tab,
-  section headings, counts, clue text, and centered badges.
+  section headings, counts, clue text, and centered badges. A squared-off
+  digit 5 keeps counts and badges easy to distinguish at small sizes.
 - `maps/evidence_demo/` provides two clues that use the shared **!** button.
 - `tests/evidence_collection_test.tscn` runs the journal checks in the existing
   headless test workflow.
@@ -47,11 +48,10 @@ show placeholders. The same upper-right **CLUES** tab opens and closes the panel
    note, with the **!** button at the bottom right.
 2. Open **CLUES** and verify the count is zero and the list is empty. Click the
    tab again to close it.
-3. Choose **Evidence in front** and press **!**. Close the discovery result, then
-   open **CLUES** and verify that Torn Note and its location appear.
-4. Investigate Torn Note again. Verify the result says **Already discovered**
-   and the journal count stays at one.
-5. Choose **Second clue in front** and press **!**. Close the result and open
+3. Choose **Evidence in front** and press **!**. Verify that **New Clue Found!**
+   appears above the player, then open **CLUES** and check Torn Note and its location.
+4. Investigate Torn Note again and verify that the journal count stays at one.
+5. Choose **Second clue in front**, press **!**, and open
    **CLUES**. Verify that both clues appear and the count is two.
 6. Investigate the **Empty object in front** and verify that the count stays at
    two. Close the panel and select **Reset demo** to clear discoveries and return
