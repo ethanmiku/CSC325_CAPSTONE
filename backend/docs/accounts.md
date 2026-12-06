@@ -26,13 +26,34 @@ The names follow Django's own auth views (`login`, `logout`, `password_reset`), 
 
 ## Current state
 
-Signup, login, logout, password reset, the account page (API key) and change password work. Every page extends `accounts/base.html`, which holds the nav and shows any Django messages. The pages are plain HTML with no styling yet.
+Signup, login, logout, password reset, the account page (API key) and change password work. Every page extends `accounts/base.html`, which holds the user bar and shows any Django messages. The pages use the Blackwood Manor theme; see Styling below.
 
-The nav follows sign-in state. Signed out, it links to Log in, Sign up and Reset password. Signed in, it shows "Signed in as <name>", an Account link and a Log out button.
+Signed in, a user bar at the top right shows "Signed in as <name>" and a menu with Account, Change password and Log out. Signed out there is no menu: the login page links to Create account and Forgot your password, and the other signed-out pages link back to the login page.
 
 `/accounts/` is the account page. It requires sign-in, and signup and login send people there.
 
 All of it uses the built-in `User` model, registered through `config.apps.MongoAuthConfig`. Keep it that way rather than adding a custom model.
+
+## Styling
+
+Sean designed the pages in HTML mockups (Figma "Main Screen" colours and type); this section describes how they were brought into the templates. Author: Claude Code (Anthropic), working with Sean Wallace.
+
+- **Files.** `accounts/static/accounts/blackwood.css` is the whole theme. It loads the pixel fonts from `fonts/` (Jacquard 24, Silkscreen, Pixelify Sans, self-hosted under the OFL, licences next to them) and the blurred manor background `mansion-blurred.png`.
+- **Layout.** One centered column: the "Blackwood Manor" title, then each page's content in `section.panel` boxes. The login page adds a teal Create account box under the login box. A GitHub link to the team repo sits at the bottom of every page; its icon is the Simple Icons mark (CC0). Under 760 px wide everything scales down.
+- **User bar.** A `<details>` element, so the menu opens without JavaScript. It's in `base.html`'s `userbar` block and only shows when signed in. `login.html` overrides the block to leave it out. The menu marks the current page with `aria-current="page"`.
+- **Blocks.** Besides `title` and `content`, `base.html` has `body_class` (the account page sets `account` for a wider column) and `userbar`.
+- **Labels.** Field labels have no trailing colon. Our forms and the Django forms the password pages use (`ThemedPasswordChangeForm`, `ThemedPasswordResetForm`, `ThemedSetPasswordForm`) all mix in `accounts.forms.NoLabelSuffix`.
+- **Class names.** `.note` is a small centered link under a form, `.about` a paragraph of explanation, `.limited` a rate-limit message, `button.secondary` an outlined button like Remove key.
+
+### Serving the files
+
+Django only serves static files itself when `DEBUG` is on. With it off, `whitenoise.middleware.WhiteNoiseMiddleware` (right after `SecurityMiddleware`) serves them from `STATIC_ROOT` (`backend/staticfiles/`, not committed). When deploying, run this from `backend/` after each change to the static files:
+
+```sh
+python manage.py collectstatic --noinput
+```
+
+Locally with `DJANGO_DEBUG=True`, `runserver` serves them straight from the app and `collectstatic` isn't needed. Tests don't need it either.
 
 ## Signup
 
@@ -58,7 +79,7 @@ Google sign-in is left for later. It would mean adding `django-allauth` and Djan
 ## Logout
 
 - **POST only.** Only a POST to `/accounts/logout/` logs someone out, so a link, an image tag on another site, or a browser preloading pages can't do it. The POST needs a CSRF token like any other form here.
-- **The button.** It's a small form in the nav, so it works from every page.
+- **The button.** It's a small form in the user bar's menu, so it works from every signed-in page.
 - **GET.** A GET to `/accounts/logout/` shows a "Log out of <name>?" page with the same button, or "You are not signed in". It never logs out. Other methods get 405.
 - **What it runs.** The POST is handled by `_LogoutPost`, a subclass of Django's `LogoutView`, which runs `auth_logout` (clearing the session) and redirects to the login page.
 - **The message.** If someone was signed in, it adds "You have been logged out." through Django's messages framework. The message is stored in a cookie, so it survives the cleared session, and `base.html` shows it on the login page.
@@ -83,9 +104,11 @@ About the link:
 
 `/accounts/` (`home_view`) requires sign-in; signed-out visitors go to the login page and come back afterwards. It shows:
 
-- **"Signed in as <name>."**
-- **API key.** If one is saved: "Saved key: sk-ant-…abcd (updated <date> UTC)", a **Remove key** button and a **Replace key** form. If not: "No API key saved." and a **Save key** form. The field is a password input, so the key is never echoed back into the page.
-- **Password.** A **Change password** link.
+- **About.** What the key is used for, which model writes the dialogue (from `settings.ANTHROPIC_MODEL` through `accounts.views.model_display_name`, so `claude-haiku-5-5` shows as "Claude Haiku 5.5"; left out when no model is set), and how the key is stored.
+- **API key.** If one is saved: "Last saved: <date>", the key's last four (`sk-ant-…abcd`) and a **Remove key** button. If not: a **Save key** form and a link to make a key in the Claude Console. The field is a password input, so the key is never echoed back into the page.
+- **Replacing a key.** The page offers no replace form: a player removes the key and saves a new one. A POST with a new key while one is saved still replaces it (`update_or_create`).
+
+The username and the Change password link are in the user bar's menu.
 
 Saving a key (`ApiKeyForm`):
 
@@ -195,8 +218,8 @@ Known tradeoffs of the login limits:
 
 Limitations to fix before production:
 
-- **The counts live in Django's cache.** No `CACHES` is configured, so that's the default per-process `LocMemCache`: each server process counts separately and counts reset on restart. Production should use a shared cache such as Redis. For that reason `django_ratelimit` is not in `INSTALLED_APPS`: its system check fails on `LocMemCache` (`django_ratelimit.E003`), which would fail `manage.py check` in CI. The decorator works without it. Add it once a shared cache is configured.
-- **Behind a reverse proxy** (Cloudflare, a tunnel, nginx) `REMOTE_ADDR` is the proxy's address, so every visitor would share one limit. The key must then use the forwarded client IP. Decide this when hosting is chosen.
+- **The counts live in Django's cache.** No `CACHES` is configured, so that's the default per-process `LocMemCache`: each server process counts separately and counts reset on restart. Production should use a shared cache such as Redis. For that reason `django_ratelimit` is not in `INSTALLED_APPS`: its system check fails on `LocMemCache` (`django_ratelimit.E003`), which would fail `manage.py check` in CI. The decorator works without it. Add it once a shared cache is configured. Until then, the Docker image runs a single gunicorn process, so all requests share one set of counts. They still reset whenever the container restarts ([deployment.md](deployment.md)).
+- **Behind a reverse proxy** (Cloudflare, a tunnel, nginx) `REMOTE_ADDR` is the proxy's address, so every visitor would share one limit. The key must then use the forwarded client IP. Decided for hosting: with `DJANGO_BEHIND_CLOUDFLARE=True`, `RATELIMIT_IP_META_KEY` is `HTTP_CF_CONNECTING_IP`, the visitor's IP from Cloudflare. That setting is only safe when the Cloudflare Tunnel is the only way to reach the server; see "Cloudflare mode" in [deployment.md](deployment.md).
 
 ## Security review fixes
 
@@ -216,13 +239,15 @@ A security review of this PR found the following; each is fixed here and describ
 - `ApiKeyStorageTests`: encryption round-trips and hides the key; the model decrypts it; a missing `API_KEY_ENCRYPTION_KEY` gives a clear error, and a malformed one gives one without its value; the startup check returns W001, E001 or nothing; tampered ciphertext, or ciphertext from another server's key, raises `InvalidToken`.
 - `AnthropicKeyCheckTests`: the real SDK, pointed at a mock transport, sends `GET /v1/models?limit=1` with the key; 401 and 403 mean rejected; 429, 500 and network failures mean unavailable; no error text comes through.
 - `ErrorReportTests`: Django's error report (HTML and text) for a database error while saving a key, and for an unexpected failure inside the SDK, doesn't contain the key. A database error during signup doesn't show either password, and the cache failing inside the login rate limit doesn't show the login password. Those passwords are module constants (`SIGNUP_PASSWORD_1`, `SIGNUP_PASSWORD_2`) at the top of the file, because the report quotes the source lines around each frame and would show a literal written in the test. The SDK test also checks that with `DEBUG` on the key *is* in the report, which shows the test reaches a frame that holds it. `dialogue/test_api.py` has the same test for `generate_reply`.
-- `AccountPageViewTests`: no key saved, a saved key shown only by its last four, a key without `sk-ant-`, rejected and unchecked keys not saved, a valid key saved encrypted, a missing or malformed encryption key giving a 503 form error and saving nothing, the 6th save in an hour returning 429, an over-long key or one with a space, tab, newline, control or null character rejected without calling Anthropic or saving, a 512-character key accepted, a signed-out save going to login with no call or save, a save without a CSRF token getting 403, a `user`, `user_id` or `pk` field in the form being ignored (the save is always for the signed-in user), and the account and change password pages carrying `no-store`. `get_saved_key`, `check_with_anthropic` and `AnthropicKey.objects` are mocked.
+- `AccountPageViewTests`: no key saved (the key form, no remove button), a saved key shown by its date and last four with no key form, a key without `sk-ant-`, rejected and unchecked keys not saved, a valid key saved encrypted, a missing or malformed encryption key giving a 503 form error and saving nothing, the 6th save in an hour returning 429, an over-long key or one with a space, tab, newline, control or null character rejected without calling Anthropic or saving, a 512-character key accepted, a signed-out save going to login with no call or save, a save without a CSRF token getting 403, a `user`, `user_id` or `pk` field in the form being ignored (the save is always for the signed-in user), and the account and change password pages carrying `no-store`. `get_saved_key`, `check_with_anthropic` and `AnthropicKey.objects` are mocked.
 - `ApiKeyRemoveTests`: POST removes, GET gets 405, a POST without a CSRF token gets 403, signed-out visitors go to login, and another user's id in the form is ignored.
 - `PasswordChangeTests`: login required, and the form asks for the current password and the new one twice.
 - `SignupTests`: the form's fields, mismatched passwords, missing email, duplicate email, a valid signup logging in and redirecting, and the 21st POST in an hour returning 429. Username and email lookups are mocked by patching `QuerySet.exists`, and `SignupForm.save` and `login` are mocked, so no database is needed.
 - `UsernameOrEmailBackendTests`: username, email ignoring case, username tried before email, wrong password, inactive user, an email shared by two accounts, an unknown account still running the hasher. `User.objects` is patched with a fake lookup.
 - `LogoutTests`: a GET shows the button and doesn't log out; a POST logs out, redirects to the login page and shows the message; a signed-out POST shows no message; a POST without a CSRF token gets 403; PUT gets 405. A signed-in user is simulated by patching `django.contrib.auth.get_user`, which the auth middleware calls, and `auth_logout` is mocked.
-- `NavTests`: the nav's signed-out links, and the signed-in name and logout form.
+- `NavTests`: the login page's Create account link and no user bar; signed in, the name, the menu links (the current page marked) and the logout form.
+- `ThemeTests`: every page links the stylesheet and the GitHub repo; signed-out pages have no user bar and signed-in pages do; the login page leaves it out even for a signed-in user; the theme's CSS, background and fonts are found by the static finders.
+- `ModelDisplayNameTests`: model IDs with and without a date snapshot, unrecognised and empty IDs, and the account page with `ANTHROPIC_MODEL` set and unset.
 - `LoginTests`: the form label, the generic error, a good login redirecting, safe and unsafe `next`, the 6th try for one account and the 31st from one IP returning 429. `authenticate` and Django's `auth_login` are mocked.
 - `AdminLoginLimitTests`: `admin:login` resolves to the rate-limited view and loads, the 6th admin login try for one account returns 429, and tries on `/accounts/login/` count toward the admin limit and the reverse.
 - `PasswordResetRequestTests`: a known email gets one message whose link matches `password_reset_confirm` and carries a valid token; an unknown email gets the same redirect and no message; the 4th request for one email and the 11th from one IP return 429; the timeout is 1 hour; the login page links to the reset page. `PasswordResetForm.get_users` is mocked.
