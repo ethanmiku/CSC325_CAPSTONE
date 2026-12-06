@@ -4,7 +4,7 @@ from unittest import skipUnless
 from unittest.mock import patch
 
 from django.core.management import call_command
-from django.test import TransactionTestCase
+from django.test import SimpleTestCase, TransactionTestCase
 
 from .management.commands.seed_npc_profiles import SEED_PROFILES
 from .models import NPCProfile
@@ -20,6 +20,25 @@ def mock_profile_lookup():
         return NPCProfile(npc_id=npc_id, **profile)
 
     return patch('dialogue.npc_data.NPCProfile.objects.get', side_effect=lookup)
+
+
+class SeedProfileTests(SimpleTestCase):
+    def test_update_only_refreshes_arthur_and_clara_facts(self):
+        with (
+            patch.object(NPCProfile.objects, 'update_or_create', return_value=(None, False)) as update,
+            patch.object(NPCProfile.objects, 'get_or_create') as seed,
+        ):
+            call_command('seed_npc_profiles', '--update', stdout=StringIO())
+
+        seed.assert_not_called()
+        self.assertEqual(update.call_count, 2)
+        for npc_id in ('butler', 'clara_blackwood'):
+            profile = SEED_PROFILES[npc_id]
+            update.assert_any_call(
+                npc_id=npc_id,
+                defaults={'known_facts': profile['known_facts']},
+                create_defaults=profile,
+            )
 
 
 RUN_MONGODB_TESTS = os.environ.get('RUN_MONGODB_TESTS') == '1'

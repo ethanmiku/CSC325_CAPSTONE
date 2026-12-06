@@ -42,6 +42,17 @@ backend settings and Claude credentials configured. Both modes use seeded
 profiles without connecting to MongoDB. The live command makes 45 requests
 and can reveal model changes on the covered cases.
 
+Codex updated the Day 1 profiles and evaluation after PR #78. Arthur explicitly
+does not know where the noise came from, and Clara could not tell which sound
+came first. The evaluation accepts supported expressions of uncertainty and
+still rejects definite source or timing claims in those cases. To use the new
+prompt facts in an existing database, refresh Arthur and Clara's stored
+profiles from the updated seed defaults. From `backend` on the configured host,
+run `python manage.py seed_npc_profiles --update`. This refreshes the Day 1
+facts for Arthur and Clara and seeds either profile in full if it is missing.
+Codex added this option and regression coverage for replies that hedge before
+claiming a source for the noise.
+
 ## Database setup
 
 With MongoDB configured, run these commands from `backend` to apply the schema
