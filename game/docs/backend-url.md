@@ -35,5 +35,5 @@ Editing `backend.json` works too, but don't commit a local address: it would poi
 
 ## Android
 
-- `backend.json` must be included in the export. Godot treats `.json` files as resources, so the default "Export all resources" setting should include it. This hasn't been checked yet because the export settings aren't committed; confirm it after the first export.
-- The Android export preset needs the **Internet** permission, or the game can't reach the server.
+- `backend.json` must be included in the export. The Android preset in [game/export_presets.cfg](../export_presets.cfg) adds `config/*.json` to its include filter, and the APK workflow fails if the file is missing from the APK. See [android-export.md](android-export.md).
+- The Android export preset needs the **Internet** permission, or the game can't reach the server. The committed preset has it turned on.
