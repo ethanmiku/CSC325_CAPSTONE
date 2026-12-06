@@ -49,12 +49,21 @@ func _run() -> void:
 		var button: Button = screen.get_node(locked)
 		_check(button.disabled and button.modulate.a < 1.0, "%s should be greyed out until sign-in" % button.text)
 	_check(not screen.get_node("%ConnectAccount").disabled, "Connect Account should be enabled")
+
+	# A teal hint above New Game says an account is needed to play.
+	var hint: Label = screen.get_node("%ConnectHint")
+	_check(hint.is_visible_in_tree() and hint.text == "CONNECT AN ACCOUNT TO PLAY", "the connect-account hint is missing")
+	_check(hint.get_theme_color("font_color").is_equal_approx(Color(0.2, 0.678, 0.62)), "the hint should be teal")
+	var new_game_top: float = screen.get_node("%NewGame").global_position.y
+	_check(hint.get_global_rect().end.y <= new_game_top and new_game_top - hint.get_global_rect().end.y <= 24.0,
+		"the hint should sit just above New Game")
 	_check(not settings.disabled, "Settings should be enabled")
 
 	# The title and every button share the screen's vertical center line.
 	var center_x: float = screen.get_viewport_rect().size.x / 2.0
 	var title: Control = screen.find_child("Title", true, false)
 	_check(absf(title.get_global_rect().get_center().x - center_x) <= 2.0, "the title is not centered")
+	_check(absf(hint.get_global_rect().get_center().x - center_x) <= 2.0, "the hint is not centered")
 	for button in buttons:
 		var rect := button.get_global_rect()
 		_check(absf(rect.get_center().x - center_x) <= 2.0, "%s is not centered" % button.text)

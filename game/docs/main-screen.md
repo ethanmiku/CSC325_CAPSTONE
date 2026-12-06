@@ -8,6 +8,8 @@ Three reusable Godot 4 scenes based on Figma's **Main Screen**, node `1:6`:
 
 Open `res://ui/main_screen/main_screen_preview.tscn` and press F6 to inspect the assembled layout. The title and a single column of menu buttons are centered on the screen. The layout is sized for the project's default 1152 × 648 viewport with canvas-items stretch and `expand` aspect, and it stays centered on wider phones. The components can also be instanced independently.
 
+A teal (`#33ad9e`, the website's message color) **CONNECT AN ACCOUNT TO PLAY** hint sits just above the buttons, because New Game, Continue and Manage API Keys stay disabled until sign-in.
+
 The menu buttons, in order:
 
 1. **New Game** and 2. **Continue**: disabled until gameplay routing is connected. `preview.gd` emits `menu_requested(action)` when they are pressed.
@@ -39,8 +41,8 @@ Authors: rosaj21 (original main screen assets, PR #52); Codex (AI-assisted accou
 
 ## PR review
 
-Open the preview with F6 and confirm that the title and buttons are centered, the buttons appear in the order above, **New Game**, **Continue** and **Manage API Keys** are greyed out, **Connect Account** opens the signup page in a browser, and **Settings** opens the settings menu. F5 opens the same scene at startup. To test gameplay while sign-in is being integrated, open Main Hall and press F6.
+Open the preview with F6 and confirm that the title and buttons are centered, the teal hint shows above **New Game**, the buttons appear in the order above, **New Game**, **Continue** and **Manage API Keys** are greyed out, **Connect Account** opens the signup page in a browser, and **Settings** opens the settings menu. F5 opens the same scene at startup. To test gameplay while sign-in is being integrated, open Main Hall and press F6.
 
 ## Validation
 
-The revised preview is rendered with Godot 4.7.2. `res://tests/main_screen_test.tscn` checks the button order, the link URLs, that Settings opens and closes the overlay, that New Game, Continue and Manage API Keys stay disabled, and that the title and buttons are centered. These assets do not add authentication or gameplay routing.
+The revised preview is rendered with Godot 4.7.2. `res://tests/main_screen_test.tscn` checks the button order, the teal hint above New Game, the link URLs, that Settings opens and closes the overlay, that New Game, Continue and Manage API Keys stay disabled, and that the title and buttons are centered. These assets do not add authentication or gameplay routing.
