@@ -169,6 +169,8 @@ func _acknowledge_review() -> void:
 	if not TutorialProgress.acknowledge_clue(_clue_to_review.evidence_id):
 		return
 	_reviewed_clues.append(_clue_to_review.evidence_id)
+	if _reviewed_clues.size() >= 2:
+		DayProgressionGuide.begin()
 	_step = Step.COMPLETE
 	for clue in EvidenceState.get_discovered():
 		if _is_practice_clue(clue) and not _reviewed_clues.has(clue.evidence_id):

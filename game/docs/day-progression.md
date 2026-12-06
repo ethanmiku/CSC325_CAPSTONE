@@ -1,18 +1,18 @@
-# Display the Current Day
-
-User Story 2 gives the player a visible day number throughout the investigation.
-The DayProgression autoload draws an ivory serif caption and brass divider in the
-bottom-left corner. It starts at Day 1 and survives room changes.
-
-The `CaseProgression` AutoLoad advances the active investigation when the
-player has collected all three clues on Day 1 or Day 2. It updates the caption
-through `DayProgression.set_displayed_day(new_day)`. The Financial Ledger
-requires all seven other case clues, including the Day 3 Brass Key. The caption
-stays at Day 3 after the ledger is collected.
-
-Press F5 to view the counter. Run res://tests/current_day_display_test.tscn
-to check its initial value, an update to Day 2, and visibility after a room change.
-Run `res://tests/case_evidence_test.tscn` to check the actual clue gates, day
-transitions, and full journal.
+# Day progression
 
 Authors: Jeffrey Jean and OpenAI Codex.
+
+The existing current-day HUD (User Story 2, merged in PR #81) displays an ivory
+serif day caption and brass divider in the bottom-left corner. Its presentation
+API `DayProgression.set_displayed_day(day)` remains available.
+
+User Story 1 connects that display to the sleep-owned investigation state.
+Collecting all three assigned clues on Day 1 or Day 2 unlocks the Guest Room bed;
+it does not automatically change days. Confirming sleep advances once and updates
+the HUD. `CaseProgression.current_day()` delegates to `DayProgression.state` and
+its existing `day_changed(day)` signal forwards actual advancement, so the group's
+placed clues continue to use their existing availability/prerequisite rules.
+
+See [sleep-progression.md](sleep-progression.md) for requirements, safeguards,
+UI behavior, validation, and integration boundaries. Story 3's additional clue
+schedule and Story 4's event scheduler/banners are excluded from this branch.

@@ -21,6 +21,8 @@ buses/default_bus_layout="uid://cokj5nrp37iia"
 
 [autoload]
 
+DayProgressionGuide="*res://ui/tutorial/day_progression_guide.gd"
+
 TutorialProgress="*res://ui/tutorial/tutorial_progress.gd"
 
 DayProgression="*res://ui/day_progression/day_progression.gd"
