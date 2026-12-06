@@ -12,6 +12,8 @@ func _ready() -> void:
 	await _test_room_hud()
 	EvidenceState.reset()
 	print("Evidence collection tests: %d checks, %d failures" % [_checks, _failures])
+	GameAudio.end_investigation()
+	await get_tree().create_timer(0.15).timeout
 	get_tree().quit(1 if _failures else 0)
 
 

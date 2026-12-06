@@ -67,6 +67,8 @@ func investigate() -> bool:
 	if evidence != null:
 		var state := get_node("/root/EvidenceState")
 		already_discovered = not state.discover(evidence)
+		if not already_discovered:
+			GameAudio.play_evidence_discovery()
 	investigation_completed.emit(title, description, already_discovered)
 	return true
 

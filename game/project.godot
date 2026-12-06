@@ -25,6 +25,7 @@ DayProgression="*res://ui/day_progression/day_progression.gd"
 ClaudeDialogue="*res://services/claude_dialogue/claude_dialogue.gd"
 RoomTransition="*res://services/room_transition/room_transition.gd"
 GameSettings="*res://services/game_settings/game_settings.gd"
+GameAudio="*res://services/game_audio/game_audio.gd"
 EvidenceState="*res://services/evidence_state/evidence_state.gd"
 
 [display]

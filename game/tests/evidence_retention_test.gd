@@ -30,6 +30,8 @@ func _ready() -> void:
 	var completed := await _test_room_travel()
 	EvidenceState.reset()
 	print("Evidence retention tests: %d checks, %d failures" % [_checks, _failures])
+	GameAudio.end_investigation()
+	await get_tree().create_timer(0.15).timeout
 	get_tree().quit(0 if completed and _failures == 0 else 1)
 
 
