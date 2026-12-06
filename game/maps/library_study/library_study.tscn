@@ -77,6 +77,9 @@ size = Vector2(16, 16)
 [sub_resource type="RectangleShape2D" id="Rect_64x32"]
 size = Vector2(64, 32)
 
+[sub_resource type="RectangleShape2D" id="Rect_10x10"]
+size = Vector2(10, 10)
+
 [sub_resource type="RectangleShape2D" id="Rect_352x32"]
 size = Vector2(352, 32)
 
@@ -493,10 +496,11 @@ texture = ExtResource("23_inkwell_quill")
 centered = false
 
 [node name="Clue_brass_key" parent="Entities" instance=ExtResource("26_case_clue")]
-position = Vector2(56, 171)
+position = Vector2(56, 193)
 evidence = ExtResource("25_brass_key")
 sparkle_offset = Vector2(4, -5)
-collision_layer = 2
+collision_shape = SubResource("Rect_10x10")
+collision_offset = Vector2(0, -22)
 
 [node name="Clue_brass_key_South" parent="Entities" instance=ExtResource("26_case_clue")]
 position = Vector2(56, 197)
@@ -505,8 +509,7 @@ collision_layer = 2
 show_sparkle = false
 
 [node name="ClueArt" type="Sprite2D" parent="Entities/Clue_brass_key"]
-z_index = 1
-position = Vector2(0, 4)
+position = Vector2(0, -18)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("24_clue_005_brass_key")
 

@@ -118,6 +118,16 @@ func _collect(placement: Array) -> bool:
 	var record := clue.evidence
 	if placement == FOOTPRINTS:
 		await _check_footprints_approach(clue, player)
+	if placement[1] in ["bloodstained_letter_opener", "torn_fabric", "brass_key"]:
+		var art: Sprite2D = clue.get_node("ClueArt")
+		var direction: StringName = player.get_facing()
+		Input.action_press(direction)
+		for frame in range(12):
+			await get_tree().physics_frame
+		Input.action_release(direction)
+		_check(player.get_slide_collision_count() > 0 and player.get_slide_collision(0).get_collider() == clue,
+			"%s stops movement at its pickup side" % record.evidence_name)
+		_check(art.z_index == player.z_index, "%s draws in room depth order with the player" % record.evidence_name)
 	if placement[1] == "torn_letter":
 		Input.action_press("up")
 		for frame in range(12):
@@ -265,7 +275,8 @@ func _approach(placement: Array) -> EvidenceObject:
 			player.global_position = clue.global_position + Vector2(16, 3)
 			player.face("left")
 		"brass_key":
-			player.global_position = clue.global_position + Vector2(0, -13)
+			var shape: CollisionShape2D = clue.get_node("CollisionShape2D")
+			player.global_position = shape.global_position + Vector2(0, -13)
 			player.face("down")
 		"financial_ledger":
 			player.global_position = clue.global_position + Vector2(0, 21)

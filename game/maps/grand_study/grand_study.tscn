@@ -84,6 +84,9 @@ size = Vector2(32, 48)
 [sub_resource type="RectangleShape2D" id="Rect_32x16"]
 size = Vector2(32, 16)
 
+[sub_resource type="RectangleShape2D" id="Rect_14x12"]
+size = Vector2(14, 12)
+
 [sub_resource type="RectangleShape2D" id="Rect_384x32"]
 size = Vector2(384, 32)
 
@@ -560,9 +563,9 @@ texture = ExtResource("41_clue_001_watch")
 [node name="Clue_bloodstained_letter_opener" parent="Entities" instance=ExtResource("43_case_clue")]
 position = Vector2(184, 54)
 evidence = ExtResource("45_bloodstained_letter_opener")
+collision_shape = SubResource("Rect_14x12")
 
 [node name="ClueArt" type="Sprite2D" parent="Entities/Clue_bloodstained_letter_opener"]
-z_index = 1
 position = Vector2(0, -7)
 scale = Vector2(0.5, 0.5)
 texture = ExtResource("44_clue_002_letter_opener")

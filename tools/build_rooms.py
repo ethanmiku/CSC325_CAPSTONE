@@ -131,7 +131,7 @@ CASE_CLUE_PLACEMENTS = {
     "guest_room_b": {
         "torn_letter": ((264, 38), "clue_003_torn_letter.png", (0, 0)),
     },
-    "library_study": {"brass_key": ((56, 171), "clue_005_brass_key.png", (0, 4))},
+    "library_study": {"brass_key": ((56, 193), "clue_005_brass_key.png", (0, -18))},
     "edmund_bedroom": {"financial_ledger": ((48, 165), "clue_007_ledger.png", (0, -33))},
 }
 
@@ -142,10 +142,17 @@ CASE_CLUE_SPARKLE_OFFSETS = {
 }
 
 # These sprites y-sort with the player and furniture instead of drawing above them.
-CASE_CLUES_Y_SORTED = {"broken_pocket_watch", "torn_letter"}
+CASE_CLUES_Y_SORTED = {
+    "broken_pocket_watch", "torn_letter", "bloodstained_letter_opener", "torn_fabric", "brass_key",
+}
 
-# Match the letter's visible paper and keep the ledger's pickup areas close to the desk.
-CASE_CLUE_COLLISION_SIZES = {"torn_letter": (12, 14), "financial_ledger": (8, 12)}
+# Match solid clue footprints to their art and keep the ledger's pickup close to the desk.
+CASE_CLUE_COLLISION_SIZES = {
+    "torn_letter": (12, 14), "bloodstained_letter_opener": (14, 12), "torn_fabric": (14, 14),
+    "brass_key": (10, 10), "financial_ledger": (8, 12),
+}
+# Sort the key with the tabletop while its solid north collider sits in front of it.
+CASE_CLUE_COLLISION_OFFSETS = {"brass_key": (0, -22)}
 
 # The ledger uses one body with shapes at the near and far edges of the desk.
 CASE_CLUE_EXTRA_SHAPES = {"financial_ledger": {"NorthShape": ((8, -42), (8, 12))}}
@@ -773,9 +780,10 @@ def build_room(room, root_name, assets, links):
         clue_scene = scene.ext_res("PackedScene", "res://entities/evidence/case_clue.tscn")
         observation_size = CASE_OBSERVATION_SIZES.get(slug)
         collision_size = observation_size or CASE_CLUE_COLLISION_SIZES.get(slug)
+        collision_offset = CASE_CLUE_COLLISION_OFFSETS.get(slug, (0, 0))
         extra_shapes = CASE_CLUE_EXTRA_SHAPES.get(slug, {})
         additional_points = CASE_CLUE_ADDITIONAL_POINTS.get(slug, {})
-        inspect_only = observation_size or extra_shapes or additional_points
+        inspect_only = observation_size or extra_shapes
         props = {"position": vec(x, y), "evidence": f'ExtResource("{clue}")'}
         sparkle_offset = CASE_CLUE_SPARKLE_OFFSETS.get(slug)
         if sparkle_offset is not None:
@@ -783,6 +791,8 @@ def build_room(room, root_name, assets, links):
         if collision_size:
             shape = scene.rect_shape(*collision_size)
             props["collision_shape"] = f'SubResource("{shape}")'
+        if collision_offset != (0, 0):
+            props["collision_offset"] = vec(*collision_offset)
         if inspect_only:
             props["collision_layer"] = str(INSPECT_ONLY_LAYER)
         if observation_size:
@@ -814,7 +824,8 @@ def build_room(room, root_name, assets, links):
             scene.node("ClueArt", "Sprite2D", f"Entities/Clue_{slug}", props=art_props)
             if not inspect_only:
                 width, height = collision_size or (8, 8)
-                blockers.append((x - width / 2, y - height / 2, width, height))
+                dx, dy = collision_offset
+                blockers.append((x + dx - width / 2, y + dy - height / 2, width, height))
 
     # ---- player
     spawns = room_spawns(room, layout, links)

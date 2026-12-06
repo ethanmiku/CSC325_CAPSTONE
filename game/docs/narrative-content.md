@@ -217,6 +217,8 @@ Grand Study, the pocket watch peeks out from behind the desk to the right of
 the executive chair. In the Snowy Backyard, the walkable footprint trail
 appears on Day 2. The middle set of prints can be inspected once. The journal
 keeps the observation, and the trail stays visible.
+The letter opener, torn fabric, and brass key have solid collision on their
+pickup side and draw in depth order with the player and furniture.
 
 | Day | Resource under `game/entities/evidence/blackwood_manor/` | Evidence ID | Location |
 | --- | --- | --- | --- |
