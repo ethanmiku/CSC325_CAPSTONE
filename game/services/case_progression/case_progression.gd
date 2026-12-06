@@ -15,30 +15,14 @@ const CLUES: Array[EvidenceData] = [
 ]
 const LAST_DAY := 3
 
-var _day := 1
-
-
 func _ready() -> void:
-	EvidenceState.evidence_discovered.connect(_on_evidence_discovered)
-	EvidenceState.discoveries_reset.connect(_set_day.bind(1))
+	# Sleep owns advancement; preserve the clue system's public query and signal.
+	DayProgression.state.day_changed.connect(_on_day_changed)
 
 
 func current_day() -> int:
-	return _day
+	return DayProgression.state.current_day
 
 
-func _on_evidence_discovered(evidence: EvidenceData) -> void:
-	if _day == LAST_DAY or evidence.available_from_day != _day:
-		return
-	for clue in CLUES:
-		if clue.available_from_day == _day and not EvidenceState.is_discovered(clue.evidence_id):
-			return
-	_set_day(_day + 1)
-
-
-func _set_day(day: int) -> void:
-	if _day == day:
-		return
-	_day = day
-	DayProgression.set_displayed_day(day)
+func _on_day_changed(_previous: int, day: int) -> void:
 	day_changed.emit(day)
