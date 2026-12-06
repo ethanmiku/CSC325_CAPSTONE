@@ -2,6 +2,8 @@ class_name EvidenceJournal
 extends Control
 ## Figma Clue Log (76:242). Presentation only; EvidenceState owns collected clues.
 
+signal clue_reviewed(clue: EvidenceData)
+
 # The prototype shows eight slots. Set this to the authored case's clue count.
 # This is a display target, never a collection limit or a source of clue identities.
 @export_range(0, 1000) var expected_clue_count := 8
@@ -37,6 +39,8 @@ const FIVE_PIXELS := [
 	"..#####..",
 ]
 
+var _new_evidence_highlight: Panel
+var _attention_tween: Tween
 var _reviewed_entry: Button
 
 
@@ -50,6 +54,7 @@ func _ready() -> void:
 	back_button.pressed.connect(_back_to_entries)
 	EvidenceState.evidence_discovered.connect(_on_evidence_collected)
 	EvidenceState.discoveries_reset.connect(_on_discoveries_reset)
+	EvidenceState.review_state_changed.connect(_refresh_attention)
 	refresh()
 
 
@@ -117,10 +122,12 @@ func refresh() -> void:
 		found_entries.add_child(_clue_button(entries[index], index + 1))
 	for index in range(entries.size(), total):
 		missing_entries.add_child(_missing_row(index + 1))
+	_refresh_attention()
 
 
 func _review_clue(clue: EvidenceData, entry: Button) -> void:
 	_reviewed_entry = entry
+	EvidenceState.mark_reviewed(clue.evidence_id)
 	detail_title.text = clue.evidence_name
 	detail_description.text = clue.description
 	detail_location.text = "Location: %s" % clue.location
@@ -129,6 +136,7 @@ func _review_clue(clue: EvidenceData, entry: Button) -> void:
 	detail.show()
 	detail_scroll.scroll_vertical = 0
 	back_button.grab_focus()
+	clue_reviewed.emit(clue)
 
 
 func _back_to_entries() -> void:
@@ -175,6 +183,12 @@ func _clue_button(clue: EvidenceData, slot: int) -> Button:
 	badge.offset_right = badge.offset_left + BADGE_SIZE
 	badge.offset_top = -BADGE_SIZE / 2
 	badge.offset_bottom = BADGE_SIZE / 2
+	entry.set_meta("evidence_id", clue.evidence_id)
+	var unread_highlight := _make_unread_outline(2)
+	unread_highlight.name = "UnreadHighlight"
+	entry.add_child(unread_highlight)
+	unread_highlight.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	unread_highlight.visible = EvidenceState.is_unread(clue.evidence_id)
 	entry.pressed.connect(_review_clue.bind(clue, entry))
 	return entry
 
@@ -205,3 +219,37 @@ func _badge(value: String, font_size: int) -> Panel:
 	badge.add_child(number)
 	number.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return badge
+
+
+func _make_unread_outline(width: int) -> Panel:
+	var outline := Panel.new()
+	outline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	outline.z_index = 5
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color.TRANSPARENT
+	style.border_color = Color("ffdf55")
+	style.set_border_width_all(width)
+	style.set_corner_radius_all(5)
+	outline.add_theme_stylebox_override("panel", style)
+	return outline
+
+
+func _refresh_attention() -> void:
+	var has_unread := EvidenceState.unread_count() > 0
+	if has_unread and not is_instance_valid(_new_evidence_highlight):
+		_new_evidence_highlight = _make_unread_outline(4)
+		_new_evidence_highlight.name = "NewEvidenceHighlight"
+		tab_button.add_child(_new_evidence_highlight)
+		_new_evidence_highlight.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, -3)
+	if is_instance_valid(_new_evidence_highlight):
+		_new_evidence_highlight.visible = has_unread
+		if has_unread and (_attention_tween == null or not _attention_tween.is_running()):
+			_attention_tween = _new_evidence_highlight.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+			_attention_tween.tween_property(_new_evidence_highlight, "modulate:a", 0.45, 0.65)
+			_attention_tween.tween_property(_new_evidence_highlight, "modulate:a", 1.0, 0.65)
+		elif not has_unread and _attention_tween != null:
+			_attention_tween.kill()
+	for entry in found_entries.get_children():
+		var outline := entry.get_node_or_null("UnreadHighlight") as Panel
+		if outline != null:
+			outline.visible = EvidenceState.is_unread(entry.get_meta("evidence_id", &""))
