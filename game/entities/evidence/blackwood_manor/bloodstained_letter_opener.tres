@@ -6,4 +6,6 @@
 script = ExtResource("1")
 evidence_id = &"blackwood_bloodstained_letter_opener"
 evidence_name = "Bloodstained Letter Opener"
+location = "Grand Study, fireplace"
+available_from_day = 1
 description = "An ornate letter opener stained with blood. It appears to belong to Edmund, although it is unclear whether it was used to commit the murder."

@@ -23,7 +23,10 @@
 [ext_resource type="Texture2D" path="res://maps/library_study/furniture/papers_pile.png" id="21_papers_pile"]
 [ext_resource type="Texture2D" path="res://maps/library_study/furniture/open_book.png" id="22_open_book"]
 [ext_resource type="Texture2D" path="res://maps/library_study/furniture/inkwell_quill.png" id="23_inkwell_quill"]
-[ext_resource type="Texture2D" path="res://shared_assets/decorations/lighting/chandelier_large.png" id="24_chandelier_large"]
+[ext_resource type="Texture2D" path="res://shared_assets/decorations/evidence/clue_005_brass_key.png" id="24_clue_005_brass_key"]
+[ext_resource type="Resource" path="res://entities/evidence/blackwood_manor/brass_key.tres" id="25_brass_key"]
+[ext_resource type="PackedScene" path="res://entities/evidence/case_clue.tscn" id="26_case_clue"]
+[ext_resource type="Texture2D" path="res://shared_assets/decorations/lighting/chandelier_large.png" id="27_chandelier_large"]
 
 [sub_resource type="TileSetAtlasSource" id="Atlas_room"]
 texture = ExtResource("2_library_study_tileset")
@@ -489,6 +492,24 @@ position = Vector2(50, -43)
 texture = ExtResource("23_inkwell_quill")
 centered = false
 
+[node name="Clue_brass_key" parent="Entities" instance=ExtResource("26_case_clue")]
+position = Vector2(56, 171)
+evidence = ExtResource("25_brass_key")
+sparkle_offset = Vector2(4, -5)
+collision_layer = 2
+
+[node name="Clue_brass_key_South" parent="Entities" instance=ExtResource("26_case_clue")]
+position = Vector2(56, 197)
+evidence = ExtResource("25_brass_key")
+collision_layer = 2
+show_sparkle = false
+
+[node name="ClueArt" type="Sprite2D" parent="Entities/Clue_brass_key"]
+z_index = 1
+position = Vector2(0, 4)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("24_clue_005_brass_key")
+
 [node name="Player" parent="Entities" instance=ExtResource("3_player")]
 position = Vector2(328, 159)
 speed = 80
@@ -498,7 +519,7 @@ z_index = 20
 
 [node name="CH" type="Sprite2D" parent="Overhead"]
 position = Vector2(152, 84)
-texture = ExtResource("24_chandelier_large")
+texture = ExtResource("27_chandelier_large")
 centered = false
 
 [node name="Walls" type="StaticBody2D" parent="."]

@@ -103,7 +103,7 @@ Production interviews depend on Angel's confirmation of the new IDs and the mano
 
 ### Eight physical clues
 
-These descriptions and narrative purposes complement Ethan's existing Clues & Evidence system. The torn letter and financial ledger are the only physical clues that reference Lazarus. Exact locations, technical evidence IDs, collection prerequisites, the confirmed murder weapon, and the torn letter's author are **TBD**.
+These descriptions and narrative purposes complement Ethan's existing Clues & Evidence system. The torn letter and financial ledger are the only physical clues that reference Lazarus. The confirmed murder weapon and the torn letter's author are **TBD**.
 
 #### Day 1 — The Murder
 
@@ -208,18 +208,36 @@ Reveals Lazarus's full identity, his relationship to Eve, and her potential moti
 
 ### Evidence resource mapping
 
-Phase 1 authors the approved clue copy as Godot EvidenceData resources for Ethan's existing discovery and journal flow. The resources are unattached to production rooms and their location fields are blank. The IDs below are provisional and require team confirmation before placement or progression wiring. The existing demo and sample API IDs refer to sample content.
+The generated rooms place the existing Godot evidence resources at the locations
+below and show the matching sprites from the Blackwood Clue Asset Pack. A small
+gold sparkle marks each clue while it can be inspected. Face the clue and press
+**!** to investigate it. The sparkle stops after inspection. Picked-up objects
+disappear, and the journal keeps their descriptions and locations. In the
+Grand Study, the pocket watch peeks out from behind the desk to the right of
+the executive chair. In the Snowy Backyard, the walkable footprint trail
+appears on Day 2. The middle set of prints can be inspected once. The journal
+keeps the observation, and the trail stays visible.
 
-| Day | Resource path under `game/entities/evidence/blackwood_manor/` | Provisional evidence ID |
-| --- | --- | --- |
-| 1 | `broken_pocket_watch.tres` | `blackwood_broken_pocket_watch` |
-| 1 | `bloodstained_letter_opener.tres` | `blackwood_bloodstained_letter_opener` |
-| 1 | `medicine_vial.tres` | `blackwood_medicine_vial` |
-| 2 | `torn_fabric.tres` | `blackwood_torn_fabric` |
-| 2 | `mysterious_footprints.tres` | `blackwood_mysterious_footprints` |
-| 2 | `torn_letter.tres` | `blackwood_torn_letter` |
-| 3 | `brass_key.tres` | `blackwood_brass_key` |
-| 3 | `financial_ledger.tres` | `blackwood_financial_ledger` |
+| Day | Resource under `game/entities/evidence/blackwood_manor/` | Evidence ID | Location |
+| --- | --- | --- | --- |
+| 1 | `broken_pocket_watch.tres` | `blackwood_broken_pocket_watch` | Grand Study, executive desk |
+| 1 | `bloodstained_letter_opener.tres` | `blackwood_bloodstained_letter_opener` | Grand Study, fireplace |
+| 1 | `medicine_vial.tres` | `blackwood_medicine_vial` | Attached Bathroom, cabinet |
+| 2 | `torn_fabric.tres` | `blackwood_torn_fabric` | Clara's Bedroom, beside the dressing screen |
+| 2 | `mysterious_footprints.tres` | `blackwood_mysterious_footprints` | Snowy Backyard, snow path |
+| 2 | `torn_letter.tres` | `blackwood_torn_letter` | Guest Room B, between the ochre and plum beds |
+| 3 | `brass_key.tres` | `blackwood_brass_key` | Library Study, table between the red armchairs |
+| 3 | `financial_ledger.tres` | `blackwood_financial_ledger` | Edmund's Bedroom, writing desk |
+
+Day 1 and Day 2 each allow any order within the day. Finding the last clue in
+either set advances the day. Earlier clues remain available in the journal.
+The ledger appears in the center of the writing desk on Day 3 once all seven
+other case clues are in the journal. It can be inspected from either side of
+the desk.
+`CASE_CLUE_PLACEMENTS` in `tools/build_rooms.py` controls the interaction
+points and sprite offsets.
+
+Gameplay evidence integration by OpenAI Codex.
 
 ### Historical mystery
 
@@ -241,4 +259,4 @@ The creature's existence, the origin of the growl, and the identity of the real 
 
 ### Implementation scope
 
-This reference establishes narrative content. Delivery details for the clues, interviews, and story beats are **TBD**. Accusation mechanics are outside this documentation task.
+This reference establishes narrative content. Delivery details for interviews and other story beats are **TBD**.
