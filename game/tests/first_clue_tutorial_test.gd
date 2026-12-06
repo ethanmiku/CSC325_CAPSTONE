@@ -96,6 +96,8 @@ func _ready() -> void:
 	if not await _check_opener_first():
 		return
 	print("PASS: collect and review clues in either order, then return to exploration")
+	GameAudio.end_investigation()
+	await get_tree().create_timer(0.15).timeout
 	get_tree().quit()
 
 
