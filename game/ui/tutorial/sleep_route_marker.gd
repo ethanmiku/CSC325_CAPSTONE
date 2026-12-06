@@ -33,10 +33,6 @@ func _draw() -> void:
 		Vector2(-10, -2.5), Vector2(-1, -2.5), Vector2(-1, -6),
 		Vector2(8, 0), Vector2(-1, 6), Vector2(-1, 2.5), Vector2(-10, 2.5),
 	])
-	var shadow := PackedVector2Array()
-	for point in silhouette:
-		shadow.append(point + Vector2(0, 1.5))
-	draw_colored_polygon(shadow, Color("19121be0"))
 	draw_colored_polygon(silhouette, Color("d5a640"))
 	var edge := silhouette.duplicate()
 	edge.append(silhouette[0])
