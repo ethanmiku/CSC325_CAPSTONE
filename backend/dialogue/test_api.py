@@ -247,6 +247,7 @@ class ClaudeServiceTests(SimpleTestCase):
             'Facts you know:\n'
             '- Your account is that you were preparing dinner in the kitchen.\n'
             '- You heard a loud noise.\n'
+            '- You do not know where the noise came from.\n'
             '- You say you witnessed nothing.\n\n'
             'Speak in character in first person, using a few short sentences. '
             'Use only the supplied facts when discussing the case. '

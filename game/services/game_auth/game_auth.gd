@@ -7,12 +7,15 @@ signal approval_ready
 const JSON_HEADERS := ["Content-Type: application/json", "Accept: application/json"]
 const LOOPBACK_URL := "^http://(127\\.0\\.0\\.1|localhost)(:[0-9]+)?(/[^?#]*)?$"
 const CREDENTIAL_LENGTH := 43
+const CONFIG_PATH := "res://config/backend.json"
+const BASE_URL_ENV := "BLACKWOOD_BACKEND_URL"
 
 enum RequestStage { IDLE, STARTING, POLLING }
 
 var confirmation_code := ""
 var status_message := "Not connected."
 
+var _base_url := ""
 var _http: HTTPRequest
 var _stage := RequestStage.IDLE
 var _approval_path := ""
@@ -26,6 +29,7 @@ var _token_expires_ms := 0
 
 
 func _ready() -> void:
+	_base_url = _resolve_backend_url()
 	_http = HTTPRequest.new()
 	_http.timeout = 15.0
 	_http.max_redirects = 0
@@ -34,7 +38,18 @@ func _ready() -> void:
 
 
 func backend_url() -> String:
-	return str(ProjectSettings.get_setting("backend/base_url")).strip_edges().trim_suffix("/")
+	return _base_url
+
+
+func _resolve_backend_url() -> String:
+	var url := OS.get_environment(BASE_URL_ENV).strip_edges()
+	if url.is_empty():
+		var config: Variant = JSON.parse_string(FileAccess.get_file_as_string(CONFIG_PATH))
+		if config is Dictionary and config.get("base_url") is String:
+			url = config["base_url"].strip_edges()
+	if url.is_empty():
+		push_error("No backend URL: set \"base_url\" in %s or %s." % [CONFIG_PATH, BASE_URL_ENV])
+	return url.trim_suffix("/")
 
 
 func account_page_url() -> String:

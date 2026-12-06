@@ -6,4 +6,7 @@
 script = ExtResource("1")
 evidence_id = &"blackwood_financial_ledger"
 evidence_name = "Financial Ledger"
+location = "Edmund's Bedroom, writing desk"
+available_from_day = 3
+prerequisite_evidence_ids = Array[StringName]([&"blackwood_broken_pocket_watch", &"blackwood_bloodstained_letter_opener", &"blackwood_medicine_vial", &"blackwood_torn_fabric", &"blackwood_mysterious_footprints", &"blackwood_torn_letter", &"blackwood_brass_key"])
 description = "An old financial ledger contains a confidential compensation entry dating back approximately ten years.\n\nSubject: Lazarus Appleton\n\nRecipient: Eve Appleton — Mother\n\nPurpose: Private compensation following disappearance.\n\nThe entry indicates that the matter was to remain confidential."

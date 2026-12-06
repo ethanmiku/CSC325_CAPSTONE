@@ -3,15 +3,17 @@
 {% block title %}Sign up{% endblock %}
 
 {% block content %}
-<h1>Sign up</h1>
-{% if limited %}
-<p>Too many signup attempts. Try again later.</p>
-{% endif %}
-<form method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
-    <button type="submit">Create account</button>
-</form>
-<p>Already have an account? <a href="{% url 'accounts:login' %}{% if next %}?next={{ next|urlencode:'' }}{% endif %}">Log in</a></p>
+<section class="panel">
+    <h1>Create account</h1>
+    {% if limited %}
+    <p class="limited">Too many signup attempts. Try again later.</p>
+    {% endif %}
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+        <button type="submit">Create account</button>
+    </form>
+    <p class="note">Already have an account? <a href="{% url 'accounts:login' %}{% if next %}?next={{ next|urlencode:'' }}{% endif %}">Log in</a></p>
+</section>
 {% endblock %}

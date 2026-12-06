@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="murder-mystery-game"
-run/main_scene="res://maps/main_hall/main_hall.tscn"
+run/main_scene="res://ui/main_screen/main_screen_preview.tscn"
 config/features=PackedStringArray("4.7", "Mobile")
 config/icon="res://icon.svg"
 
@@ -27,10 +27,7 @@ ClaudeDialogue="*res://services/claude_dialogue/claude_dialogue.gd"
 RoomTransition="*res://services/room_transition/room_transition.gd"
 GameSettings="*res://services/game_settings/game_settings.gd"
 EvidenceState="*res://services/evidence_state/evidence_state.gd"
-
-[backend]
-
-base_url="http://127.0.0.1:8000"
+CaseProgression="*res://services/case_progression/case_progression.gd"
 
 [display]
 
@@ -67,6 +64,10 @@ down={
 [input_devices]
 
 pointing/emulate_touch_from_mouse=true
+
+[layer_names]
+
+2d_physics/layer_2="Inspect Only"
 
 [physics]
 

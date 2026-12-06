@@ -6,4 +6,6 @@
 script = ExtResource("1")
 evidence_id = &"blackwood_medicine_vial"
 evidence_name = "Medicine Vial"
+location = "Attached Bathroom, cabinet"
+available_from_day = 1
 description = "A small medicine vial containing traces of an unidentified substance. Its connection to Edmund's death remains uncertain."

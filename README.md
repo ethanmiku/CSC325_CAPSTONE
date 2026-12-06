@@ -27,6 +27,7 @@ The goal is to create an engaging detective experience where players use logical
 - [macOS setup](backend/SETUP_MAC.md)
 - [NPC dialogue API contract and Godot handoff](backend/docs/dialogue-api.md)
 - [Account linking and API key recovery](backend/docs/accounts.md#game-account-linking)
+- [Backend hosting: Docker image, environment variables and Cloudflare mode](backend/docs/deployment.md)
 
 The local dialogue MVP supports Claude-generated replies from MongoDB-backed NPC profiles.
 The backend owns NPC data, conversation history, validation, prompts, and Claude access.
@@ -36,9 +37,13 @@ exchanges by account, playthrough ID, and NPC ID.
 ## Game development
 
 The game is a Godot 4.7.2 project in [game](game). Open `game/project.godot` in the
-editor and run it; it starts in the Main Hall. Backend hosting is a work in progress,
-so for now NPC dialogue needs the backend running locally at `http://127.0.0.1:8000`.
-Walking between rooms works without it.
+editor and run it; it starts in the Main Hall. NPC dialogue goes to the backend
+address in [game/config/backend.json](game/config/backend.json), which is the hosted
+backend at `https://blackwood.mozzydash.com`
+([backend/docs/deployment.md](backend/docs/deployment.md)). To use a backend running
+on your own computer, launch Godot with `BLACKWOOD_BACKEND_URL=http://127.0.0.1:8000`
+or edit that file; see [game/docs/backend-url.md](game/docs/backend-url.md). Walking
+between rooms works without a backend.
 
 To try live NPC dialogue, run the [dialogue test scene](backend/docs/dialogue-api.md#godot-integration-handoff)
 and select **Connect account**. Save an Anthropic key on the linked account's web page.
@@ -70,7 +75,7 @@ flowchart TD
             gameplay <--> ui
         end
 
-        subgraph backend["Django REST API"]
+        subgraph backend["Django REST API (Docker container)"]
             api["Request Handling"]
             validation["Input Validation"]
             logic["Game Logic"]
@@ -87,7 +92,9 @@ flowchart TD
         end
 
         db[("MongoDB")]
-        ui <-->|HTTP / JSON| api
+        cloudflare["Cloudflare Tunnel (HTTPS)"]
+        ui <-->|HTTPS / JSON| cloudflare
+        cloudflare <-->|Tunnel| api
         data <-->|Read / Write| db
     end
 
@@ -96,7 +103,7 @@ flowchart TD
     ai <-->|Prompt / Dialogue| claude
 ```
 
-Solid two-way arrows represent requests and responses. Dotted arrows show private configuration used by the backend. Database access uses the MongoDB Django Backend; private credentials include the database credentials and Claude API key.
+Solid two-way arrows represent requests and responses. Dotted arrows show private configuration used by the backend. Database access uses the MongoDB Django Backend; private credentials include the database credentials and Claude API key. When hosted, the backend runs as a Docker container behind a Cloudflare Tunnel, which provides HTTPS without opening a port on the server, and MongoDB is a cloud instance. See [backend/docs/deployment.md](backend/docs/deployment.md).
 
 ## Test Plan
 
@@ -115,10 +122,11 @@ furniture art and the camera.
 
 The workflow in [.github/workflows/ci-cd.yml](.github/workflows/ci-cd.yml) runs on
 every branch push and every pull request targeting `main`. It also supports a
-manual live evaluation on `main`. It has two jobs:
-**Build-Test-Deploy** for the backend and **Game-Test** for the Godot client.
+manual live evaluation on `main`. It has three jobs:
+**Build-Test-Deploy** for the backend, **Game-Test** for the Godot client, and
+**Backend-Image**, which builds the backend's Docker image once both pass.
 
-Build-Test-Deploy has five named stages implemented as workflow steps:
+Build-Test-Deploy has four named stages implemented as workflow steps:
 
 | Stage | Behavior |
 | --- | --- |
@@ -126,13 +134,11 @@ Build-Test-Deploy has five named stages implemented as workflow steps:
 | Dependencies | Installs `backend/requirements.txt` and runs `pip check`. |
 | Test | Runs Django system checks and the backend automated tests. |
 | Eval | Scores fixture replies on PRs to `main` and uploads the JSON report. Either score below its threshold fails the job. A manual run on `main` can evaluate live Claude replies. |
-| Deploy | After successful tests on a push to `main`, prints `Deploying... (placeholder; no deployment configured)`. |
 
-Deploy is skipped for feature branches and pull requests. A failed setup,
-dependency installation, or test prevents the Deploy step from running.
-**The Deploy step is a placeholder: no backend is hosted or deployed yet.**
-The job has read-only repository permissions. Its timeout is ten minutes for
-pushes and PRs and thirty minutes for the manual live evaluation.
+The job keeps its name even though its Deploy step moved to Backend-Image: the
+branch ruleset requires status checks by name, so renaming it would mean updating
+the ruleset too. The job has read-only repository permissions. Its timeout is ten
+minutes for pushes and PRs and thirty minutes for the manual live evaluation.
 
 Game-Test runs alongside it, with the same permissions and timeout:
 
@@ -142,6 +148,19 @@ Game-Test runs alongside it, with the same permissions and timeout:
 | Import | Runs `godot --headless --import` to build the import cache, which is not committed. Fails if any script has an error. |
 | Test | Runs every scene named `game/tests/<name>_test.tscn` headless. A test scene exits with a non-zero code when a check fails. This includes `room_walk_test.tscn` and `evidence_discovery_test.tscn`. |
 | Room data check | Installs Pillow and runs `python tools/build_rooms.py --check`, which validates door links and spawn points and compares each generated room with its preview image. |
+
+Backend-Image runs only after both jobs above pass. It's the deploy stage:
+
+| Event | Behavior |
+| --- | --- |
+| Pull request to `main` | Builds the image from `backend/Dockerfile` without pushing it, so a broken Dockerfile fails the PR. |
+| Push to `main` | Builds the image and pushes it to `ghcr.io/ethanmiku/csc325_capstone-backend:sha-<full commit SHA>`. |
+
+It doesn't run for pushes to other branches or for the manual evaluation. It is the
+only job with `packages: write`, which it needs to push to GitHub Container Registry.
+The hosting server picks up new images on its own; that part is outside this
+repository. The image, its settings and how it's hosted are described in
+[backend/docs/deployment.md](backend/docs/deployment.md).
 
 ### Run CI checks locally
 
@@ -178,6 +197,16 @@ Run the import first on a fresh clone. The walk test prints
 `RESULT passes=N failures=0` and exits with a non-zero code if a check fails. CI runs
 every scene named `game/tests/<name>_test.tscn`, so a new test scene with that name is
 picked up without changing the workflow.
+
+To reproduce Backend-Image's pull request build, install Docker and run from the
+repository root:
+
+```sh
+docker build -t blackwood-backend backend
+```
+
+To run the image against a temporary MongoDB, follow "Running the image locally" in
+[backend/docs/deployment.md](backend/docs/deployment.md).
 
 ## Sprint 3 NPC dialogue evaluation
 
@@ -277,13 +306,17 @@ This is a limited check, not proof that the history contains no secrets.
 
 The manual live evaluation uses the `ANTHROPIC_API_KEY` Actions secret and the
 `ANTHROPIC_MODEL` Actions variable. Unit tests and PR evaluations use mocked Claude
-responses. Before adding real deployment, store runtime credentials under
-**Settings > Secrets and variables > Actions** and reference them through
-GitHub's `secrets` context. Backend credentials include
-`DJANGO_SECRET_KEY`, `MONGODB_URI`, and `API_KEY_ENCRYPTION_KEY`; securely provision them
-to the future runtime. Never pass production credentials to PR tests or print
-secret values in logs. `ANTHROPIC_MODEL` and `MONGODB_DATABASE` are configuration,
-not credentials.
+responses.
+
+The hosted backend's runtime credentials (`DJANGO_SECRET_KEY`, `MONGODB_URI`,
+`API_KEY_ENCRYPTION_KEY` and `EMAIL_HOST_PASSWORD` when using SMTP) are passed
+to the container on the hosting server, for example as an env file. They are never
+baked into the image: `backend/.dockerignore` keeps `.env` files out of the build.
+CI never receives them; the Backend-Image job uses only the workflow's
+`GITHUB_TOKEN` to push the image to GitHub Container Registry. The full list of
+variables is in [backend/docs/deployment.md](backend/docs/deployment.md#environment-variables).
+Never pass production credentials to PR tests or print secret values in logs.
+`ANTHROPIC_MODEL` and `MONGODB_DATABASE` are configuration, not credentials.
 
 If a credential is discovered in history, revoke or rotate it immediately and
 coordinate any history cleanup with the team. Pattern scans cannot prove that
@@ -298,16 +331,17 @@ After obtaining repository write access, a teammate can:
 2. Create a feature branch with `git switch -c your-feature-name`.
 3. Make changes, run checks, commit, and push with
    `git push -u origin your-feature-name`.
-4. Open a PR targeting `main` and inspect the **Build-Test-Deploy** and **Game-Test** checks in the PR's Checks tab.
+4. Open a PR targeting `main` and inspect the **Build-Test-Deploy**, **Game-Test** and **Backend-Image** checks in the PR's Checks tab.
 5. Address failures and request a teammate's review. Once the ruleset is active,
    passing tests and approval are required before merging.
 6. After merging, open **Actions > Backend & Godot CI/CD** and inspect the run for `main`.
-   It repeats the tests and executes the placeholder Deploy step.
+   It repeats the tests, then builds the backend image and pushes it to GitHub Container Registry.
 
-**Sanity-check status:** local tests pass, and both jobs have passed on GitHub for
-branch pushes, pull requests and merges to `main`. Backend hosting is a work in
-progress, so the assignment's requirement to see a running deployment is not yet
-satisfied.
+**Sanity-check status:** local tests pass, and Build-Test-Deploy and Game-Test have
+passed on GitHub for branch pushes, pull requests and merges to `main`. The backend
+image builds and runs locally, but Backend-Image hasn't run on GitHub yet, and the
+hosted backend isn't verified as running. Until it is, the assignment's requirement
+to see a running deployment is not yet satisfied.
 
 ## AI-use statement
 
@@ -326,7 +360,8 @@ passed all 34 tests; the workflow and instructions explicitly use that directory
 to avoid a misleading successful run with no tests. No failure in a live GitHub 
 Actions run has been observed yet; this statement should be updated if further 
 issues are found there. The team chose a placeholder Deploy step, and AI 
-documented that it performs no actual deployment. Branch rules and real deployment
+documented that it performs no actual deployment. That step was later replaced by
+the Backend-Image job. Branch rules and real deployment
 must not be represented as completed until verified.
 
 For the Godot side of CI, we used Claude Code to plan and write the `Game-Test` job,
@@ -336,3 +371,11 @@ opened the pull requests. Before anything was pushed, the job's steps were run l
 on fresh clones: the project imported without script errors, the room walk test
 reported 105 passes and 0 failures, and a deliberately broken script made the job
 fail. The job's first run on GitHub passed.
+
+For backend hosting, we used Claude Code to compare hosting options and draft a
+guide for the Docker image, the Cloudflare settings and the Backend-Image job. A
+teammate made the changes on the `backend-hosting` branch. Claude Code then reviewed the
+branch: it built the image and ran it against a temporary MongoDB with Cloudflare
+mode on. Migrations ran, the health check passed, plain HTTP was redirected to
+HTTPS and an unknown host name was rejected. As of now, the webpage will be hosted at
+[https://blackwood.mozzydash.com](https://blackwood.mozzydash.com).

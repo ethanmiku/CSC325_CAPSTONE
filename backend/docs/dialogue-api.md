@@ -45,6 +45,17 @@ backend settings, `ANTHROPIC_API_KEY`, and `ANTHROPIC_MODEL` configured. Both mo
 profiles without connecting to MongoDB. The live command makes 45 requests
 and can reveal model changes on the covered cases.
 
+Codex updated the Day 1 profiles and evaluation after PR #78. Arthur explicitly
+does not know where the noise came from, and Clara could not tell which sound
+came first. The evaluation accepts supported expressions of uncertainty and
+still rejects definite source or timing claims in those cases. To use the new
+prompt facts in an existing database, refresh Arthur and Clara's stored
+profiles from the updated seed defaults. From `backend` on the configured host,
+run `python manage.py seed_npc_profiles --update`. This refreshes the Day 1
+facts for Arthur and Clara and seeds either profile in full if it is missing.
+Codex added this option and regression coverage for replies that hedge before
+claiming a source for the noise.
+
 ## Database setup
 
 With MongoDB configured, run these commands from `backend` to apply the schema
@@ -68,8 +79,9 @@ MongoDB profile, and remove any game interactions that use its ID.
 
 ## Connection and conventions
 
-- The default backend URL is `http://127.0.0.1:8000`. Godot reads `backend/base_url`
-  from Project Settings for account linking, account management, and dialogue.
+- The default URL is `https://blackwood.mozzydash.com`, configured in `game/config/backend.json`.
+  `BLACKWOOD_BACKEND_URL` overrides it for account linking, account management, and dialogue.
+  Use `http://127.0.0.1:8000` for local desktop development. See the [Godot backend URL guide](../../game/docs/backend-url.md).
 - Use the trailing slash shown on each endpoint.
 - Request bodies use `Content-Type: application/json`.
 - Responses use JSON. Clients should send `Accept: application/json`.
@@ -239,11 +251,13 @@ request will succeed.
 Start with a desktop Godot client and Django running on the same computer. Each
 teammate can run their own local backend using the Windows or macOS setup guide.
 `127.0.0.1` refers to the computer running the client; it does not reach a teammate's
-computer. A shared remote backend is a separate deployment task.
+computer. The shared hosted backend is described in [deployment.md](deployment.md).
+The game uses it by default; launch Godot with
+`BLACKWOOD_BACKEND_URL=http://127.0.0.1:8000` to use a local backend instead.
 
 | Backend owner | Godot owner |
 | --- | --- |
-| Maintain the API contract and communicate changes. | Use one configurable API base URL, initially `http://127.0.0.1:8000`. |
+| Maintain the API contract and communicate changes. | Use the backend URL resolved by `GameAuth`. |
 | Validate the game token and request, then return documented JSON responses. | Send the bearer token, `Content-Type: application/json`, and `Accept: application/json`. |
 | Maintain NPC profiles, case facts, and prompts. | Send the ID of the NPC being interviewed. |
 | Decrypt the player's saved key and configure the model, output budget, and timeout. | Keep the Anthropic key out of Godot. Store the game token in memory. |

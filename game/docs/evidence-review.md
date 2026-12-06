@@ -17,9 +17,8 @@ the journal is open returns to that empty state.
 
 1. Run `game/maps/evidence_demo/evidence_demo.tscn` with **F6**. Open **CLUES**
    and verify that the empty message appears.
-2. Close the journal, choose **Evidence in front**, and press **!**. Close the
-   discovery result. Choose **Second clue in front**, press **!**, and close the
-   second result.
+2. Close the journal, choose **Evidence in front**, and press **!**. Choose
+   **Second clue in front** and press **!** again.
 3. Open **CLUES**. Select **Torn Note** and confirm its name, description, and
    Study location. Select **Back to clues**.
 4. Select **Broken Watch** and confirm its name and its own description. Close

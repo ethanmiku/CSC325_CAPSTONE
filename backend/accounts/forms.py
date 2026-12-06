@@ -1,12 +1,26 @@
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth.forms import (
+    AuthenticationForm,
+    PasswordChangeForm,
+    PasswordResetForm,
+    SetPasswordForm,
+    UserCreationForm,
+)
 from django.contrib.auth.models import User
 from django.views.decorators.debug import sensitive_variables
 
 from . import api_keys
 
 
-class SignupForm(UserCreationForm):
+class NoLabelSuffix:
+    """Labels without Django's trailing colon, as in the site's design."""
+
+    def __init__(self, *args, **kwargs):
+        kwargs.setdefault('label_suffix', '')
+        super().__init__(*args, **kwargs)
+
+
+class SignupForm(NoLabelSuffix, UserCreationForm):
     email = forms.EmailField(required=True)
 
     class Meta(UserCreationForm.Meta):
@@ -20,11 +34,13 @@ class SignupForm(UserCreationForm):
         return email
 
 
-class LoginForm(AuthenticationForm):
+class LoginForm(NoLabelSuffix, AuthenticationForm):
     # Django's own error message is kept: it doesn't say whether the account exists.
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['username'].label = 'Username or email'
+        self.fields['username'].widget.attrs['placeholder'] = 'Enter username'
+        self.fields['password'].widget.attrs['placeholder'] = 'Enter password'
 
 
 # A generous bound, not Anthropic's key format: it only stops oversized input
@@ -32,11 +48,11 @@ class LoginForm(AuthenticationForm):
 API_KEY_MAX_LENGTH = 512
 
 
-class ApiKeyForm(forms.Form):
+class ApiKeyForm(NoLabelSuffix, forms.Form):
     # PasswordInput doesn't echo the key back into the page after an error.
     # strip=True removes spaces around a pasted key; spaces inside it are an error.
-    api_key = forms.CharField(label='Anthropic API key', widget=forms.PasswordInput, strip=True,
-                              max_length=API_KEY_MAX_LENGTH)
+    api_key = forms.CharField(label='API key', strip=True, max_length=API_KEY_MAX_LENGTH,
+                              widget=forms.PasswordInput(attrs={'placeholder': 'sk-ant-...'}))
 
     @sensitive_variables('key')
     def clean_api_key(self):
@@ -52,3 +68,16 @@ class ApiKeyForm(forms.Form):
         except api_keys.KeyCheckUnavailable:
             raise forms.ValidationError("Couldn't reach Anthropic to check the key. Try again.") from None
         return key
+
+
+# Django's own forms for the password pages, with the same labels.
+class ThemedPasswordChangeForm(NoLabelSuffix, PasswordChangeForm):
+    pass
+
+
+class ThemedPasswordResetForm(NoLabelSuffix, PasswordResetForm):
+    pass
+
+
+class ThemedSetPasswordForm(NoLabelSuffix, SetPasswordForm):
+    pass

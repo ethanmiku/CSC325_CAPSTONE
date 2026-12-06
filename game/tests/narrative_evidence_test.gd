@@ -50,6 +50,7 @@ var _failures := 0
 
 func _ready() -> void:
 	var ids: Dictionary = {}
+	var ledger: EvidenceData
 	for entry in CLUES:
 		var slug: String = entry[0]
 		var clue := load(RESOURCE_DIR + slug + ".tres") as EvidenceData
@@ -63,18 +64,29 @@ func _ready() -> void:
 		ids[clue.evidence_id] = true
 		_check(clue.evidence_name == entry[1], "%s preserves the approved title" % slug)
 		_check(clue.description == entry[2], "%s preserves the approved description" % slug)
-		_check(clue.location.is_empty(), "%s leaves location unassigned" % slug)
+		_check(not clue.location.is_empty(), "%s has an authored room location" % slug)
 
 		var references_lazarus := clue.description.containsn("Lazarus")
 		var names_lazarus := clue.description.containsn("Lazarus Appleton")
 		var identifies_mother := clue.description.contains("Recipient: Eve Appleton — Mother")
 		var is_ledger := slug == "financial_ledger"
+		if is_ledger:
+			ledger = clue
+		else:
+			_check(clue.prerequisite_evidence_ids.is_empty(), "%s has no prerequisite clue" % slug)
 		_check(references_lazarus == (slug == "torn_letter" or is_ledger),
 			"%s follows the Lazarus reference boundary" % slug)
 		_check(names_lazarus == is_ledger, "%s follows the full-name boundary" % slug)
 		_check(identifies_mother == is_ledger, "%s follows the relationship boundary" % slug)
 
 	_check(ids.size() == 8, "Exactly eight distinct clues loaded")
+	if ledger != null:
+		var other_ids := ids.keys()
+		other_ids.erase(ledger.evidence_id)
+		other_ids.sort()
+		var prerequisites := ledger.prerequisite_evidence_ids.duplicate()
+		prerequisites.sort()
+		_check(prerequisites == other_ids, "The ledger requires each of the other seven clue IDs")
 	print("RESULT clues=%d failures=%d" % [ids.size(), _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
 
