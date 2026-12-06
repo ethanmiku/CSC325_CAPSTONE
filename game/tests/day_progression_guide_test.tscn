@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tests/day_progression_guide_test.gd" id="1"]
+
+[node name="DayProgressionGuideTest" type="Node"]
+script = ExtResource("1")
