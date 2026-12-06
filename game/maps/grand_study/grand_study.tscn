@@ -40,7 +40,12 @@
 [ext_resource type="Texture2D" path="res://maps/library_study/furniture/open_book.png" id="38_open_book"]
 [ext_resource type="Texture2D" path="res://maps/library_study/furniture/inkwell_quill.png" id="39_inkwell_quill"]
 [ext_resource type="Texture2D" path="res://shared_assets/decorations/lighting/candlestick.png" id="40_candlestick"]
-[ext_resource type="Texture2D" path="res://shared_assets/decorations/lighting/chandelier_large.png" id="41_chandelier_large"]
+[ext_resource type="Texture2D" path="res://shared_assets/decorations/evidence/clue_001_watch.png" id="41_clue_001_watch"]
+[ext_resource type="Resource" path="res://entities/evidence/blackwood_manor/broken_pocket_watch.tres" id="42_broken_pocket_watch"]
+[ext_resource type="PackedScene" path="res://entities/evidence/case_clue.tscn" id="43_case_clue"]
+[ext_resource type="Texture2D" path="res://shared_assets/decorations/evidence/clue_002_letter_opener.png" id="44_clue_002_letter_opener"]
+[ext_resource type="Resource" path="res://entities/evidence/blackwood_manor/bloodstained_letter_opener.tres" id="45_bloodstained_letter_opener"]
+[ext_resource type="Texture2D" path="res://shared_assets/decorations/lighting/chandelier_large.png" id="46_chandelier_large"]
 
 [sub_resource type="TileSetAtlasSource" id="Atlas_room"]
 texture = ExtResource("2_grand_study_tileset")
@@ -78,6 +83,9 @@ size = Vector2(32, 48)
 
 [sub_resource type="RectangleShape2D" id="Rect_32x16"]
 size = Vector2(32, 16)
+
+[sub_resource type="RectangleShape2D" id="Rect_14x12"]
+size = Vector2(14, 12)
 
 [sub_resource type="RectangleShape2D" id="Rect_384x32"]
 size = Vector2(384, 32)
@@ -543,6 +551,25 @@ position = Vector2(0, -22)
 texture = ExtResource("40_candlestick")
 centered = false
 
+[node name="Clue_broken_pocket_watch" parent="Entities" instance=ExtResource("43_case_clue")]
+position = Vector2(214, 138)
+evidence = ExtResource("42_broken_pocket_watch")
+
+[node name="ClueArt" type="Sprite2D" parent="Entities/Clue_broken_pocket_watch"]
+position = Vector2(0, -13)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("41_clue_001_watch")
+
+[node name="Clue_bloodstained_letter_opener" parent="Entities" instance=ExtResource("43_case_clue")]
+position = Vector2(184, 54)
+evidence = ExtResource("45_bloodstained_letter_opener")
+collision_shape = SubResource("Rect_14x12")
+
+[node name="ClueArt" type="Sprite2D" parent="Entities/Clue_bloodstained_letter_opener"]
+position = Vector2(0, -7)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("44_clue_002_letter_opener")
+
 [node name="Player" parent="Entities" instance=ExtResource("3_player")]
 position = Vector2(184, 239)
 speed = 80
@@ -552,7 +579,7 @@ z_index = 20
 
 [node name="C1" type="Sprite2D" parent="Overhead"]
 position = Vector2(168, 52)
-texture = ExtResource("41_chandelier_large")
+texture = ExtResource("46_chandelier_large")
 centered = false
 
 [node name="Walls" type="StaticBody2D" parent="."]

@@ -16,5 +16,5 @@ func _ready() -> void:
 func can_investigate() -> bool:
 	return (
 		enabled and is_visible_in_tree() and not is_queued_for_deletion()
-		and (evidence == null or evidence.is_valid())
+		and (evidence == null or (evidence.is_valid() and EvidenceState.is_available(evidence)))
 	)

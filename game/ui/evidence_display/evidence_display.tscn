@@ -1,7 +1,8 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://ui/evidence_display/evidence_display.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/evidence_journal/evidence_journal.tscn" id="2_journal"]
+[ext_resource type="FontFile" path="res://ui/settings_menu/PixelifySans.ttf" id="3_font"]
 
 [node name="EvidenceDisplay" type="CanvasLayer"]
 layer = 10
@@ -13,65 +14,18 @@ mouse_filter = 2
 
 [node name="EvidenceJournal" parent="Root" instance=ExtResource("2_journal")]
 
-[node name="Modal" type="ColorRect" parent="Root"]
-unique_name_in_owner = true
+[node name="ClueNoticeLayer" type="CanvasLayer" parent="."]
+layer = 110
+
+[node name="ClueNotice" type="Label" parent="ClueNoticeLayer"]
 visible = false
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0.02, 0.03, 0.05, 0.94)
-
-[node name="Margin" type="MarginContainer" parent="Root/Modal"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = 24.0
-offset_top = 24.0
-offset_right = -24.0
-offset_bottom = -24.0
-grow_horizontal = 2
-grow_vertical = 2
-
-[node name="Content" type="VBoxContainer" parent="Root/Modal/Margin"]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="DescriptionScroll" type="ScrollContainer" parent="Root/Modal/Margin/Content"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
-horizontal_scroll_mode = 0
-
-[node name="Text" type="VBoxContainer" parent="Root/Modal/Margin/Content/DescriptionScroll"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 16
-
-[node name="TitleLabel" type="Label" parent="Root/Modal/Margin/Content/DescriptionScroll/Text"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 28
-autowrap_mode = 3
-
-[node name="StatusLabel" type="Label" parent="Root/Modal/Margin/Content/DescriptionScroll/Text"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 20
-autowrap_mode = 3
-
-[node name="DescriptionLabel" type="Label" parent="Root/Modal/Margin/Content/DescriptionScroll/Text"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 22
-autowrap_mode = 3
-
-[node name="CloseButton" type="Button" parent="Root/Modal/Margin/Content"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 64)
-layout_mode = 2
-theme_override_font_sizes/font_size = 24
-text = "Close"
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.83, 0.42, 1)
+theme_override_colors/font_outline_color = Color(0.1, 0.07, 0.06, 1)
+theme_override_colors/font_shadow_color = Color(0.1, 0.07, 0.06, 0.7)
+theme_override_constants/outline_size = 3
+theme_override_constants/shadow_offset_x = 0
+theme_override_constants/shadow_offset_y = 2
+theme_override_fonts/font = ExtResource("3_font")
+theme_override_font_sizes/font_size = 18
+text = "New Clue Found!"

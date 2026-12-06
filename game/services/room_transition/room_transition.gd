@@ -5,6 +5,7 @@ extends CanvasLayer
 
 signal transition_started(scene_path: String, spawn_name: String)
 signal transition_finished(scene_path: String, spawn_name: String)
+signal transition_failed
 
 ### Variables ###
 const FADE_TIME = 0.25
@@ -32,7 +33,7 @@ func is_busy() -> bool:
 
 # Fades out, loads scene_path and fades back in. The new room places the player at the
 # SpawnPoints child named spawn_name. Calls made while a transition is running are ignored
-func go_to(scene_path: String, spawn_name: String) -> void:
+func go_to(scene_path: String, spawn_name: String, opens_door: bool = false) -> void:
 	if _busy:
 		return
 	if not ResourceLoader.exists(scene_path):
@@ -60,8 +61,11 @@ func go_to(scene_path: String, spawn_name: String) -> void:
 		for controls in get_tree().get_nodes_in_group("touch_controls"):
 			controls.set_enabled(true)
 		await _finish()
+		transition_failed.emit()
 		return
 	await get_tree().scene_changed
+	if opens_door:
+		GameAudio.play_door_open()
 
 	# A joystick release swallowed by the fade must not carry on walking the new player.
 	# The new player stays frozen until the fade-in is done

@@ -30,7 +30,10 @@
 [ext_resource type="Texture2D" path="res://maps/library_study/furniture/papers_pile.png" id="28_papers_pile"]
 [ext_resource type="Texture2D" path="res://maps/library_study/furniture/inkwell_quill.png" id="29_inkwell_quill"]
 [ext_resource type="Texture2D" path="res://shared_assets/decorations/objects/vase_flowers.png" id="30_vase_flowers"]
-[ext_resource type="Texture2D" path="res://shared_assets/decorations/lighting/chandelier_large.png" id="31_chandelier_large"]
+[ext_resource type="Texture2D" path="res://shared_assets/decorations/evidence/clue_007_ledger.png" id="31_clue_007_ledger"]
+[ext_resource type="Resource" path="res://entities/evidence/blackwood_manor/financial_ledger.tres" id="32_financial_ledger"]
+[ext_resource type="PackedScene" path="res://entities/evidence/case_clue.tscn" id="33_case_clue"]
+[ext_resource type="Texture2D" path="res://shared_assets/decorations/lighting/chandelier_large.png" id="34_chandelier_large"]
 
 [sub_resource type="TileSetAtlasSource" id="Atlas_room"]
 texture = ExtResource("2_edmund_bedroom_tileset")
@@ -73,6 +76,9 @@ size = Vector2(64, 32)
 
 [sub_resource type="RectangleShape2D" id="Rect_32x32"]
 size = Vector2(32, 32)
+
+[sub_resource type="RectangleShape2D" id="Rect_8x12"]
+size = Vector2(8, 12)
 
 [sub_resource type="RectangleShape2D" id="Rect_112x32"]
 size = Vector2(112, 32)
@@ -384,6 +390,22 @@ position = Vector2(0, -22)
 texture = ExtResource("30_vase_flowers")
 centered = false
 
+[node name="Clue_financial_ledger" parent="Entities" instance=ExtResource("33_case_clue")]
+position = Vector2(48, 165)
+evidence = ExtResource("32_financial_ledger")
+collision_shape = SubResource("Rect_8x12")
+collision_layer = 2
+
+[node name="NorthShape" type="CollisionShape2D" parent="Entities/Clue_financial_ledger"]
+position = Vector2(8, -42)
+shape = SubResource("Rect_8x12")
+
+[node name="ClueArt" type="Sprite2D" parent="Entities/Clue_financial_ledger"]
+z_index = 1
+position = Vector2(0, -33)
+scale = Vector2(0.5, 0.5)
+texture = ExtResource("31_clue_007_ledger")
+
 [node name="Player" parent="Entities" instance=ExtResource("3_player")]
 position = Vector2(120, 79)
 speed = 80
@@ -393,7 +415,7 @@ z_index = 20
 
 [node name="C1" type="Sprite2D" parent="Overhead"]
 position = Vector2(104, 100)
-texture = ExtResource("31_chandelier_large")
+texture = ExtResource("34_chandelier_large")
 centered = false
 
 [node name="Walls" type="StaticBody2D" parent="."]
