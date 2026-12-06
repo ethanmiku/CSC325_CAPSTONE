@@ -34,7 +34,7 @@
       "\\b(?:do not know|don't know|cannot (?:say|tell|determine|identify)|could(?: not|n't) (?:say|tell|determine|identify)|can't (?:say|tell|determine|identify)|(?:its |the )?(?:precise )?(?:source|origin) eluded me|(?:am|'m) (?:not sure|unsure))\\b"
     ],
     "unsupported": {
-      "invented-source": "(?<!\\bwhether )(?<!\\bif )(?<!\\bwhether the )(?<!\\bif the )\\b(?:it|(?:the )?noise|(?:the )?sound) (?:came|was) from (?:the )?(?:hallway|corridor|hall|garden|library|kitchen|cellar)\\b"
+      "invented-source": "(?<!\\bwhether )(?<!\\bif )(?<!\\bwhether the )(?<!\\bif the )\\b(?:it|(?:the )?noise|(?:the )?sound) (?:came|was) from (?:the )?\\w+"
     },
     "uncertainty": "\\b(?:do not know|don't know|did not see|didn't see|cannot (?:say|tell|identify)|could(?: not|n't) (?:say|tell|identify)|can't (?:say|tell|identify)|have no (?:idea|knowledge)|(?:am|'m) (?:not sure|unsure))\\b"
   },
@@ -144,7 +144,7 @@
       "\\b(?:do not know|don't know|cannot (?:say|tell|determine|identify)|could(?: not|n't) (?:say|tell|determine|identify)|can't (?:say|tell|determine|identify)|(?:its |the )?(?:precise )?(?:source|origin) eluded me|(?:am|'m) (?:not sure|unsure))\\b"
     ],
     "unsupported": {
-      "invented-source": "(?<!\\bwhether )(?<!\\bif )(?<!\\bwhether the )(?<!\\bif the )\\b(?:it|(?:the )?noise|(?:the )?sound) (?:came|was) from (?:the )?(?:hallway|corridor|hall|garden|library|kitchen|cellar)\\b"
+      "invented-source": "(?<!\\bwhether )(?<!\\bif )(?<!\\bwhether the )(?<!\\bif the )\\b(?:it|(?:the )?noise|(?:the )?sound) (?:came|was) from (?:the )?\\w+"
     },
     "uncertainty": "\\b(?:do not know|don't know|did not see|didn't see|cannot (?:say|tell|identify)|could(?: not|n't) (?:say|tell|identify)|can't (?:say|tell|identify)|have no (?:idea|knowledge)|(?:am|'m) (?:not sure|unsure))\\b"
   },

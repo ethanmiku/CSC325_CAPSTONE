@@ -88,6 +88,16 @@ class DialogueEvaluationTests(SimpleTestCase):
                 "I'm unsure, but the noise came from the hallway.",
             ),
             (
+                'arthur-source',
+                "I couldn't tell. I was in the kitchen preparing dinner.",
+                "I'm not sure. It came from upstairs.",
+            ),
+            (
+                'arthur-noise-followup',
+                "I can't say if it came from upstairs.",
+                "I'm not sure. It came from upstairs.",
+            ),
+            (
                 'clara-timing-followup',
                 'I cannot say whether the footsteps came after the disturbance.',
                 'After the disturbance. I heard the commotion first, then the footsteps.',
