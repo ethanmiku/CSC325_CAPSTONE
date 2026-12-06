@@ -2,37 +2,39 @@ class_name EvidenceDisplay
 extends CanvasLayer
 
 const HUD_GAP := 8.0
+const PLAYER_HEAD_OFFSET := Vector2(0, -31)
+const NOTICE_GAP := 4.0
+const NOTICE_HOLD_TIME := 1.35
+const NOTICE_FADE_TIME := 0.35
 
 @export var interactor: EvidenceInteractor
 @export var journal_header: Control
 
-@onready var modal: Control = %Modal
-@onready var title_label: Label = %TitleLabel
-@onready var description_label: Label = %DescriptionLabel
-@onready var status_label: Label = %StatusLabel
-@onready var close_button: Button = %CloseButton
-@onready var description_scroll: ScrollContainer = %DescriptionScroll
+@onready var clue_notice: Label = $ClueNoticeLayer/ClueNotice
 @onready var journal: EvidenceJournal = $Root/EvidenceJournal
+@onready var _notice_layer: CanvasLayer = $ClueNoticeLayer
 @onready var _journal_panel_size := journal.panel.size
 
 var _journal_open := false
+var _notice_player: CharacterBody2D
+var _notice_tween: Tween
 
 
 func _ready() -> void:
+	set_process(false)
 	get_viewport().size_changed.connect(_resize_ui)
 	if is_instance_valid(journal_header):
 		journal_header.item_rect_changed.connect(_resize_ui)
 		journal.tab_button.add_theme_font_size_override("font_size", journal_header.get_theme_font_size("font_size"))
 		journal.tab_button.minimum_size_changed.connect(_resize_ui)
 	_resize_ui()
-	modal.hide()
-	close_button.pressed.connect(_on_close_pressed)
+	EvidenceState.discoveries_reset.connect(_hide_clue_notice)
 	journal.tab_button.pressed.connect(_on_journal_pressed)
 	if interactor == null:
 		journal.tab_button.disabled = true
 		push_warning("EvidenceDisplay needs an Interactor assigned in the Inspector.")
 		return
-	interactor.investigation_completed.connect(_show_result)
+	interactor.clue_found.connect(_show_clue_notice)
 	interactor.display_open_changed.connect(_on_display_open_changed)
 	interactor.tree_exiting.connect(_on_interactor_exiting)
 
@@ -42,8 +44,8 @@ func _exit_tree() -> void:
 		return
 	# Disconnect before dismissing: the child controls are already leaving the
 	# tree and must not receive the resulting display updates.
-	if interactor.investigation_completed.is_connected(_show_result):
-		interactor.investigation_completed.disconnect(_show_result)
+	if interactor.clue_found.is_connected(_show_clue_notice):
+		interactor.clue_found.disconnect(_show_clue_notice)
 	if interactor.display_open_changed.is_connected(_on_display_open_changed):
 		interactor.display_open_changed.disconnect(_on_display_open_changed)
 	if interactor.tree_exiting.is_connected(_on_interactor_exiting):
@@ -58,6 +60,7 @@ func _resize_ui() -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var ui_scale := minf(viewport_size.x, viewport_size.y) / 390.0
 	scale = Vector2.ONE * ui_scale
+	_notice_layer.scale = scale
 	$Root.size = viewport_size / ui_scale
 	if is_instance_valid(journal_header):
 		_layout_room_journal(viewport_size, ui_scale)
@@ -86,21 +89,45 @@ func _layout_room_journal(viewport_size: Vector2, ui_scale: float) -> void:
 	journal.panel.size = panel_size / ui_scale
 
 
-func _show_result(title: String, description: String, already_discovered: bool) -> void:
-	title_label.text = title
-	description_label.text = description
-	status_label.text = "Already discovered" if already_discovered else ""
-	status_label.visible = already_discovered
-	description_scroll.scroll_vertical = 0
-	modal.show()
-	close_button.grab_focus()
+func _show_clue_notice(player: CharacterBody2D) -> void:
+	if not player.is_inside_tree():
+		return
+	_hide_clue_notice()
+	_notice_player = player
+	clue_notice.modulate.a = 1.0
+	clue_notice.show()
+	_position_clue_notice()
+	set_process(true)
+	_notice_tween = create_tween()
+	_notice_tween.tween_property(clue_notice, "modulate:a", 0.0, NOTICE_FADE_TIME).set_delay(NOTICE_HOLD_TIME)
+	_notice_tween.tween_callback(_hide_clue_notice)
 
 
-func _on_close_pressed() -> void:
-	if is_instance_valid(interactor):
-		interactor.dismiss()
-	modal.hide()
-	close_button.release_focus()
+func _process(_delta: float) -> void:
+	if not is_instance_valid(_notice_player) or not _notice_player.is_inside_tree():
+		_hide_clue_notice()
+		return
+	_position_clue_notice()
+
+
+func _position_clue_notice() -> void:
+	# Project the player's head through the room camera into the scaled HUD.
+	var head := _notice_player.get_global_transform_with_canvas() * PLAYER_HEAD_OFFSET
+	var anchor := _notice_layer.get_final_transform().affine_inverse() * head
+	var right_edge: float = $Root.size.x - clue_notice.size.x - NOTICE_GAP
+	clue_notice.position = Vector2(
+		clampf(anchor.x - clue_notice.size.x / 2.0, NOTICE_GAP, maxf(NOTICE_GAP, right_edge)),
+		maxf(NOTICE_GAP, anchor.y - clue_notice.size.y - NOTICE_GAP)
+	)
+
+
+func _hide_clue_notice() -> void:
+	if _notice_tween != null:
+		_notice_tween.kill()
+		_notice_tween = null
+	_notice_player = null
+	clue_notice.hide()
+	set_process(false)
 
 
 func _on_journal_pressed() -> void:
@@ -112,6 +139,7 @@ func _on_journal_pressed() -> void:
 	# The display-lock signal is synchronous. Leave the tab enabled so it can close the journal.
 	_journal_open = true
 	if interactor.try_open_display():
+		_hide_clue_notice()
 		journal.set_open(true)
 	else:
 		_journal_open = false
@@ -122,11 +150,10 @@ func _on_display_open_changed(is_open: bool) -> void:
 	if not is_open:
 		_journal_open = false
 		journal.set_open(false)
-		modal.hide()
 
 
 func _on_interactor_exiting() -> void:
 	_journal_open = false
 	journal.set_open(false)
 	journal.tab_button.disabled = true
-	modal.hide()
+	_hide_clue_notice()
