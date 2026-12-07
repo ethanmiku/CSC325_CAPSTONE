@@ -39,13 +39,22 @@ func _ready() -> void:
 
 
 func visit(scene: PackedScene, node_name: String, speaker: String, id: String, greeting: String, keyboard: bool) -> void:
-	var room = scene.instantiate()
+	var room := scene.instantiate() as Room
+	var entrance := "from_main_hall" if scene == LIBRARY else "start"
+	room.default_spawn = entrance
 	add_child(room)
 	var suspect := room.get_node_or_null("Entities/" + node_name) as StaticBody2D
 	check(suspect != null, "%s is in the expected room" % speaker)
 	if suspect != null:
 		var player = room.get_node("Entities/Player")
-		player.position = suspect.position + Vector2(0, 16)
+		var spawn: Marker2D = room.get_node("SpawnPoints/" + entrance)
+		check(player.position.is_equal_approx(spawn.position), "%s visit starts at the normal entrance" % speaker)
+		var route: Array[Vector2]
+		if scene == LIBRARY:
+			route = [Vector2(328, 105), Vector2(168, 105), Vector2(168, 101)]
+		else:
+			route = [Vector2(64, 207), Vector2(64, 96)]
+		check(await walk_to(player, route), "%s can be reached by walking from the entrance" % speaker)
 		player.face("up")
 		for frame in range(3):
 			await get_tree().physics_frame
@@ -77,6 +86,30 @@ func visit(scene: PackedScene, node_name: String, speaker: String, id: String, g
 			check(player._controls_enabled, "Closing the greeting restores movement")
 	room.queue_free()
 	await room.tree_exited
+
+
+# Follow the same cardinal inputs as a player, with a timeout for blocked paths.
+func walk_to(player: CharacterBody2D, waypoints: Array[Vector2]) -> bool:
+	for point in waypoints:
+		for axis in range(2):
+			var remaining := point[axis] - player.position[axis]
+			if absf(remaining) <= 1.5:
+				continue
+			var action: StringName
+			if axis == 0:
+				action = &"right" if remaining > 0 else &"left"
+			else:
+				action = &"down" if remaining > 0 else &"up"
+			Input.action_press(action)
+			for frame in range(240):
+				await get_tree().physics_frame
+				if absf(point[axis] - player.position[axis]) <= 1.5:
+					break
+			Input.action_release(action)
+			if absf(point[axis] - player.position[axis]) > 1.5:
+				push_error("Blocked walking %s toward %s at %s" % [action, point, player.position])
+				return false
+	return true
 
 
 func discover(id: StringName) -> void:
