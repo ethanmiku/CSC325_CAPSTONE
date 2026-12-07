@@ -45,6 +45,17 @@ func _ready() -> void:
 	check(badge.panel.modulate.a > 0 and badge.panel.modulate.a < 1, "Entry notice fades in")
 	badge._process(badge.FADE_IN_SECONDS * 0.5 + 1)
 	check(is_equal_approx(badge.panel.modulate.a, 1), "Room name remains fully visible during the reading hold")
+	var interactor: EvidenceInteractor = room.get_node("EvidenceDisplay").interactor
+	# NPC dialogue uses this lock without opening the journal or pausing the tree.
+	check(interactor.try_open_display(), "A conversation can acquire the shared display lock")
+	var before_dialogue: float = badge._elapsed
+	badge._process(5)
+	check(not badge.visible and is_equal_approx(badge._elapsed, before_dialogue),
+		"The conversation hides the notice and preserves its reading time")
+	interactor.dismiss()
+	badge._process(0.1)
+	check(badge.visible and is_equal_approx(badge._elapsed, before_dialogue + 0.1),
+		"The notice resumes from the same point when the conversation closes")
 	get_tree().paused = true
 	var elapsed: float = badge._elapsed
 	badge._process(5)

@@ -71,7 +71,7 @@ func _layout() -> void:
 			var bounds: Rect2 = control.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, control.size)
 			y = maxf(y, bounds.end.y + 12)
 	visible = not _finished and not get_tree().paused and not RoomTransition.is_busy()
-	if display != null and display.journal.panel.visible:
+	if display != null and (display.journal.panel.visible or display.interactor.is_display_open):
 		hide()
 	var width := minf(FONT.get_string_size(room_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x + 36, maxf(1, viewport_size.x - 32))
 	room_label.position = Vector2(18, 8)
