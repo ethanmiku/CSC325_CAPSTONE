@@ -75,7 +75,13 @@ func _show_save_feedback(message: String) -> void:
 	_scroll.ensure_control_visible.call_deferred(_save_feedback)
 
 func _reset_save_controls() -> void:
-	if not is_visible_in_tree():
-		_save_confirmation.hide()
-		_save_feedback.hide()
-		_save_button.disabled = false
+	if is_visible_in_tree():
+		var in_study_lesson := SaveGame.is_in_study_lesson()
+		_save_button.disabled = in_study_lesson
+		_save_feedback.visible = in_study_lesson
+		if in_study_lesson:
+			_save_feedback.text = SaveGame.save_block_reason()
+		return
+	_save_confirmation.hide()
+	_save_feedback.hide()
+	_save_button.disabled = false

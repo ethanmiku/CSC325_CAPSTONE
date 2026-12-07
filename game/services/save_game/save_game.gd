@@ -39,8 +39,15 @@ func begin_investigation() -> void:
 	_investigation = true
 
 
+func is_in_study_lesson() -> bool:
+	var scene := get_tree().current_scene
+	return scene != null and scene.scene_file_path == RoomTransition.STUDY_LESSON
+
+
 ## Returns an empty string when the current scene and account can be saved.
 func save_block_reason() -> String:
+	if is_in_study_lesson():
+		return "Leave the study tutorial to save your game."
 	if _account_id.is_empty():
 		return "Sign in to save your game."
 	if _gameplay_busy():
