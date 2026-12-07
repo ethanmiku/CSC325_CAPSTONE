@@ -14,9 +14,9 @@ func _ready() -> void:
 	_panel.name = "WinConditionLesson"
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("21191cf5")
-	style.border_color = Color("dcb75d")
+	style.border_color = Color("f3d17c")
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(8)
+	style.set_corner_radius_all(6)
 	style.content_margin_left = 18
 	style.content_margin_right = 18
 	style.content_margin_top = 14
@@ -33,6 +33,7 @@ func _ready() -> void:
 	_message.custom_minimum_size = Vector2(540, 0)
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message.add_theme_font_size_override("font_size", 18)
+	_message.add_theme_color_override("font_color", Color("f3d17c"))
 	contents.add_child(_message)
 	_acknowledge = Button.new()
 	_acknowledge.text = "I understand - finish tutorial"
