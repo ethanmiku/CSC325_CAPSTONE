@@ -191,6 +191,13 @@ func _collect(placement: Array) -> bool:
 	var animation: AnimationPlayer = sparkle.get_node("AnimationPlayer")
 	_check(sparkle.is_visible_in_tree() and animation.is_playing(),
 		"%s sparkles while available to inspect" % record.evidence_name)
+	var clue_art := clue.get_node_or_null("ClueArt") as Sprite2D
+	var art_anchor := clue_art.position if clue_art != null else Vector2.ZERO
+	_check(sparkle.position - art_anchor == Vector2(5, -5),
+		"The %s sparkle uses the shared upper-right placement" % record.evidence_name)
+	if clue_art != null and sparkle.z_index == clue_art.z_index:
+		_check(sparkle.get_index() > clue_art.get_index(),
+			"The %s sparkle draws over its own sprite" % record.evidence_name)
 	var chime := GameAudio.get_node("EvidenceChime") as AudioStreamPlayer
 	chime.stop()
 	button.pressed.emit()
