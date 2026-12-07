@@ -205,9 +205,9 @@ func _is_game_credential(value: Variant) -> bool:
 
 
 func _is_account_id(value: Variant) -> bool:
-	# Server IDs are short alphanumeric strings, such as a MongoDB ObjectId.
+	# Server IDs are short strings of letters, digits, "-" and "_", such as a MongoDB ObjectId.
 	return value is String and not value.is_empty() and value.length() <= 64 \
-		and ("a" + value).is_valid_ascii_identifier()
+		and ("a" + value.replace("-", "_")).is_valid_ascii_identifier()
 
 
 func _is_positive_number(value: Variant) -> bool:
