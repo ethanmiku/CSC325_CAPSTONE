@@ -18,7 +18,7 @@
     --rust: #7a5238;           /* field + button borders */
     --field-text: rgba(224, 235, 247, 0.9);
     --panel: rgba(30, 23, 26, 0.85);
-    --s: 1.25;                 /* scale from the 874x402 mobile frame to desktop */
+    --s: 1.25;                 /* scale from the 874x402 design frame */
 }
 
 * { box-sizing: border-box; }
@@ -226,16 +226,20 @@ a:hover { color: var(--cream); }
 .userbar {
     position: absolute; top: calc(14px * var(--s)); right: calc(18px * var(--s));
     display: flex; align-items: center; gap: calc(10px * var(--s));
+    max-width: calc(100% - 36px * var(--s));
     z-index: 10;
 }
 .userbar .who {
     font-family: "Silkscreen", monospace; font-size: calc(9px * var(--s));
     letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 .userbar .who b { color: var(--cream); font-weight: 400; }
 
 /* <details> menu: opens without JavaScript */
-.burger { position: relative; }
+.burger { position: relative; flex: none; }
 .burger summary {
     list-style: none; cursor: pointer;
     width: calc(34px * var(--s)); height: calc(34px * var(--s));
@@ -300,8 +304,50 @@ a:hover { color: var(--cream); }
 
 /* ---- Narrow screens ---- */
 @media (max-width: 760px) {
-    :root { --s: 1; }
-    .screen { grid-auto-rows: min-content; padding: 72px 16px 64px; }
-    .title { font-size: 44px; }
-    .userbar { top: 12px; right: 12px; }
+    body {
+        display: flex;
+        flex-direction: column;
+        min-height: 100dvh;
+    }
+
+    .screen {
+        flex: 1 0 auto;
+        width: 100%;
+        min-height: 0;
+        grid-template-columns: minmax(0, 1fr);
+        padding: 72px 16px 20px;
+    }
+
+    .title { font-size: clamp(36px, 12vw, 60px); }
+    main { width: min(100%, 400px); }
+    .account main { width: min(100%, 460px); }
+    label { font-size: max(12px, calc(9px * var(--s))); }
+    .panel .saved { flex-wrap: wrap; }
+    .panel .saved span { white-space: normal; }
+
+    main input:is([type=text], [type=email], [type=password], :not([type])) {
+        min-height: 44px;
+        font-size: max(16px, 1em);
+    }
+
+    main form button[type=submit], .btn-create, .menu-button { min-height: 44px; }
+    .menu-button, .menu-button:hover, .menu-button[aria-current="page"] { background: var(--ink); }
+
+    .userbar {
+        top: 12px;
+        right: 12px;
+        max-width: calc(100% - 24px);
+    }
+
+    .burger summary { width: 44px; height: 44px; }
+
+    .repo-link {
+        position: static;
+        transform: none;
+        width: 44px;
+        height: 44px;
+        margin: 0 auto 10px;
+    }
+
+    .repo-link svg { width: 30px; height: 30px; }
 }
