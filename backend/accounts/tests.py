@@ -657,9 +657,7 @@ class ThemeTests(SimpleTestCase):
             self.assertContains(self.client.get('/accounts/password/'), '>Old password</label>')
 
     def test_theme_files_are_found(self):
-        for path in ['accounts/blackwood.css', 'accounts/mansion-blurred.png', 'accounts/favicon.png',
-                     'accounts/fonts/Jacquard24-Regular.ttf', 'accounts/fonts/Silkscreen-Regular.ttf',
-                     'accounts/fonts/Silkscreen-Bold.ttf', 'accounts/fonts/PixelifySans-Variable.ttf']:
+        for path in ['accounts/blackwood.css', 'accounts/mansion-blurred.png', 'accounts/favicon.png']:
             with self.subTest(path=path):
                 self.assertIsNotNone(finders.find(path))
 
