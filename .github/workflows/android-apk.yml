@@ -130,10 +130,17 @@ jobs:
           ls -l builds/blackwood-debug.apk
 
       - name: Check APK contents
-        # The game needs config/backend.json to find the backend.
+        # Both ABIs must be present (arm64 phones and Quest, x86_64 emulators), and
+        # the game needs config/backend.json to find the backend.
         run: |
           unzip -l builds/blackwood-debug.apk > apk-contents.txt
-          grep -E 'lib/(arm64-v8a|x86_64)/' apk-contents.txt
+          grep -E 'lib/.*/libgodot_android\.so' apk-contents.txt
+          for abi in arm64-v8a x86_64; do
+            if ! grep -q "lib/$abi/libgodot_android.so" apk-contents.txt; then
+              echo "::error::lib/$abi/libgodot_android.so is missing from the APK"
+              exit 1
+            fi
+          done
           if ! grep -q 'config/backend.json' apk-contents.txt; then
             echo "::error::config/backend.json is missing from the APK"
             cat apk-contents.txt
