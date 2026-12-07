@@ -25,6 +25,10 @@ func start_new_playthrough() -> void:
 func restore_playthrough_id(playthrough_id: String) -> void:
 	_game_session_id = playthrough_id
 
+# New Game calls this so NPCs don't remember an earlier playthrough's conversations.
+func start_new_session() -> void:
+	_game_session_id = _generate_session_id()
+
 func is_pending() -> bool:
 	return _pending
 

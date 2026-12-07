@@ -210,13 +210,13 @@ Reveals Lazarus's full identity, his relationship to Eve, and her potential moti
 
 The generated rooms place the existing Godot evidence resources at the locations
 below and show the matching sprites from the Blackwood Clue Asset Pack. A small
-gold sparkle marks each clue while it can be inspected. Face the clue and press
-**!** to investigate it. The sparkle stops after inspection. Picked-up objects
-disappear, and the journal keeps their descriptions and locations. In the
-Grand Study, the pocket watch peeks out from behind the desk to the right of
-the executive chair. In the Snowy Backyard, the walkable footprint trail
-appears on Day 2. The middle set of prints can be inspected once. The journal
-keeps the observation, and the trail stays visible.
+gold sparkle marks the edge of each clue while it can be inspected. Face it
+and press **!** to investigate it. The sparkle stops after inspection.
+Picked-up objects disappear, and the journal keeps their descriptions and
+locations. In the Grand Study, the pocket watch peeks out from behind the desk
+to the right of the executive chair. In the Snowy Backyard, the walkable
+footprint trail appears on Day 2. The middle set of prints can be inspected
+once. The journal keeps the observation, and the trail stays visible.
 The letter opener, torn fabric, and brass key have solid collision on their
 pickup side and draw in depth order with the player and furniture.
 

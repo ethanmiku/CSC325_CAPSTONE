@@ -19,7 +19,9 @@ The prologue uses existing room art, character sprites, and the shared dialogue 
 
 US-10 now has a dedicated Main Hall entry scene: `res://maps/movement_tutorial/movement_tutorial.tscn`. It inherits the room and teaches movement before guiding the player through the Guest Room door. The ordinary Main Hall remains exploration-only, so loading a saved room or returning through a door does not restart the lesson.
 
-The previous Snowy Backyard tutorial route is retired. New Game and opening-cutscene handoffs remain separate integration work; they must deliberately select the tutorial scene when appropriate. This location change does not alter `story_intro.gd` or the existing cutscene's normal Main Hall destination.
+The game starts on the title screen. Once the player has connected an account, **New Game** opens `res://maps/story_intro/story_intro.tscn` through `RoomTransition` (see `game/docs/main-screen.md`), and the cutscene enters Main Hall at `start`.
+
+The previous Snowy Backyard tutorial route is retired. Handing off from the opening cutscene to the movement tutorial is separate, pending integration work; it must deliberately select the tutorial scene when appropriate. This location change does not alter `story_intro.gd` or the existing cutscene's normal Main Hall destination.
 
 When save loading is available, **Continue** should restore the saved gameplay room, spawn, progression, and evidence state. Sean is working on user accounts.
 

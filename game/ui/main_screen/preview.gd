@@ -1,19 +1,23 @@
 extends Control
-## Title-screen account controls. Gameplay routing uses menu_requested.
+## Title-screen account controls. New Game opens the story intro once an account is linked.
+## Continue still only emits menu_requested until saves exist.
 signal menu_requested(action: String)
+
+const STORY_INTRO := "res://maps/story_intro/story_intro.tscn"
 
 @onready var _account_status: Label = %ConnectHint
 @onready var _confirmation_code: Label = %ConfirmationCode
 @onready var _connect_account: Button = %ConnectAccount
 @onready var _manage_api_keys: Button = %ManageApiKeys
+@onready var _new_game: Button = %NewGame
 @onready var _open_browser: LinkButton = %OpenBrowser
 
 ## Opens a web page. Tests replace it to capture the URL instead of opening a browser.
 var open_url: Callable = func(url: String) -> int: return OS.shell_open(url)
 
 func _ready() -> void:
-	for button in [%NewGame, %Continue]:
-		button.pressed.connect(func(): menu_requested.emit(button.text))
+	_new_game.pressed.connect(_start_new_game)
+	%Continue.pressed.connect(func(): menu_requested.emit(%Continue.text))
 	%Settings.pressed.connect($SettingsOverlay.open_settings)
 	_connect_account.pressed.connect(_account_action_pressed)
 	_manage_api_keys.pressed.connect(_open_account_page)
@@ -28,6 +32,18 @@ func _account_action_pressed() -> void:
 		GameAuth.disconnect_account()
 	else:
 		GameAuth.start_link()
+
+
+func _start_new_game() -> void:
+	# A second tap during the fade must not reset the new playthrough again.
+	if RoomTransition.is_busy():
+		return
+	# The token may have expired since the button was enabled.
+	if GameAuth.access_token().is_empty():
+		_update_account_controls()
+		return
+	CaseProgression.start_new_game()
+	RoomTransition.go_to(STORY_INTRO, "")
 
 
 func _open_approval_page() -> void:
@@ -48,8 +64,9 @@ func _update_account_controls() -> void:
 	_confirmation_code.text = code
 	_confirmation_code.visible = not code.is_empty()
 	_open_browser.visible = _confirmation_code.visible
-	_manage_api_keys.disabled = not connected
-	_manage_api_keys.modulate.a = 1.0 if connected else 0.45
+	for button in [_new_game, _manage_api_keys]:
+		button.disabled = not connected
+		button.modulate.a = 1.0 if connected else 0.45
 	if GameAuth.is_connecting():
 		_connect_account.text = "Cancel"
 	elif connected:
