@@ -5,6 +5,7 @@ extends Control
 @onready var test_button: Button = %TestSoundButton
 @onready var test_sfx_player: AudioStreamPlayer = $TestSFXPlayer
 @onready var restore_button: Button = %RestoreDefaultsButton
+@onready var dev_console_button: Button = %DevConsoleButton
 @onready var dialogue_speed_option: OptionButton = %DialogueSpeedOption
 @onready var sfx_toggle: CheckBox = %SFXToggle
 @onready var _master_percent: Label = %MasterPercent

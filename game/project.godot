@@ -23,6 +23,7 @@ buses/default_bus_layout="uid://cokj5nrp37iia"
 
 DayProgression="*res://ui/day_progression/day_progression.gd"
 GameAuth="*res://services/game_auth/game_auth.gd"
+DevConsole="*res://services/dev_console/dev_console.gd"
 ClaudeDialogue="*res://services/claude_dialogue/claude_dialogue.gd"
 RoomTransition="*res://services/room_transition/room_transition.gd"
 GameSettings="*res://services/game_settings/game_settings.gd"

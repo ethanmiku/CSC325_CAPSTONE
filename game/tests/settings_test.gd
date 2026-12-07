@@ -103,6 +103,7 @@ func _ready() -> void:
 		and not AudioServer.is_bus_mute(sfx_bus),
 		"Returning to gameplay resumes the room with the default audio settings"
 	)
+	_check_dev_console(overlay, touch_controls)
 
 	var dialogue: DialogueBox = DIALOGUE.instantiate()
 	add_child(dialogue)
@@ -152,6 +153,58 @@ func _ready() -> void:
 	GameAudio.end_investigation()
 	await get_tree().create_timer(0.15).timeout
 	get_tree().quit(1 if _failures else 0)
+
+func _check_dev_console(overlay: CanvasLayer, touch_controls: TouchControls) -> void:
+	var original_url := GameAuth.backend_url()
+	# Exercise the UI with simulated responses and keep any request on loopback.
+	GameAuth._base_url = "http://127.0.0.1:1"
+	GameAuth._receive_token({"access_token": "a".repeat(43), "expires_in_seconds": 30})
+	var settings_button: Button = overlay.get_node("SettingsButton")
+	var menu = overlay.get_node("SettingsMenu")
+	var console: PanelContainer = overlay.get_node("DevConsolePanel")
+	settings_button.pressed.emit()
+	_check(not menu.dev_console_button.visible, "Settings keeps the console hidden before access is confirmed")
+	DevConsole._capability_http.cancel_request()
+	DevConsole._capability_completed(
+		HTTPRequest.RESULT_SUCCESS, 200, [], '{"dev_console":true}'.to_utf8_buffer()
+	)
+	_check(menu.dev_console_button.visible, "The developer sees the console entry in room Settings")
+	menu.dev_console_button.pressed.emit()
+	_check(console.visible and overlay.is_open() and get_tree().paused and not touch_controls.visible,
+		"The console keeps gameplay paused and touch controls hidden")
+
+	var input: LineEdit = console.get_node("%Message")
+	input.text = "Draft a clue."
+	input.text_submitted.emit(input.text)
+	_check(DevConsole.pending and not input.editable, "Submitting a prompt waits for Claude")
+	DevConsole._chat_http.cancel_request()
+	DevConsole._chat_completed(
+		HTTPRequest.RESULT_SUCCESS, 200, [], '{"reply":"Try the letter."}'.to_utf8_buffer()
+	)
+	_check(console.get_node("%Transcript").text.contains("Try the letter.") and input.text.is_empty(),
+		"The response is added to the transcript and the input is cleared")
+	console.get_node("%NewChat").pressed.emit()
+	_check(DevConsole.history.is_empty() and console.get_node("%Transcript").text.is_empty(),
+		"New Chat clears the conversation")
+
+	var back := InputEventAction.new()
+	back.action = "ui_cancel"
+	back.pressed = true
+	overlay._unhandled_input(back)
+	_check(menu.visible and not console.visible and get_tree().paused,
+		"Escape returns to Settings while the room stays paused")
+	menu.dev_console_button.pressed.emit()
+	input.text = "Draft another clue."
+	input.text_submitted.emit(input.text)
+	DevConsole._chat_http.cancel_request()
+	DevConsole._chat_completed(HTTPRequest.RESULT_SUCCESS, 403, [], PackedByteArray())
+	_check(menu.visible and not console.visible and not menu.dev_console_button.visible
+		and input.text.is_empty() and not GameAuth.access_token().is_empty(),
+		"Removing developer access closes the console and keeps the player signed in")
+	settings_button.pressed.emit()
+	_check(not get_tree().paused and touch_controls.visible, "Closing Settings resumes exploration")
+	GameAuth.disconnect_account()
+	GameAuth._base_url = original_url
 
 func _drag_joystick(start: Vector2, index: int = 0) -> void:
 	_send_touch(index, start, true)

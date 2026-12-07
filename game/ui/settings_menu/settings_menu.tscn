@@ -157,6 +157,13 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 text = "Restore Defaults"
 
+[node name="DevConsoleButton" type="Button" parent="Scroll/Center/Panel/Contents"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(0, 44)
+text = "Dev Console"
+
 [node name="TestSFXPlayer" type="AudioStreamPlayer" parent="." unique_id=1308648744]
 stream = ExtResource("2_kvsec")
 bus = &"SFX"
