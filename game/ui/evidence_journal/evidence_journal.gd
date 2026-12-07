@@ -204,6 +204,7 @@ func _clue_button(clue: EvidenceData, slot: int) -> Button:
 	unread_highlight.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	unread_highlight.visible = EvidenceState.is_unread(clue.evidence_id)
 	entry.pressed.connect(_review_clue.bind(clue, entry))
+	entry.set_meta(&"evidence_id", clue.evidence_id)
 	var highlight := Panel.new()
 	highlight.name = "TutorialHighlight"
 	highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE

@@ -128,10 +128,11 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 offset_left = 12.0
 offset_top = 8.0
-offset_right = -12.0
+offset_right = -4.0
 offset_bottom = -10.0
 follow_focus = true
 horizontal_scroll_mode = 0
+theme_override_constants/scrollbar_h_separation = 4
 
 [node name="Content" type="VBoxContainer" parent="Panel/Scroll"]
 layout_mode = 2
