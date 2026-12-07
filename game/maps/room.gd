@@ -18,6 +18,15 @@ const EVIDENCE_INTERACTOR = preload("res://entities/player/interactor.tscn")
 const EVIDENCE_DISPLAY = preload("res://ui/evidence_display/evidence_display.tscn")
 const INTERACTION_BUTTON = preload("res://ui/interaction_button/interaction_button.tscn")
 const ARTHUR = preload("res://entities/arthur_graves/arthur.tscn")
+const ARTHUR_LATER_LOCATIONS := {
+	2: {"room": "res://maps/kitchen/kitchen.tscn", "position": Vector2(120, 75)},
+	3: {"room": "res://maps/grand_study/grand_study.tscn", "position": Vector2(240, 239)},
+}
+const CLARA = preload("res://entities/clara_blackwood/clara.tscn")
+const CLARA_BEDROOM := "res://maps/clara_bedroom/clara_bedroom.tscn"
+const CLARA_BEDROOM_POSITION := Vector2(88, 111)
+const LIBRARY_STUDY := "res://maps/library_study/library_study.tscn"
+const CLARA_LIBRARY_POSITION := Vector2(280, 119)
 
 @export var default_spawn := "start"
 # True in rooms small enough to show whole: the camera sits on the room's centre instead of
@@ -43,8 +52,26 @@ func _ready() -> void:
 		_camera.reset_smoothing()
 	_setup_evidence_interaction(settings_overlay.get_node("SettingsButton") as Control)
 	_place_arthur()
+	_place_clara()
+
+func _place_clara() -> void:
+	var in_library := CaseProgression.current_day() == 2
+	var room_path := LIBRARY_STUDY if in_library else CLARA_BEDROOM
+	if scene_file_path != room_path:
+		return
+	var clara := CLARA.instantiate() as Node2D
+	clara.position = CLARA_LIBRARY_POSITION if in_library else CLARA_BEDROOM_POSITION
+	$Entities.add_child(clara)
 
 func _place_arthur() -> void:
+	var day := CaseProgression.current_day()
+	if day > 1:
+		var location: Dictionary = ARTHUR_LATER_LOCATIONS.get(day, {})
+		if scene_file_path == location.get("room", ""):
+			var arthur := ARTHUR.instantiate() as Node2D
+			arthur.position = location["position"]
+			$Entities.add_child(arthur)
+		return
 	var slots := get_node_or_null("NpcSlots")
 	if slots == null:
 		return

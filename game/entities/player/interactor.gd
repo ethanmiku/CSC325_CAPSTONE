@@ -7,7 +7,10 @@ signal display_open_changed(is_open: bool)
 
 const ARTHUR_ID := "butler"
 const ARTHUR_NAME := "Arthur Graves"
+const CLARA_ID := "clara_blackwood"
+const CLARA_NAME := "Clara Blackwood"
 const ARTHUR_DAY_DIALOGUE = preload("res://entities/arthur_graves/arthur_day_dialogue.gd")
+const CLARA_DAY_DIALOGUE = preload("res://entities/clara_blackwood/clara_day_dialogue.gd")
 const DIALOGUE_BOX = preload("res://ui/dialogue_box/dialogue_box.tscn")
 
 @export var show_unavailable_button := false
@@ -17,6 +20,7 @@ var _player: CharacterBody2D
 var _button: InteractionButton
 var _touch_controls: TouchControls
 var _dialogue: DialogueBox
+var _active_npc_id := ""
 
 
 func bind_controls(player: CharacterBody2D, button: InteractionButton, touch_controls: TouchControls = null) -> void:
@@ -32,9 +36,13 @@ func _physics_process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not event.is_echo() and event.is_action_pressed("ui_accept") and _arthur_target(true) != null:
-		get_viewport().set_input_as_handled()
-		_open_arthur_dialogue()
+	if event.is_echo() or not event.is_action_pressed("ui_accept"):
+		return
+	var target := _npc_target(true)
+	if target == null:
+		return
+	get_viewport().set_input_as_handled()
+	_open_npc_dialogue(target)
 
 
 func _exit_tree() -> void:
@@ -53,54 +61,70 @@ func _evidence_target(refresh: bool = false) -> EvidenceObject:
 	return target if target != null and target.can_investigate() else null
 
 
-func _arthur_target(refresh: bool = false) -> Node:
+func _npc_target(refresh: bool = false) -> Node:
 	if not _can_use_controls():
 		return null
 	var target: Node = _player.get_interact_target(refresh)
-	return target if target != null and target.get_meta("npc_id", "") == ARTHUR_ID else null
+	if target == null:
+		return null
+	var npc_id: String = target.get_meta("npc_id", "")
+	if npc_id == ARTHUR_ID or npc_id == CLARA_ID:
+		return target
+	return null
 
 
 func _update_button() -> void:
 	if not is_instance_valid(_button):
 		return
-	var available := _evidence_target() != null or _arthur_target() != null
+	var available := _evidence_target() != null or _npc_target() != null
 	_button.set_available(available)
 	_button.set_shown(available or (show_unavailable_button and _can_use_controls()))
 
 
 func _interact() -> void:
-	if _arthur_target(true) != null:
-		_open_arthur_dialogue()
+	var target := _npc_target(true)
+	if target != null:
+		_open_npc_dialogue(target)
 	else:
 		investigate()
 
 
-func _open_arthur_dialogue() -> void:
+func _open_npc_dialogue(target: Node) -> void:
 	if not try_open_display():
 		return
+	_active_npc_id = target.get_meta("npc_id")
 	if not is_instance_valid(_dialogue):
 		_dialogue = DIALOGUE_BOX.instantiate()
 		add_child(_dialogue)
-		_dialogue.scripted_line_finished.connect(_finish_arthur_greeting)
-		_dialogue.question_submitted.connect(_ask_arthur)
+		_dialogue.scripted_line_finished.connect(_finish_npc_greeting)
+		_dialogue.question_submitted.connect(_ask_npc)
 		_dialogue.closed.connect(dismiss)
-	var greeting := ARTHUR_DAY_DIALOGUE.greeting_for_day(
-		CaseProgression.current_day(),
-		EvidenceState.is_discovered(ARTHUR_DAY_DIALOGUE.POCKET_WATCH_ID),
-	)
-	_dialogue.show_scripted_line(ARTHUR_NAME, greeting)
+	var day := CaseProgression.current_day()
+	var has_ledger := EvidenceState.is_discovered(ARTHUR_DAY_DIALOGUE.LEDGER_ID)
+	var greeting: String
+	if _active_npc_id == CLARA_ID:
+		var has_letter := EvidenceState.is_discovered(CLARA_DAY_DIALOGUE.TORN_LETTER_ID)
+		greeting = CLARA_DAY_DIALOGUE.greeting_for_day(day, has_letter, has_ledger)
+	else:
+		var has_watch := EvidenceState.is_discovered(ARTHUR_DAY_DIALOGUE.POCKET_WATCH_ID)
+		greeting = ARTHUR_DAY_DIALOGUE.greeting_for_day(day, has_watch, has_ledger)
+	_dialogue.show_scripted_line(_active_npc_name(), greeting)
 
 
-func _finish_arthur_greeting() -> void:
+func _active_npc_name() -> String:
+	return CLARA_NAME if _active_npc_id == CLARA_ID else ARTHUR_NAME
+
+
+func _finish_npc_greeting() -> void:
 	if GameAuth.access_token().is_empty():
 		_dialogue.close()
 	else:
-		_dialogue.open(ARTHUR_NAME)
+		_dialogue.open(_active_npc_name())
 
 
-func _ask_arthur(question: String) -> void:
+func _ask_npc(question: String) -> void:
 	_dialogue.show_loading()
-	var result := await ClaudeDialogue.send_message(ARTHUR_ID, question)
+	var result := await ClaudeDialogue.send_message(_active_npc_id, question)
 	if result.ok:
 		_dialogue.show_reply(result.reply)
 	else:
