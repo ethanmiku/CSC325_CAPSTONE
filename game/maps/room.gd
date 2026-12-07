@@ -59,6 +59,10 @@ func _ready() -> void:
 	_place_arthur()
 	_place_clara()
 	_place_eve()
+	if get_meta("room_key", "") == "grand_study" and TutorialProgress.resume_study_lesson:
+		var lesson := preload("res://maps/first_clue_tutorial/first_clue_tutorial.gd").new()
+		lesson.name = "FirstClueTutorial"
+		add_child(lesson)
 
 func _place_eve() -> void:
 	if scene_file_path != EVE_ROOM or $Entities.has_node("Eve"):
@@ -66,7 +70,6 @@ func _place_eve() -> void:
 	var eve := EVE.instantiate() as Node2D
 	eve.position = EVE_POSITION
 	$Entities.add_child(eve)
-
 
 func _place_clara() -> void:
 	var in_library := CaseProgression.current_day() == 2

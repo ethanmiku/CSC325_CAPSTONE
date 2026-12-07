@@ -1,12 +1,14 @@
 extends Node
 ## Local device tutorial preferences; independent of case saves/authentication.
 signal step_completed(step: StringName)
+signal study_lesson_finished
 
 var _completed: Dictionary = {}
 var _case_clue_reviews: Dictionary[StringName, bool] = {}
 var _case_clue_discoveries: Dictionary[StringName, bool] = {}
 var has_finished_intro := false
 var tutorial_in_progress := false
+var resume_study_lesson := false
 var storage_path := "user://tutorial_progress.cfg"
 
 func _ready() -> void:
@@ -72,6 +74,12 @@ func acknowledge_clue(clue_id: StringName) -> bool:
 	step_completed.emit(StringName("clue_review:" + String(clue_id)))
 	return true
 
+func finish_study_lesson() -> void:
+	resume_study_lesson = false
+	study_lesson_finished.emit()
+
+
 func _reset_case_lessons() -> void:
+	resume_study_lesson = false
 	_case_clue_reviews.clear()
 	_case_clue_discoveries.clear()

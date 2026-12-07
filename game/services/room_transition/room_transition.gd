@@ -9,6 +9,7 @@ signal transition_failed
 
 ### Variables ###
 const FADE_TIME = 0.25
+const GRAND_STUDY := "res://maps/grand_study/grand_study.tscn"
 
 var _pending_spawn := ""
 var _busy := false
