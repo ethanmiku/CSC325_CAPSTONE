@@ -90,14 +90,22 @@ func _run() -> void:
 	GameAudio.play_new_day(2)
 	_check(EvidenceState.discovered_count() == 3 and EvidenceState.is_available(DAY_TWO_CLUE),
 		"the test playthrough should have three clues and Day 2 clues available")
+	_check(DayProgression.state.event_history().has("story_day_2"), "the test playthrough should have reached the Day 2 event")
 
 	# New Game opens the story intro, starts a fresh playthrough and keeps the game token.
 	var token := GameAuth.access_token()
 	var new_game: Button = screen.get_node("%NewGame")
 	_check(not new_game.disabled, "New Game should be enabled while connected")
+	var resets := [0]
+	var count_reset := func() -> void: resets[0] += 1
+	EvidenceState.discoveries_reset.connect(count_reset)
 	new_game.pressed.emit()
-	new_game.pressed.emit() # A second tap during the fade must not start another transition.
+	var new_session: String = ClaudeDialogue._game_session_id
+	new_game.pressed.emit() # A second tap during the fade must not reset again or start another transition.
+	_check(resets[0] == 1 and ClaudeDialogue._game_session_id == new_session,
+		"a second New Game tap during the fade should not reset the playthrough again")
 	await RoomTransition.transition_finished
+	EvidenceState.discoveries_reset.disconnect(count_reset)
 	var scene_path := get_tree().current_scene.scene_file_path if get_tree().current_scene else ""
 	_check(scene_path == STORY_INTRO, "New Game should open the story intro, got %s" % scene_path)
 	_check(CaseProgression.current_day() == 1, "New Game should return to Day 1, got Day %d" % CaseProgression.current_day())
@@ -106,6 +114,8 @@ func _run() -> void:
 	_check(EvidenceState.discovered_count() == 0, "New Game should clear discovered clues")
 	_check(not EvidenceState.is_available(DAY_TWO_CLUE), "Day 2 clues should be locked again")
 	_check(ClaudeDialogue._game_session_id != old_session, "New Game should start a new dialogue session")
+	_check(DayProgression.state.event_history() == {"story_day_1": 1},
+		"New Game should trigger the Day 1 event again and forget later events, got %s" % DayProgression.state.event_history())
 	_check(GameAudio._last_day_cue == 0, "New Game should let the Day 1 cue play again")
 	_check(not token.is_empty() and GameAuth.access_token() == token, "the connection should survive leaving the title screen")
 	GameAuth.disconnect_account()
