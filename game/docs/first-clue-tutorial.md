@@ -44,3 +44,16 @@ World-space clue guidance uses the same joined, beveled gold arrow and dark-outl
 
 
 Tutorial clue entries use the same translucent gold fill, 3px gold border, 5px rounded corners, and gold glow in the first-clue and multi-clue lessons. The filled highlight identifies the clue awaiting tutorial acknowledgment and clears when that explanation is acknowledged. The separate border-only unread reminder and Clues-button reminder keep their existing behavior. Authors: John Rosario Castro; Codex (AI-assisted highlight consistency).
+
+## Review order, room re-entry, and saves
+
+Collect both study clues and read the second one first. Back to clues acknowledges
+the open description and continues guiding the other clue. Walk through the normal
+door to the upstairs hallway and back into the Grand Study to resume the unfinished
+lesson during the same investigation. Once both explanations are acknowledged,
+the door opens the regular Grand Study.
+
+Settings disables Save Game in the tutorial scene and tells the player to leave
+the tutorial room to save. The normal rooms use the existing save flow.
+
+Author: Codex, at John Rosario Castro's request.

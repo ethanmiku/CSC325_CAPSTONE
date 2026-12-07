@@ -1,7 +1,7 @@
 extends Node
 
 func _ready() -> void:
-	get_tree().create_timer(10.0).timeout.connect(func(): _fail("First-clue lesson timed out"))
+	get_tree().create_timer(20.0).timeout.connect(func(): _fail("First-clue lesson timed out"))
 	get_tree().root.size = Vector2i(1152, 648)
 	await get_tree().process_frame
 	EvidenceState.reset()
@@ -14,6 +14,17 @@ func _ready() -> void:
 	var journal := display.journal
 	var interaction: InteractionButton = study.get_node("InteractionButton")
 	var player: CharacterBody2D = study.get_node("Entities/Player")
+
+	var settings := study.get_node("SettingsOverlay")
+	settings.get_node("SettingsButton").pressed.emit()
+	var menu := settings.get_node("SettingsMenu")
+	var save_button: Button = menu.get_node("%SaveGameButton")
+	var save_feedback: Label = menu.get_node("%SaveFeedback")
+	if not _check(save_button.disabled and save_feedback.is_visible_in_tree()
+			and save_feedback.text == SaveGame.save_current_game(),
+			"Settings must explain the tutorial save restriction before the player tries to save"):
+		return
+	settings.get_node("SettingsButton").pressed.emit()
 
 	if not _check(not journal.visible and not display.interactor.investigate(),
 			"Clues starts hidden and the watch is out of reach"):
@@ -128,24 +139,61 @@ func _check_opener_first() -> bool:
 			"The uncollected watch must still be guided while the opener awaits review"):
 		return false
 	journal.tab_button.pressed.emit()
-	journal.found_entries.get_child(0).pressed.emit()
-	if not _check(study._continue.is_visible_in_tree(), "The opener must satisfy the first-clue review"):
+	journal.found_entries.get_child(1).pressed.emit()
+	if not _check(study._continue.is_visible_in_tree(), "Reviewing the second-collected clue first must offer acknowledgment"):
 		return false
 	journal.back_button.pressed.emit()
 	var opener_entry: Button = journal.found_entries.get_child(0)
 	var watch_entry: Button = journal.found_entries.get_child(1)
 	if not _check(journal.panel.visible and journal.scroll.visible and not journal.detail.visible
-			and not opener_entry.get_node("TutorialHighlight").visible
-			and watch_entry.get_node("TutorialHighlight").is_visible_in_tree(), "Back to clues must move the highlight without closing the panel"):
+			and opener_entry.get_node("TutorialHighlight").is_visible_in_tree()
+			and not watch_entry.get_node("TutorialHighlight").visible
+			and TutorialProgress.has_acknowledged_clue(watch.evidence.evidence_id)
+			and not TutorialProgress.has_acknowledged_clue(opener.evidence.evidence_id),
+			"Back to clues must acknowledge the open watch and keep guiding the opener"):
 		return false
-	watch_entry.pressed.emit()
+	journal.tab_button.pressed.emit()
+	if not await _cross_door("Door_D1", &"down", "res://maps/upstairs_hallway/upstairs_hallway.tscn"):
+		return false
+	if not await _cross_door("Door_D3", &"up", RoomTransition.STUDY_LESSON):
+		return false
+	study = get_tree().current_scene
+	display = study.get_node("EvidenceDisplay")
+	journal = display.journal
+	journal.tab_button.pressed.emit()
+	opener_entry = journal.found_entries.get_child(0)
+	watch_entry = journal.found_entries.get_child(1)
+	if not _check(opener_entry.get_node("TutorialHighlight").is_visible_in_tree()
+			and not watch_entry.get_node("TutorialHighlight").visible,
+			"The ordinary door must restore only the unfinished opener guidance"):
+		return false
+	opener_entry.pressed.emit()
 	if not _check(not study._detail_hint.visible and study._continue.is_visible_in_tree(),
 			"The second detail should skip the introduction and retain its continue control"):
 		return false
 	journal.back_button.pressed.emit()
-	return _check(journal.panel.visible and not watch_entry.get_node("TutorialHighlight").visible
-			and study._step == study.Step.COMPLETE and not study._prompt_panel.visible,
-			"Returning from the second detail must clear its highlight and finish the lesson")
+	if not _check(journal.panel.visible and not opener_entry.get_node("TutorialHighlight").visible
+			and study._step == study.Step.COMPLETE and not TutorialProgress.resume_study_lesson,
+			"Returning from the remaining detail must clear its highlight and finish the lesson"):
+		return false
+	journal.tab_button.pressed.emit()
+	if not await _cross_door("Door_D1", &"down", "res://maps/upstairs_hallway/upstairs_hallway.tscn"):
+		return false
+	return await _cross_door("Door_D3", &"up", RoomTransition.GRAND_STUDY)
+
+
+func _cross_door(door_name: String, action: StringName, destination: String) -> bool:
+	var room := get_tree().current_scene
+	var door := room.get_node("Doors/" + door_name) as Area2D
+	var trigger := door.get_node("Trigger") as CollisionShape2D
+	var player := room.get_node("Entities/Player") as CharacterBody2D
+	player.global_position = trigger.global_position
+	await _walk(action, 12)
+	if not _check(RoomTransition.is_busy(), "Walking into %s must start the room transition" % door_name):
+		return false
+	await RoomTransition.transition_finished
+	return _check(get_tree().current_scene.scene_file_path == destination,
+		"The normal door must lead to %s" % destination)
 
 
 func _walk(action: StringName, frames: int) -> void:
@@ -162,7 +210,7 @@ func _check(condition: bool, message: String) -> bool:
 
 
 func _fail(message: String) -> void:
-	for action in ["right", "up", "left"]:
+	for action in ["right", "up", "left", "down"]:
 		Input.action_release(action)
 	push_error(message)
 	get_tree().quit(1)
