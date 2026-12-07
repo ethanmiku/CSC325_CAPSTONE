@@ -14,7 +14,7 @@ func _ready() -> void:
 	TutorialProgress.tutorial_in_progress = false
 	get_tree().current_scene = null
 	TutorialProgress.complete_step(&"investigation_intro")
-	var area := preload("res://maps/snowy_backyard/snowy_backyard.tscn").instantiate()
+	var area := preload("res://maps/movement_tutorial/movement_tutorial.tscn").instantiate()
 	get_tree().root.add_child(area)
 	get_tree().current_scene = area
 	if not _check(area.has_node("InvestigationIntro") and TutorialProgress.has_finished_intro
@@ -23,7 +23,7 @@ func _ready() -> void:
 		return
 	var intro = area.get_node("InvestigationIntro")
 	var player = area.get_node("Entities/Player")
-	if not _check(player.position == Vector2(264, 175), "The lesson starts beside the fountain at the requested location"):
+	if not _check(player.position == Vector2(168, 207), "The lesson starts at the Main Hall entrance"):
 		return
 	var touch_controls: TouchControls = area.get_node("TouchControls")
 	var clues: EvidenceDisplay = area.get_node("EvidenceDisplay")
@@ -127,11 +127,9 @@ func _ready() -> void:
 	if not _check(not TutorialProgress.is_completed(&"investigation_intro"),
 			"Key practice alone must not complete the lesson"):
 		return
-	# Walk below the fountain before following the path west to the kitchen.
-	Input.action_press("down")
-	while player.position.y < 207:
-		await get_tree().physics_frame
-	Input.action_release("down")
+	# Walk straight from the entrance height, near the doorway's lower edge.
+	# This intentionally avoids the exact center: a 10px ring-radius check gets stuck here.
+	player.position = Vector2(168, 207)
 	Input.action_press("left")
 	var destination := ""
 	for frame in range(240):
@@ -141,22 +139,26 @@ func _ready() -> void:
 			destination = current.get_meta("room_key", "")
 			break
 	Input.action_release("left")
-	if not _check(destination == "kitchen" and TutorialProgress.is_completed(&"investigation_intro")
+	if not _check(destination == "guest_room" and TutorialProgress.is_completed(&"investigation_intro")
 			and not TutorialProgress.tutorial_in_progress,
-			"Walking through the marked door must complete the lesson and enter the kitchen"):
+			"Walking into the lower edge of the marked doorway must complete the lesson and enter the Guest Room"):
 		return
 	while RoomTransition.is_busy():
 		await get_tree().physics_frame
-	RoomTransition.go_to("res://maps/snowy_backyard/snowy_backyard.tscn", "from_kitchen")
+	RoomTransition.go_to("res://maps/main_hall/main_hall.tscn", "from_guest_room")
 	await RoomTransition.transition_finished
 	var returned := get_tree().current_scene
-	if not _check(returned != null and returned.get_meta("room_key", "") == "snowy_backyard"
+	if not _check(returned != null and returned.get_meta("room_key", "") == "main_hall"
 			and not returned.has_node("InvestigationIntro")
 			and not returned.get_node("Doors/Door_D2").locked
 			and returned.get_node("EvidenceDisplay").journal.visible,
 			"Returning through a normal door must leave the tutorial inactive"):
 		return
-	print("PASS: backyard key practice, kitchen door transition, and normal backyard re-entry")
+	RoomTransition.go_to("res://maps/snowy_backyard/snowy_backyard.tscn", "from_kitchen")
+	await RoomTransition.transition_finished
+	if not _check(not get_tree().current_scene.has_node("InvestigationIntro"), "The backyard no longer starts movement practice"):
+		return
+	print("PASS: Main Hall key practice, Guest Room transition, normal hall re-entry, and ordinary backyard")
 	_finish(0)
 
 
@@ -182,7 +184,8 @@ func _finish(exit_code: int) -> void:
 	if _finished:
 		return
 	_finished = true
-	Input.action_release("left")
+	for action in ["left", "right", "up", "down"]:
+		Input.action_release(action)
 	DirAccess.remove_absolute(TEST_STORAGE_PATH)
 	GameAudio.end_investigation()
 	await get_tree().create_timer(0.15).timeout

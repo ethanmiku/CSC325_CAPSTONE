@@ -117,7 +117,6 @@ Y_SORT_OVERRIDES = {
 EXTRA_SPAWNS = {
     # Foot of the grand staircase, coming down from the Upstairs Hallway
     "main_hall": {"from_upstairs_hallway": (160, 110, "down")},
-    "snowy_backyard": {"start": (264, 175, "down")},
 }
 
 # Room key -> clue slug -> (interaction point, sprite filename, sprite offset), in pixels.
@@ -493,8 +492,7 @@ def build_room(room, root_name, assets, links):
     w, h = layout["size_tiles"]
     tiles = load_tileset(room)
     scene = Scene()
-    room_script = "res://maps/snowy_backyard/snowy_backyard.gd" if room == "snowy_backyard" else "res://maps/room.gd"
-    script = scene.ext_res("Script", room_script)
+    script = scene.ext_res("Script", "res://maps/room.gd")
     tileset_png = scene.ext_res("Texture2D", res_path(MAPS / room / f"{room}_tileset.png"))
     player = scene.ext_res("PackedScene", "res://entities/player/player.tscn")
     door_scene = scene.ext_res("PackedScene", "res://maps/door/door.tscn")

@@ -5,7 +5,7 @@ signal completed
 @export var section_title := "DETECTIVE PRACTICE"
 @export var finish_text := "Start walking"
 @export var pages: Array[PackedStringArray] = [
-	["You are the detective", "Can you solve the mystery at Blackwood Manor? A clue is something that helps you figure out what happened. First, learn to walk around the snowy backyard."],
+	["You are the detective", "Can you solve the mystery at Blackwood Manor? A clue is something that helps you figure out what happened. First, learn to walk around the Main Hall."],
 	["How to walk", "Use your arrow keys or WASD to walk. A goes left, W goes up, S goes down, and D goes right. Hold a key to walk. Let go to stop."]
 ]
 

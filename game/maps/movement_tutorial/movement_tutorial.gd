@@ -1,11 +1,10 @@
 extends Room
-## Teaches movement when the playthrough opens in the backyard.
+## Main Hall movement lesson; ordinary room scenes remain exploration-only.
 
 const INTRO_LOCK: StringName = &"movement_tutorial"
 const INTRO_STEP: StringName = &"investigation_intro"
 const INTRO = preload("res://ui/tutorial/investigation_intro.tscn")
 const HUD = preload("res://ui/tutorial/movement_guide.tscn")
-const APPROACH_DISTANCE := 10.0
 const DIRECTION_KEYS := {
 	&"left": "← / A",
 	&"up": "↑ / W",
@@ -15,7 +14,7 @@ const DIRECTION_KEYS := {
 
 var _settings_button: Button
 var _clues: EvidenceDisplay
-@onready var _kitchen_door: Door = $Doors/Door_D2
+@onready var _destination_door: Door = $Doors/Door_D2
 var _hud: CanvasLayer
 var _marker: Node2D
 var _key_guide: Label
@@ -157,11 +156,11 @@ func _check_direction_practice() -> void:
 	_update_key_guide()
 	if _practiced_directions.size() == DIRECTION_KEYS.size():
 		_practicing_movement = false
-		_ready_for_door = not Input.is_action_pressed("left")
+		_ready_for_door = not Input.is_action_pressed(_destination_door.enter_direction)
 		_searching = true
 		_key_guide.hide()
-		_title.text = "Walk to the kitchen door"
-		_hint.text = "Follow the gold arrow near you to the ring by the kitchen door. Walk through the door to enter the manor."
+		_title.text = "Walk to the Guest Room door"
+		_hint.text = "Follow the gold arrow near you to the ring by the Guest Room door on the left. Walk through it to finish movement practice."
 
 func _physics_process(delta: float) -> void:
 	if _practicing_movement:
@@ -172,9 +171,9 @@ func _physics_process(delta: float) -> void:
 	_marker.queue_redraw()
 	# Give the marker its own step, even if direction practice ended next to the door.
 	if not _ready_for_door:
-		_ready_for_door = not Input.is_action_pressed("left")
+		_ready_for_door = not Input.is_action_pressed(_destination_door.enter_direction)
 		return
-	if Input.get_vector("left", "right", "up", "down").x < 0.0 and _player.position.distance_to(_door_marker()) <= APPROACH_DISTANCE:
+	if Input.get_vector("left", "right", "up", "down").dot(Door.DIRECTIONS[_destination_door.enter_direction]) > 0.5 and _at_destination():
 		_searching = false
 		for door in _locked_doors:
 			door.locked = false
@@ -186,9 +185,16 @@ func _physics_process(delta: float) -> void:
 		TutorialProgress.complete_step(INTRO_STEP)
 		TutorialProgress.leave_tutorial()
 
+func _at_destination() -> bool:
+	# Use the same doorway width and collision overlap as the production door.
+	var approach := _destination_door.get_node("Approach") as Area2D
+	return approach.overlaps_body(_player)
+
 func _door_marker() -> Vector2:
-	# Stand just outside the kitchen doorway, on the same path used to enter it.
-	return _kitchen_door.position + Vector2(_kitchen_door.trigger_size.x + 8.0, _kitchen_door.trigger_size.y / 2.0)
+	# Mark the room side of the actual doorway, using its authored orientation.
+	var into: Vector2 = Door.DIRECTIONS[_destination_door.enter_direction]
+	var half_depth := _destination_door.trigger_size.dot(into.abs()) * 0.5
+	return _destination_door.position + _destination_door.trigger_size * 0.5 - into * (half_depth + 8.0)
 
 func _draw_door_marker() -> void:
 	if not _searching:
@@ -197,10 +203,12 @@ func _draw_door_marker() -> void:
 	var radius := 10.0 + 1.5 * sin(_pulse * 4.0)
 	_marker.draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color("302631"), 3.5, true)
 	_marker.draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, color, 1.5, true)
-	var player_center := _marker.to_local(_player.global_position) + Vector2(0, -12)
-	var direction := -player_center.normalized()
-	if direction.is_zero_approx():
-		direction = Vector2.LEFT
+	var player_position := _marker.to_local(_player.global_position)
+	# The pointer is 32px long including its offset; do not draw it past the goal.
+	if _at_destination() or player_position.length() <= 34.0:
+		return
+	var player_center := player_position + Vector2(0, -12)
+	var direction := -player_position.normalized()
 	# One solid silhouette keeps the head and shaft joined at every angle.
 	var center := player_center + direction * (24.0 + sin(_pulse * 3.0) * 1.0)
 	_marker.draw_set_transform(center, direction.angle())

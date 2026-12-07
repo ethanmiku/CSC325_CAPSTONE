@@ -194,7 +194,7 @@ func _check_room_art(room: String) -> void:
 	var missing := []
 	for node in entities.get_children():
 		if node.get_node_or_null("Body") is StaticBody2D and node.get_node_or_null("Sprite") == null \
-				and not SPRITELESS.get(room, []).has(str(node.name)):
+				and not SPRITELESS.get(scene.get_meta("room_key", room), []).has(str(node.name)):
 			missing.append(str(node.name))
 	if missing.is_empty():
 		_pass("%s: every furniture collider has a sprite" % room)
