@@ -43,8 +43,9 @@ Pass them to the container (for example with an env file). Never bake them into 
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | for hosting | Comma-separated origins, such as `https://<public host>`. Without it, form posts (login, signup) fail CSRF checks behind HTTPS. |
 | `DJANGO_BEHIND_CLOUDFLARE` | for hosting | `True` turns on Cloudflare mode (below). Default `False`. |
 | `DJANGO_DEBUG` | no | Default `False`. Leave it off when hosted. |
-| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | no | The server's Claude key and model for NPC replies. If either is empty, the dialogue API returns its `ai_unavailable` error (503; see [dialogue-api.md](dialogue-api.md)). |
-| `API_KEY_ENCRYPTION_KEY` | no | Fernet key that encrypts players' saved Anthropic keys. Keep it stable: changing it makes saved keys unreadable. See [accounts.md](accounts.md). |
+| `ANTHROPIC_MODEL` | for NPC dialogue | Claude model ID. A missing model returns `503 ai_unavailable`. See [dialogue-api.md](dialogue-api.md). |
+| `ANTHROPIC_API_KEY` | for manual live evaluation | Optional evaluation key. Player dialogue uses the authenticated account's saved key. |
+| `API_KEY_ENCRYPTION_KEY` | for saving and using player keys | Fernet key that encrypts players' saved Anthropic keys. Keep it stable so existing keys remain readable. See [accounts.md](accounts.md). |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL` | no | SMTP for password-reset email. Without `EMAIL_HOST`, emails are only printed to the container log. |
 
 ## Cloudflare mode

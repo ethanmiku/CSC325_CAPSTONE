@@ -6,7 +6,7 @@ The `ClaudeDialogue` autoload sends NPC dialogue to the Django backend. It used 
 
 ## Where the URL comes from
 
-When the game starts, `ClaudeDialogue.resolve_base_url()` picks the first of these that is set:
+When the game starts, `GameAuth` resolves one URL for browser approval, account management, and NPC dialogue. It picks the first of these that is set:
 
 1. The `BLACKWOOD_BACKEND_URL` environment variable.
 2. `base_url` in [game/config/backend.json](../config/backend.json):

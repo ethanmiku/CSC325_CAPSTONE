@@ -11,8 +11,9 @@
     <form method="post">
         {% csrf_token %}
         {{ form.as_p }}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
         <button type="submit">Create account</button>
     </form>
-    <p class="note">Already have an account? <a href="{% url 'accounts:login' %}">Log in</a></p>
+    <p class="note">Already have an account? <a href="{% url 'accounts:login' %}{% if next %}?next={{ next|urlencode:'' }}{% endif %}">Log in</a></p>
 </section>
 {% endblock %}

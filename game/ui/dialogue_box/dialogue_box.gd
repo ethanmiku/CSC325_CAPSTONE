@@ -137,6 +137,7 @@ func close() -> void:
 	visible = false
 	_loading = false
 	_typing = false
+	_question.clear()
 	closed.emit()
 
 func _show_page(index: int) -> void:
