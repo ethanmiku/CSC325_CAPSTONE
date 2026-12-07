@@ -27,6 +27,9 @@ const CLARA_BEDROOM := "res://maps/clara_bedroom/clara_bedroom.tscn"
 const CLARA_BEDROOM_POSITION := Vector2(88, 111)
 const LIBRARY_STUDY := "res://maps/library_study/library_study.tscn"
 const CLARA_LIBRARY_POSITION := Vector2(280, 119)
+const EVE = preload("res://entities/eve_appleton/eve.tscn")
+const EVE_ROOM := "res://maps/dining_room/dining_room.tscn"
+const EVE_POSITION := Vector2(56, 127)
 
 @export var default_spawn := "start"
 # True in rooms small enough to show whole: the camera sits on the room's centre instead of
@@ -55,6 +58,15 @@ func _ready() -> void:
 	_setup_evidence_interaction(settings_overlay.get_node("SettingsButton") as Control)
 	_place_arthur()
 	_place_clara()
+	_place_eve()
+
+func _place_eve() -> void:
+	if scene_file_path != EVE_ROOM or $Entities.has_node("Eve"):
+		return
+	var eve := EVE.instantiate() as Node2D
+	eve.position = EVE_POSITION
+	$Entities.add_child(eve)
+
 
 func _place_clara() -> void:
 	var in_library := CaseProgression.current_day() == 2
