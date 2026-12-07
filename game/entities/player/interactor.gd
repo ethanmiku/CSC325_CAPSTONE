@@ -11,9 +11,16 @@ const CLARA_ID := "clara_blackwood"
 const CLARA_NAME := "Clara Blackwood"
 const ARTHUR_DAY_DIALOGUE = preload("res://entities/arthur_graves/arthur_day_dialogue.gd")
 const CLARA_DAY_DIALOGUE = preload("res://entities/clara_blackwood/clara_day_dialogue.gd")
+const SUSPECT_GREETINGS = preload("res://entities/suspect_greetings.gd")
 const EVE_ID := "eve_appleton"
-const EVE_NAME := "Eve Appleton"
 const EVE_DAY_DIALOGUE = preload("res://entities/eve_appleton/eve_day_dialogue.gd")
+const NPC_NAMES := {
+	EVE_ID: "Eve Appleton",
+	ARTHUR_ID: ARTHUR_NAME,
+	CLARA_ID: CLARA_NAME,
+	SUSPECT_GREETINGS.BENEDICT_ID: "Benedict Saintclair",
+	SUSPECT_GREETINGS.VICTOR_ID: "Victor Cain",
+}
 const DIALOGUE_BOX = preload("res://ui/dialogue_box/dialogue_box.tscn")
 
 @export var show_unavailable_button := false
@@ -71,7 +78,7 @@ func _npc_target(refresh: bool = false) -> Node:
 	if target == null:
 		return null
 	var npc_id: String = target.get_meta("npc_id", "")
-	if npc_id == ARTHUR_ID or npc_id == CLARA_ID or npc_id == EVE_ID:
+	if NPC_NAMES.has(npc_id):
 		return target
 	return null
 
@@ -111,6 +118,12 @@ func _open_npc_dialogue(target: Node) -> void:
 	elif _active_npc_id == EVE_ID:
 		var has_letter := EvidenceState.is_discovered(EVE_DAY_DIALOGUE.TORN_LETTER_ID)
 		greeting = EVE_DAY_DIALOGUE.greeting_for_day(day, has_letter, has_ledger)
+	elif _active_npc_id == SUSPECT_GREETINGS.BENEDICT_ID:
+		var has_letter := EvidenceState.is_discovered(SUSPECT_GREETINGS.TORN_LETTER_ID)
+		greeting = SUSPECT_GREETINGS.benedict(day, has_letter, has_ledger)
+	elif _active_npc_id == SUSPECT_GREETINGS.VICTOR_ID:
+		var has_letter := EvidenceState.is_discovered(SUSPECT_GREETINGS.TORN_LETTER_ID)
+		greeting = SUSPECT_GREETINGS.victor(day, has_letter, has_ledger)
 	else:
 		var has_watch := EvidenceState.is_discovered(ARTHUR_DAY_DIALOGUE.POCKET_WATCH_ID)
 		greeting = ARTHUR_DAY_DIALOGUE.greeting_for_day(day, has_watch, has_ledger)
@@ -118,9 +131,7 @@ func _open_npc_dialogue(target: Node) -> void:
 
 
 func _active_npc_name() -> String:
-	if _active_npc_id == EVE_ID:
-		return EVE_NAME
-	return CLARA_NAME if _active_npc_id == CLARA_ID else ARTHUR_NAME
+	return NPC_NAMES[_active_npc_id]
 
 
 func _finish_npc_greeting() -> void:
