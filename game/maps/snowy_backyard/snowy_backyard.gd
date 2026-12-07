@@ -195,8 +195,9 @@ func _draw_door_marker() -> void:
 		return
 	var color := Color("f3d17c")
 	var radius := 10.0 + 1.5 * sin(_pulse * 4.0)
-	_marker.draw_arc(Vector2.ZERO, radius, 0.0, TAU, 32, color, 1.0, true)
-	var player_center := _marker.to_local(_player.global_position) + Vector2(0, -10)
+	_marker.draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color("302631"), 3.5, true)
+	_marker.draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, color, 1.5, true)
+	var player_center := _marker.to_local(_player.global_position) + Vector2(0, -12)
 	var direction := -player_center.normalized()
 	if direction.is_zero_approx():
 		direction = Vector2.LEFT

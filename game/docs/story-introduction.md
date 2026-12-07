@@ -30,3 +30,5 @@ The prologue supplies local text through `DialogueBox.show_scripted_line()` and 
 The final scripted line presents the Day 1 objective, and the handoff enters ordinary gameplay. Jeffrey owns Day Progression. The new-game flow can initialize Day 1 at this handoff when progression is integrated.
 
 The kitchen guide uses the same joined, beveled gold arrow as the US-13 sleep route, with a dark outline and no drop shadow. This visual update was made by Codex.
+
+The movement instruction panels now use the same mahogany background, gold border/text accents, and 6px corners as the journal and sleep hints. The kitchen destination ring matches the dark-outlined gold clue/sleep rings; its target and completion conditions are unchanged. Authors: John Rosario Castro; Codex (AI-assisted visual consistency).
