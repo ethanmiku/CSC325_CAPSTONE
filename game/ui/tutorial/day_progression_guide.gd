@@ -50,6 +50,7 @@ func _ready() -> void:
 	EvidenceState.evidence_discovered.connect(_on_evidence_discovered)
 	EvidenceState.discoveries_reset.connect(_refresh)
 	TutorialProgress.progress_reset.connect(_reset)
+	TutorialProgress.study_lesson_finished.connect(begin)
 	get_tree().scene_changed.connect(_refresh)
 	hide()
 

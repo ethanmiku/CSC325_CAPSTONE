@@ -58,3 +58,54 @@ hframes = 4
 [node name="InteractionButton" parent="." instance=ExtResource("4_interact")]
 
 [node name="DialogueBox" parent="." instance=ExtResource("5_dialogue")]
+
+[node name="AccountPanel" type="CanvasLayer" parent="."]
+layer = 11
+
+[node name="Panel" type="PanelContainer" parent="AccountPanel"]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 304.0
+
+[node name="Margin" type="MarginContainer" parent="AccountPanel/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="Content" type="VBoxContainer" parent="AccountPanel/Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="AccountStatus" type="Label" parent="AccountPanel/Panel/Margin/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Not connected."
+autowrap_mode = 3
+
+[node name="AccountCode" type="Label" parent="AccountPanel/Panel/Margin/Content"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+
+[node name="AccountAction" type="Button" parent="AccountPanel/Panel/Margin/Content"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "Connect account"
+
+[node name="OpenBrowser" type="Button" parent="AccountPanel/Panel/Margin/Content"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "Open browser"
+
+[node name="ManageAPIKeys" type="Button" parent="AccountPanel/Panel/Margin/Content"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(0, 40)
+layout_mode = 2
+text = "Manage API keys"

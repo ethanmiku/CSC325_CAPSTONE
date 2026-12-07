@@ -54,7 +54,9 @@ func _all_rooms() -> PackedStringArray:
 			continue
 		# Only room scenes (the door and movement test scenes live under maps/ too)
 		var scene: Node = load(_scene_path(dir)).instantiate()
-		if scene is Room:
+		# Inherited tutorial variants share a production room's doors and art.
+		# Their own tutorial tests cover the variant; walk each authored room once.
+		if scene is Room and str(scene.get_meta("room_key", dir)) == dir:
 			rooms.append(dir)
 		scene.free()
 	return rooms
@@ -194,7 +196,7 @@ func _check_room_art(room: String) -> void:
 	var missing := []
 	for node in entities.get_children():
 		if node.get_node_or_null("Body") is StaticBody2D and node.get_node_or_null("Sprite") == null \
-				and not SPRITELESS.get(room, []).has(str(node.name)):
+				and not SPRITELESS.get(scene.get_meta("room_key", room), []).has(str(node.name)):
 			missing.append(str(node.name))
 	if missing.is_empty():
 		_pass("%s: every furniture collider has a sprite" % room)

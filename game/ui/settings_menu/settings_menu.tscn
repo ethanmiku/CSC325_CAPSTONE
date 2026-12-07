@@ -1,7 +1,6 @@
 [gd_scene format=3 uid="uid://d1karpchpgpww"]
 
 [ext_resource type="Script" uid="uid://cpberai3t6aqn" path="res://ui/settings_menu/settings_menu.gd" id="1_cobfr"]
-[ext_resource type="AudioStream" uid="uid://b418ex4ejne0h" path="res://ui/settings_menu/test_audio/dragon-studio-open-door-sfx-454245.mp3" id="2_kvsec"]
 [ext_resource type="Theme" path="res://ui/settings_menu/settings_theme.tres" id="3_theme"]
 
 [node name="SettingsMenu" type="Control" unique_id=11664918]
@@ -115,12 +114,6 @@ custom_minimum_size = Vector2(0, 44)
 button_pressed = true
 text = "Enable Sound Effects"
 
-[node name="TestSoundButton" type="Button" parent="Scroll/Center/Panel/Contents/Audio/Controls" unique_id=1882961925]
-layout_mode = 2
-unique_name_in_owner = true
-custom_minimum_size = Vector2(0, 44)
-text = "Preview Sound"
-
 [node name="Dialogue" type="PanelContainer" parent="Scroll/Center/Panel/Contents"]
 layout_mode = 2
 theme_type_variation = &"SettingsSection"
@@ -157,6 +150,66 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 44)
 text = "Restore Defaults"
 
-[node name="TestSFXPlayer" type="AudioStreamPlayer" parent="." unique_id=1308648744]
-stream = ExtResource("2_kvsec")
-bus = &"SFX"
+[node name="DevConsoleButton" type="Button" parent="Scroll/Center/Panel/Contents"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+custom_minimum_size = Vector2(0, 44)
+text = "Dev Console"
+
+[node name="SaveGameButton" type="Button" parent="Scroll/Center/Panel/Contents"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 44)
+text = "Save Game"
+
+[node name="SaveConfirmation" type="PanelContainer" parent="Scroll/Center/Panel/Contents"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+theme_type_variation = &"SettingsSection"
+
+[node name="Prompt" type="VBoxContainer" parent="Scroll/Center/Panel/Contents/SaveConfirmation"]
+layout_mode = 2
+
+[node name="Question" type="Label" parent="Scroll/Center/Panel/Contents/SaveConfirmation/Prompt"]
+layout_mode = 2
+text = "Would you like to save your game?"
+autowrap_mode = 2
+
+[node name="Actions" type="HBoxContainer" parent="Scroll/Center/Panel/Contents/SaveConfirmation/Prompt"]
+layout_mode = 2
+
+[node name="ConfirmSave" type="Button" parent="Scroll/Center/Panel/Contents/SaveConfirmation/Prompt/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Yes"
+
+[node name="CancelSave" type="Button" parent="Scroll/Center/Panel/Contents/SaveConfirmation/Prompt/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 44)
+layout_mode = 2
+size_flags_horizontal = 3
+text = "No"
+
+[node name="SaveFeedback" type="Label" parent="Scroll/Center/Panel/Contents"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+autowrap_mode = 2
+
+[node name="LogOutButton" type="Button" parent="Scroll/Center/Panel/Contents"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 44)
+disabled = true
+text = "Log Out"
+
+[node name="QuitGameButton" type="Button" parent="Scroll/Center/Panel/Contents"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 44)
+disabled = true
+text = "Quit Game"

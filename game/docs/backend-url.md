@@ -6,7 +6,7 @@ The `ClaudeDialogue` autoload sends NPC dialogue to the Django backend. It used 
 
 ## Where the URL comes from
 
-When the game starts, `ClaudeDialogue.resolve_base_url()` picks the first of these that is set:
+When the game starts, `GameAuth` resolves one URL for browser approval, account management, and NPC dialogue. It picks the first of these that is set:
 
 1. The `BLACKWOOD_BACKEND_URL` environment variable.
 2. `base_url` in [game/config/backend.json](../config/backend.json):
@@ -35,5 +35,5 @@ Editing `backend.json` works too, but don't commit a local address: it would poi
 
 ## Android
 
-- `backend.json` must be included in the export. Godot treats `.json` files as resources, so the default "Export all resources" setting should include it. This hasn't been checked yet because the export settings aren't committed; confirm it after the first export.
-- The Android export preset needs the **Internet** permission, or the game can't reach the server.
+- `backend.json` must be included in the export. The Android preset in [game/export_presets.cfg](../export_presets.cfg) adds `config/*.json` to its include filter, and the APK workflow fails if the file is missing from the APK. See [android-export.md](android-export.md).
+- The Android export preset needs the **Internet** permission, or the game can't reach the server. The committed preset has it turned on.
