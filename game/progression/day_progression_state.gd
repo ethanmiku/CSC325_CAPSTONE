@@ -40,3 +40,14 @@ func end_day(expected_day: int) -> bool:
     changed.emit()
     _transitioning = false
     return true
+
+
+# Starts a new playthrough on Day 1. Listeners see day_changed as if a day had passed.
+func reset() -> void:
+    var previous_day := _current_day
+    _current_day = 1
+    _activities_complete = false
+    _transitioning = false
+    if previous_day != _current_day:
+        day_changed.emit(previous_day, _current_day)
+    changed.emit()

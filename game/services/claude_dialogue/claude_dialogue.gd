@@ -16,6 +16,10 @@ func _ready() -> void:
 	_http.max_redirects = 0
 	add_child(_http)
 
+# New Game calls this so NPCs don't remember an earlier playthrough's conversations.
+func start_new_session() -> void:
+	_game_session_id = _generate_session_id()
+
 func is_pending() -> bool:
 	return _pending
 

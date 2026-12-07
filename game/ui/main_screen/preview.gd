@@ -39,7 +39,7 @@ func _start_new_game() -> void:
 	if GameAuth.access_token().is_empty():
 		_update_account_controls()
 		return
-	EvidenceState.reset()
+	CaseProgression.start_new_game()
 	RoomTransition.go_to(STORY_INTRO, "")
 
 
