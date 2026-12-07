@@ -3,8 +3,8 @@ extends Control
 const MAIN_HALL := "res://maps/main_hall/main_hall.tscn"
 const DAY_ONE_TITLE := "Day 1 — The Murder"
 const STORM := preload("res://maps/snowy_backyard/snowy_backyard_preview.png")
-const HALL := preload("res://maps/main_hall/main_hall_preview.png")
-const STUDY := preload("res://maps/grand_study/grand_study_preview.png")
+const HALL := preload("res://maps/story_intro/main_hall_cutscene.png")
+const STUDY := preload("res://maps/story_intro/grand_study_cutscene.png")
 const BEATS := [
 	[STORM, [
 		["Blackwood Manor — The Last Guest?", "Snow swallowed the road. Arlen Elseworth called for his family until his voice gave out. The wind was all he could hear."],
@@ -39,6 +39,16 @@ const BEATS := [
 
 var _beat := 0
 var _line := 0
+var _day_hud_was_visible := false
+
+
+func _enter_tree() -> void:
+	_day_hud_was_visible = DayProgression.visible
+	DayProgression.hide()
+
+
+func _exit_tree() -> void:
+	DayProgression.visible = _day_hud_was_visible
 
 
 func _ready() -> void:
