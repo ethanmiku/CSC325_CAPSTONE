@@ -1,7 +1,7 @@
 extends Node2D
 ## Tutorial-only guidance. Discovery state controls first-time visibility.
 
-const GOLD := Color("f3d17c")
+const GOLD := Color("d5af69")
 var clues: Array[EvidenceObject] = []
 var player: CharacterBody2D
 var _time := 0.0
@@ -51,7 +51,7 @@ func _draw() -> void:
         Vector2(-10, -2.5), Vector2(-1, -2.5), Vector2(-1, -6),
         Vector2(8, 0), Vector2(-1, 6), Vector2(-1, 2.5), Vector2(-10, 2.5),
     ])
-    draw_colored_polygon(silhouette, Color("d5a640"))
+    draw_colored_polygon(silhouette, GOLD)
     var edge := silhouette.duplicate()
     edge.append(silhouette[0])
     draw_polyline(edge, Color("302631"), 2.0, false)

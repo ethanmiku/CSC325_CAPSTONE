@@ -3,12 +3,12 @@
 Three reusable Godot 4 scenes based on Figma's **Main Screen**, node `1:6`:
 
 1. `res://ui/main_screen/background.tscn` — original mansion texture, blur shader and readability gradient. Stretch to fill its parent.
-2. `res://ui/main_screen/title.tscn` — editable, centered Blackwood Manor title using Jacquard 24.
+2. `res://ui/main_screen/title.tscn` — editable, centered Blackwood Manor title using the day banners’ serif font.
 3. `res://shared_assets/ui/menu_button.tscn` — 300 × 54 Button with gold accent, normal/hover/pressed/focus/disabled styles. Change `text` and connect `pressed`.
 
 Open `res://ui/main_screen/main_screen_preview.tscn` and press F6 to inspect the assembled layout. The title and a single column of menu buttons are centered on the screen. The layout is sized for the project's default 1152 × 648 viewport with canvas-items stretch and `expand` aspect, and it stays centered on wider phones. The components can also be instanced independently.
 
-A teal status above the buttons shows the account connection state. While approval is pending, the eight-digit code appears in gold and **Open browser** reopens the approval page.
+An ivory status above the buttons shows the account connection state. While approval is pending, the eight-digit code appears in brass and **Open browser** reopens the approval page.
 
 The menu buttons, in order:
 
@@ -32,7 +32,7 @@ Players log in or sign up on the website and approve the game link there. The ti
 
 Source: https://www.figma.com/design/zzwNNu4B3vjq5VeYKZuX4K/MurderMystery-Prototype?node-id=1-6
 
-Global resources live in `res://shared_assets/`: fonts and their SIL Open Font Licenses in `fonts/`, the mansion image in `backgrounds/`, and the menu button in `ui/`. Screen-specific scenes, scripts, and the readability shader remain in `res://ui/main_screen/`.
+The day banners and title share `res://ui/story_serif.tres`. The mansion image and menu button live in `res://shared_assets/`. Screen-specific scenes, scripts, and the readability shader live in `res://ui/main_screen/`.
 
 The mansion image was downloaded directly from the supplied Figma design. The shared image can also be used by settings screens without duplicating the texture.
 

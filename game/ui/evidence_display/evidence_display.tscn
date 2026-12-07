@@ -18,6 +18,7 @@ mouse_filter = 2
 layer = 110
 
 [node name="ClueNotice" type="Label" parent="ClueNoticeLayer"]
+texture_filter = 2
 visible = false
 mouse_filter = 2
 theme_override_colors/font_color = Color(0.835294, 0.686275, 0.411765, 1)

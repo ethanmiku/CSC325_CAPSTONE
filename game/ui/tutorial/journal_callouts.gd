@@ -20,6 +20,7 @@ func _ready() -> void:
 func _make_box() -> PanelContainer:
 	var box := PanelContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("302020ee")
 	style.border_color = Color("d5af69")
@@ -108,5 +109,5 @@ func _draw() -> void:
 		var direction := (tip - start).normalized()
 		var side := direction.orthogonal()
 		draw_line(start, tip, Color("302631"), 5, true)
-		draw_line(start, tip, Color("f3d17c"), 2, true)
-		draw_colored_polygon(PackedVector2Array([tip, tip - direction * 9 + side * 5, tip - direction * 9 - side * 5]), Color("f3d17c"))
+		draw_line(start, tip, Color("d5af69"), 2, true)
+		draw_colored_polygon(PackedVector2Array([tip, tip - direction * 9 + side * 5, tip - direction * 9 - side * 5]), Color("d5af69"))

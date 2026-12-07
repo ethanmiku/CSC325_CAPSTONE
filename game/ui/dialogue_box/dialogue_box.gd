@@ -55,9 +55,9 @@ func _configure_cutscene_layout() -> void:
 	_continue.text = "▼"
 	_continue.tooltip_text = "Continue"
 	_continue.custom_minimum_size = Vector2(48, 48)
-	var gold := Color(0.95, 0.78, 0.35)
+	var brass := Color("d5af69")
 	for state in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color"]:
-		_continue.add_theme_color_override(state, gold)
+		_continue.add_theme_color_override(state, brass)
 
 func _process(delta: float) -> void:
 	# Cycles the dots on "<speaker> is responding..." while waiting

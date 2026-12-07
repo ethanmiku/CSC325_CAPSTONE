@@ -17,6 +17,7 @@ func _ready() -> void:
     layer = 90
     process_mode = Node.PROCESS_MODE_ALWAYS
     sleep_button = Button.new()
+    sleep_button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
     sleep_button.text = "Sleep"
     _style_sleep_button()
     sleep_button.custom_minimum_size = Vector2(140, 48)

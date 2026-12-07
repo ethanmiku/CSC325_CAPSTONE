@@ -4,6 +4,7 @@
 [ext_resource type="Theme" path="res://ui/settings_menu/settings_theme.tres" id="3_theme"]
 
 [node name="SettingsMenu" type="Control" unique_id=11664918]
+texture_filter = 2
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
