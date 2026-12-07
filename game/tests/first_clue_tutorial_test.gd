@@ -112,6 +112,7 @@ func _ready() -> void:
 		return
 	study.free()
 	EvidenceState.reset()
+	DayProgressionGuide._reset()
 	if not await _check_opener_first():
 		return
 	print("PASS: collect and review clues in either order, then return to exploration")
@@ -159,7 +160,7 @@ func _check_opener_first() -> bool:
 			and opener_entry.get_node("TutorialHighlight").is_visible_in_tree()
 			and not watch_entry.get_node("TutorialHighlight").visible
 			and TutorialProgress.has_acknowledged_clue(watch.evidence.evidence_id)
-			and not TutorialProgress.has_acknowledged_clue(opener.evidence.evidence_id),
+			and not TutorialProgress.has_acknowledged_clue(opener.evidence.evidence_id) and not DayProgressionGuide._active,
 			"Back to clues must acknowledge the open watch and keep guiding the opener"):
 		return false
 	journal.tab_button.pressed.emit()
@@ -184,7 +185,7 @@ func _check_opener_first() -> bool:
 		return false
 	journal.back_button.pressed.emit()
 	if not _check(journal.panel.visible and not opener_entry.get_node("TutorialHighlight").visible
-			and lesson._step == lesson.Step.COMPLETE and not TutorialProgress.resume_study_lesson,
+			and lesson._step == lesson.Step.COMPLETE and not TutorialProgress.resume_study_lesson and DayProgressionGuide._active,
 			"Returning from the remaining detail must clear its highlight and finish the lesson"):
 		return false
 	journal.tab_button.pressed.emit()
