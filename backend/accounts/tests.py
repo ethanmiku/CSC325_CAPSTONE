@@ -611,10 +611,14 @@ class ThemeTests(SimpleTestCase):
     def assert_themed(self, response):
         self.assertContains(response, '<link rel="stylesheet" href="/static/accounts/blackwood.css">')
         self.assertContains(
+            response, '<header class="brand"><div class="title"><a href="/accounts/">Blackwood Manor</a></div></header>',
+            html=True,
+        )
+        self.assertContains(
             response, '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
         )
         self.assertContains(response, '<link rel="icon" type="image/png" href="/static/accounts/favicon.png">')
-        self.assertContains(response, '<meta name="theme-color" content="#1e171a">')
+        self.assertContains(response, '<meta name="theme-color" content="#241717">')
         self.assertContains(response, f'<a class="repo-link" href="{REPO_URL}"')
         self.assertRegex(response.content.decode(), r'</main>\s*<footer>\s*<a class="repo-link"')
 
@@ -658,8 +662,7 @@ class ThemeTests(SimpleTestCase):
 
     def test_theme_files_are_found(self):
         for path in ['accounts/blackwood.css', 'accounts/mansion-blurred.png', 'accounts/favicon.png',
-                     'accounts/fonts/Jacquard24-Regular.ttf', 'accounts/fonts/Silkscreen-Regular.ttf',
-                     'accounts/fonts/Silkscreen-Bold.ttf', 'accounts/fonts/PixelifySans-Variable.ttf']:
+                     'accounts/fonts/Jacquard24-Regular.ttf']:
             with self.subTest(path=path):
                 self.assertIsNotNone(finders.find(path))
 

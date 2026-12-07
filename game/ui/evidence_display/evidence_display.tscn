@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://ui/evidence_display/evidence_display.gd" id="1"]
 [ext_resource type="PackedScene" path="res://ui/evidence_journal/evidence_journal.tscn" id="2_journal"]
-[ext_resource type="FontFile" path="res://ui/settings_menu/PixelifySans.ttf" id="3_font"]
+[ext_resource type="SystemFont" path="res://ui/story_serif.tres" id="3_font"]
 
 [node name="EvidenceDisplay" type="CanvasLayer"]
 layer = 10
@@ -18,9 +18,10 @@ mouse_filter = 2
 layer = 110
 
 [node name="ClueNotice" type="Label" parent="ClueNoticeLayer"]
+texture_filter = 2
 visible = false
 mouse_filter = 2
-theme_override_colors/font_color = Color(1, 0.83, 0.42, 1)
+theme_override_colors/font_color = Color(0.835294, 0.686275, 0.411765, 1)
 theme_override_colors/font_outline_color = Color(0.1, 0.07, 0.06, 1)
 theme_override_colors/font_shadow_color = Color(0.1, 0.07, 0.06, 0.7)
 theme_override_constants/outline_size = 3

@@ -26,13 +26,13 @@ func _ready() -> void:
     center.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(center)
     panel = PanelContainer.new()
+    panel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
     panel.add_theme_stylebox_override("panel", _style("#24191b", "#d5af69", 22))
     center.add_child(panel)
     var column := VBoxContainer.new()
     column.add_theme_constant_override("separation", 12)
     panel.add_child(column)
-    var serif := SystemFont.new()
-    serif.font_names = PackedStringArray(["Baskerville Old Face", "Georgia", "Noto Serif", "serif"])
+    var serif: Font = preload("res://ui/story_serif.tres")
     var heading := Label.new()
     heading.text = "End the day?"
     heading.add_theme_font_size_override("font_size", 32)

@@ -10,6 +10,7 @@ const ALERT_SECONDS := 4.0
 const ALERT_FADE_SECONDS := 0.4
 var alert_panel: PanelContainer
 var _alert_remaining := 0.0
+var _day_caption: VBoxContainer
 
 
 func _ready() -> void:
@@ -17,9 +18,10 @@ func _ready() -> void:
     hide()
     get_tree().scene_changed.connect(_update_visibility)
     _update_visibility.call_deferred()
-    var serif := SystemFont.new()
-    serif.font_names = PackedStringArray(["Baskerville Old Face", "Georgia", "Noto Serif", "serif"])
+    var serif: Font = preload("res://ui/story_serif.tres")
     var column := VBoxContainer.new()
+    _day_caption = column
+    column.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
     add_child(column)
     column.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
     column.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -77,6 +79,15 @@ func _ready() -> void:
     
 func _update_visibility() -> void:
     visible = get_tree().current_scene is Room
+    refresh_dialogue_visibility()
+
+
+func refresh_dialogue_visibility() -> void:
+    for dialogue in get_tree().get_nodes_in_group("save_blocking_dialogue"):
+        if dialogue.is_open():
+            _day_caption.hide()
+            return
+    _day_caption.show()
 
 
 func style_caption(label: Label, font: Font, point_size: int) -> void:
@@ -126,7 +137,7 @@ func clear_alert() -> void:
 
 
 func _process(delta: float) -> void:
-    if not alert_panel.visible:
+    if not alert_panel.is_visible_in_tree():
         return
     _alert_remaining = maxf(0.0, _alert_remaining - delta)
     alert_panel.modulate.a = smoothstep(0.0, 1.0, minf(1.0, _alert_remaining / ALERT_FADE_SECONDS))

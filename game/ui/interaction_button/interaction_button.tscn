@@ -3,24 +3,24 @@
 [ext_resource type="Script" path="res://ui/interaction_button/interaction_button.gd" id="1_script"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_normal"]
-bg_color = Color(0.29, 0.07, 0.1, 0.85)
+bg_color = Color(0.188235, 0.12549, 0.12549, 0.933333)
 border_width_left = 6
 border_width_top = 6
 border_width_right = 6
 border_width_bottom = 6
-border_color = Color(0.88, 0.69, 0.25, 1)
+border_color = Color(0.835294, 0.686275, 0.411765, 1)
 corner_radius_top_left = 80
 corner_radius_top_right = 80
 corner_radius_bottom_right = 80
 corner_radius_bottom_left = 80
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_pressed"]
-bg_color = Color(0.45, 0.12, 0.16, 0.95)
+bg_color = Color(0.286275, 0.188235, 0.168627, 1)
 border_width_left = 6
 border_width_top = 6
 border_width_right = 6
 border_width_bottom = 6
-border_color = Color(1, 0.85, 0.45, 1)
+border_color = Color(0.835294, 0.686275, 0.411765, 1)
 corner_radius_top_left = 80
 corner_radius_top_right = 80
 corner_radius_bottom_right = 80
@@ -42,8 +42,8 @@ offset_bottom = -40.0
 grow_horizontal = 0
 grow_vertical = 0
 focus_mode = 0
-theme_override_colors/font_color = Color(0.98, 0.9, 0.7, 1)
-theme_override_colors/font_disabled_color = Color(0.98, 0.9, 0.7, 1)
+theme_override_colors/font_color = Color(1, 0.921569, 0.776471, 1)
+theme_override_colors/font_disabled_color = Color(1, 0.921569, 0.776471, 1)
 theme_override_font_sizes/font_size = 96
 theme_override_styles/normal = SubResource("StyleBoxFlat_normal")
 theme_override_styles/hover = SubResource("StyleBoxFlat_normal")

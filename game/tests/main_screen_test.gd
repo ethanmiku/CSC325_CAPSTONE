@@ -52,7 +52,8 @@ func _run() -> void:
 	# The account status uses the existing teal style above New Game.
 	var hint: Label = screen.get_node("%ConnectHint")
 	_check(hint.is_visible_in_tree() and hint.text == "Not connected.", "the disconnected status is missing")
-	_check(hint.get_theme_color("font_color").is_equal_approx(Color(0.2, 0.678, 0.62)), "the hint should be teal")
+	_check(hint.get_theme_color("font_color").is_equal_approx(Color("ffebc6")), "the hint uses the banner's ivory")
+	_check(hint.get_theme_font("font") == preload("res://ui/story_serif.tres"), "the main screen uses the banner serif")
 	var new_game_top: float = screen.get_node("%NewGame").global_position.y
 	_check(hint.get_global_rect().end.y <= new_game_top and new_game_top - hint.get_global_rect().end.y <= 24.0,
 		"the hint should sit just above New Game")
@@ -60,7 +61,11 @@ func _run() -> void:
 
 	# The title and every button share the screen's vertical center line.
 	var center_x: float = screen.get_viewport_rect().size.x / 2.0
-	var title: Control = screen.find_child("Title", true, false)
+	var title: Control = screen.get_node("Center/Column/Title")
+	var title_label: Label = title.get_node("Title")
+	_check(title_label.text == "Blackwood Manor", "the Blackwood Manor title is missing")
+	_check(title_label.get_theme_font("font") == preload("res://shared_assets/fonts/jacquard24.ttf"),
+		"the title should use Jacquard 24")
 	_check(absf(title.get_global_rect().get_center().x - center_x) <= 2.0, "the title is not centered")
 	_check(absf(hint.get_global_rect().get_center().x - center_x) <= 2.0, "the hint is not centered")
 	for button in buttons:

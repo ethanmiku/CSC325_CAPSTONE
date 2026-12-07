@@ -5,7 +5,7 @@ files and wired evidence into the game's existing interaction controls after PR 
 
 The player can investigate an object by facing it and tapping the shared **!**
 button. A first discovery briefly shows **New Clue Found!** above the player
-in outlined gold Pixelify Sans on the topmost canvas layer. The clue's name
+in outlined brass serif text on the topmost canvas layer. The clue's name
 and description are available in **CLUES**.
 
 ## Repository layout

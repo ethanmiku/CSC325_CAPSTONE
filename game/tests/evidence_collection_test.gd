@@ -183,22 +183,20 @@ func _test_discovery_and_journal() -> void:
 
 
 func _test_room_hud() -> void:
+	EvidenceState.reset()
 	var room := preload("res://maps/main_hall/main_hall.tscn").instantiate()
 	add_child(room)
 	var display: EvidenceDisplay = room.get_node("EvidenceDisplay")
 	var journal := display.journal
 	var settings: Button = room.get_node("SettingsOverlay/SettingsButton")
-	var journal_font := journal.tab_button.get_theme_font("font")
+	var serif := preload("res://ui/story_serif.tres")
 	_check(
-		journal_font.fallbacks.size() == 1
-			and journal_font.fallbacks[0].get_font_name() == settings.get_theme_font("font").get_font_name(),
-		"CLUES uses the Settings font for the rest of the text",
+		journal.tab_button.get_theme_font("font") == serif
+			and settings.get_theme_font("font") == serif
+			and display.clue_notice.get_theme_font("font") == serif
+			and DayProgression.get_node("StoryEvents").title_label.get_theme_font("font") == serif,
+		"The day banner, Settings, CLUES, and discovery notice use the same serif",
 	)
-	var count_digit := TextLine.new()
-	count_digit.add_string("5", journal_font, journal.tab_button.get_theme_font_size("font_size"))
-	var glyphs := TextServerManager.get_primary_interface().shaped_text_get_glyphs(count_digit.get_rid())
-	_check(glyphs.size() == 1 and glyphs[0]["font_rid"] == journal_font.get_rids()[0],
-		"The CLUES count uses the clearer 5 glyph")
 	var original_size := get_tree().root.size
 	for viewport_size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390)]:
 		get_tree().root.size = viewport_size
@@ -214,6 +212,10 @@ func _test_room_hud() -> void:
 		await _click(journal.tab_button)
 		var panel_rect := _screen_rect(journal.panel)
 		_check(journal.panel.visible and screen.encloses(panel_rect) and panel_rect.position.y > tab_rect.end.y, "The room journal opens below its tab and fits %s" % viewport_size)
+		var last_slot: Control = journal.missing_entries.get_child(7)
+		_check(_screen_rect(journal.scroll).encloses(_screen_rect(last_slot))
+			and not journal.scroll.get_v_scroll_bar().is_visible_in_tree(),
+			"All eight empty slots fit without scrolling at %s" % viewport_size)
 		await _click(journal.tab_button)
 	room.free()
 	get_tree().root.size = original_size

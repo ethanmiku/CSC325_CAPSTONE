@@ -102,6 +102,7 @@ func _process(delta: float) -> void:
 
 func _build_notice() -> void:
     panel = PanelContainer.new()
+    panel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
     add_child(panel)
     panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
     panel.offset_top = 105
@@ -121,8 +122,7 @@ func _build_notice() -> void:
     column.mouse_filter = Control.MOUSE_FILTER_IGNORE
     column.add_theme_constant_override("separation", 6)
     panel.add_child(column)
-    var serif := SystemFont.new()
-    serif.font_names = PackedStringArray(["Baskerville Old Face", "Georgia", "Noto Serif", "serif"])
+    var serif: Font = preload("res://ui/story_serif.tres")
     title_label = Label.new()
     message_label = Label.new()
     for label in [title_label, message_label]:

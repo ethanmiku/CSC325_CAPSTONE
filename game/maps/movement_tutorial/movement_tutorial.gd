@@ -79,11 +79,12 @@ func _on_intro_completed() -> void:
 
 func _show_touch_hint() -> void:
 	_touch_hint = Panel.new()
+	_touch_hint.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	_touch_hint.name = "TouchHint"
 	_touch_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.96, 0.78, 0.32, 0.12)
-	style.border_color = Color("f3d17c")
+	style.border_color = Color("d5af69")
 	style.set_border_width_all(3)
 	style.set_corner_radius_all(12)
 	_touch_hint.add_theme_stylebox_override("panel", style)
@@ -95,7 +96,7 @@ func _show_touch_hint() -> void:
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_color_override("font_color", Color("f3d17c"))
+	label.add_theme_color_override("font_color", Color("ffebc6"))
 	label.add_theme_color_override("font_outline_color", Color("302631"))
 	label.add_theme_constant_override("outline_size", 6)
 	_touch_hint.add_child(label)
@@ -199,7 +200,7 @@ func _door_marker() -> Vector2:
 func _draw_door_marker() -> void:
 	if not _searching:
 		return
-	var color := Color("f3d17c")
+	var color := Color("d5af69")
 	var radius := 10.0 + 1.5 * sin(_pulse * 4.0)
 	_marker.draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, Color("302631"), 3.5, true)
 	_marker.draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, color, 1.5, true)
@@ -216,7 +217,7 @@ func _draw_door_marker() -> void:
 		Vector2(-10, -2.5), Vector2(-1, -2.5), Vector2(-1, -6),
 		Vector2(8, 0), Vector2(-1, 6), Vector2(-1, 2.5), Vector2(-10, 2.5),
 	])
-	_marker.draw_colored_polygon(silhouette, Color("d5a640"))
+	_marker.draw_colored_polygon(silhouette, Color("d5af69"))
 	var edge := silhouette.duplicate()
 	edge.append(silhouette[0])
 	_marker.draw_polyline(edge, Color("302631"), 2.0, false)

@@ -35,6 +35,8 @@ var _scripted := false
 func _ready() -> void:
 	add_to_group("save_blocking_dialogue")
 	visible = false
+	visibility_changed.connect(DayProgression.refresh_dialogue_visibility)
+	tree_exited.connect(DayProgression.refresh_dialogue_visibility, CONNECT_DEFERRED)
 	_panel.gui_input.connect(_on_panel_gui_input)
 	_question.text_submitted.connect(_submit_question)
 	_send.pressed.connect(func() -> void: _submit_question(_question.text))
@@ -53,9 +55,9 @@ func _configure_cutscene_layout() -> void:
 	_continue.text = "▼"
 	_continue.tooltip_text = "Continue"
 	_continue.custom_minimum_size = Vector2(48, 48)
-	var gold := Color(0.95, 0.78, 0.35)
+	var brass := Color("d5af69")
 	for state in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color"]:
-		_continue.add_theme_color_override(state, gold)
+		_continue.add_theme_color_override(state, brass)
 
 func _process(delta: float) -> void:
 	# Cycles the dots on "<speaker> is responding..." while waiting

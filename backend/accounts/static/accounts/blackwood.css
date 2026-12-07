@@ -1,24 +1,23 @@
-/* Blackwood Manor web theme for the account pages.
-   Colours and type come from the Figma "Main Screen" frame (MurderMystery-Prototype);
-   the layout follows Sean's mockups: one centered column of panels, a user bar
-   with a hamburger menu at the top right, and a GitHub link at the bottom.
-   Fonts are self-hosted from Google Fonts (OFL, see fonts/README.md). */
+/* The game’s day banners supply the form typography and palette.
+   The page layout follows Sean's original account mockups. */
 
-@font-face { font-family: "Jacquard 24"; src: url("fonts/Jacquard24-Regular.ttf") format("truetype"); font-display: swap; }
-@font-face { font-family: "Silkscreen"; src: url("fonts/Silkscreen-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
-@font-face { font-family: "Silkscreen"; src: url("fonts/Silkscreen-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
-@font-face { font-family: "Pixelify Sans"; src: url("fonts/PixelifySans-Variable.ttf") format("truetype"); font-weight: 400 700; font-display: swap; }
+@font-face {
+    font-family: "Jacquard 24";
+    src: url("fonts/Jacquard24-Regular.ttf") format("truetype");
+    font-display: swap;
+}
 
 :root {
-    --ink: #1e171a;            /* panel / background base */
-    --cream: #f2e3cf;          /* body text, title */
-    --gold: #f0c75e;           /* labels, accents, primary button */
-    --teal: #33ad9e;           /* messages, Create account box */
-    --wine: #5e2a36;           /* title shadow */
-    --rust: #7a5238;           /* field + button borders */
-    --field-text: rgba(224, 235, 247, 0.9);
-    --panel: rgba(30, 23, 26, 0.85);
-    --status-text: #a1e4d8;
+    --serif: "Baskerville Old Face", Georgia, "Noto Serif", serif;
+    --ink: #241717;
+    --cream: #ffebc6;
+    --muted-ivory: #dbc7a6;
+    --gold: #d5af69;
+    --rust: #a98247;
+    --panel: #302020ee;
+    --hover: #49302b;
+    --pressed: #201615;
+    --status-text: #c6e0c8;
     --error-text: #ffb0a3;
     --s: 1.25;                 /* scale from the 874x402 design frame */
 }
@@ -31,19 +30,18 @@ body {
     --mansion-image: url("mansion-blurred.png");
     --mansion-position: 50%;
     --mansion-overlay: linear-gradient(90deg,
-        rgba(30, 23, 26, 0.86) 0%,
-        rgba(30, 23, 26, 0.5) 50%,
-        rgba(30, 23, 26, 0.35) 72%,
-        rgba(30, 23, 26, 0.72) 100%);
+        rgba(36, 23, 23, 0.86) 0%,
+        rgba(36, 23, 23, 0.5) 50%,
+        rgba(36, 23, 23, 0.35) 72%,
+        rgba(36, 23, 23, 0.72) 100%);
     position: relative;        /* the user bar is placed against the page */
     min-height: 100vh;
     isolation: isolate;        /* keep both fixed layers above the body color */
     background: var(--ink);
     color: var(--cream);
-    font-family: "Pixelify Sans", system-ui, sans-serif;
-    font-size: calc(13px * var(--s));
-    -webkit-font-smoothing: none;   /* keep pixel fonts crisp */
-    font-smooth: never;
+    font-family: var(--serif);
+    font-size: calc(14px * var(--s));
+    line-height: 1.45;
 }
 
 body::before, body::after {
@@ -71,9 +69,9 @@ body::before {
     body {
         --mansion-position: 65%;
         --mansion-overlay: linear-gradient(180deg,
-            rgba(30, 23, 26, 0.64) 0%,
-            rgba(30, 23, 26, 0.30) 38%,
-            rgba(30, 23, 26, 0.68) 100%);
+            rgba(36, 23, 23, 0.64) 0%,
+            rgba(36, 23, 23, 0.30) 38%,
+            rgba(36, 23, 23, 0.68) 100%);
     }
 }
 
@@ -94,56 +92,52 @@ body::before {
 
 .title {
     margin: 0;
-    font-family: "Jacquard 24", serif;
+    font-family: "Jacquard 24", var(--serif);
     font-weight: 400;
     font-size: calc(60px * var(--s));
     line-height: 1.05;
-    color: var(--cream);
-    text-shadow: 3px 3px 0 var(--wine);
+    color: #f2e3cf;
+    text-shadow: 3px 3px 0 #5e2a36;
 }
 .brand a { color: inherit; text-decoration: none; }
 
 label {
-    font-family: "Silkscreen", monospace;
-    font-size: calc(9px * var(--s));
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
+    font-size: calc(12px * var(--s));
+    font-weight: 600;
     color: var(--gold);
 }
 
 main {
-    width: min(100%, calc(260px * var(--s)));
+    width: min(100%, calc(290px * var(--s)));
     display: flex;
     flex-direction: column;
     gap: calc(12px * var(--s));
     overflow-wrap: anywhere;
 }
-.account main { width: min(100%, calc(320px * var(--s))); }
+.account main { width: min(100%, calc(350px * var(--s))); }
 
 .panel h1 {
-    font-family: "Silkscreen", monospace;
-    font-weight: 700;
-    font-size: calc(13px * var(--s));
-    letter-spacing: 0.1em;
-    line-height: 1.3;
+    font-weight: 400;
+    font-size: calc(21px * var(--s));
+    line-height: 1.2;
     text-align: center;
-    text-transform: uppercase;
     color: var(--gold);
     margin: 0 0 calc(14px * var(--s));
 }
-main p { margin: 0.4em 0; line-height: 1.35; }
+main p { margin: 0.4em 0; }
 
 /* ---- Panels ---- */
 .panel {
     padding: calc(18px * var(--s));
     background: var(--panel);
-    border: 1px solid rgba(240, 199, 94, 0.65);
+    border: 1px solid var(--gold);
     border-radius: 3px;
+    box-shadow: 0 3px 12px #140b0b66;
 }
 .panel .note { text-align: center; margin: calc(10px * var(--s)) 0 0; font-size: 0.85em; }
-.panel .about { font-size: 0.85em; line-height: 1.45; color: rgba(242, 227, 207, 0.85); margin: 0 0 calc(14px * var(--s)); }
+.panel .about { font-size: 0.95em; color: var(--muted-ivory); margin: 0 0 calc(14px * var(--s)); }
 .panel .get-key { text-align: center; margin: calc(12px * var(--s)) 0 0; font-size: 0.85em; }
-.divider { height: 1px; background: rgba(240, 199, 94, 0.25); margin: calc(14px * var(--s)) 0; border: 0; }
+.divider { height: 1px; background: #d5af6966; margin: calc(14px * var(--s)) 0; border: 0; }
 
 /* Saved key: "Last saved: <date>" and the key's last four, with Remove key beside them */
 .panel .saved { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin: 0; }
@@ -151,20 +145,20 @@ main p { margin: 0.4em 0; line-height: 1.35; }
 .panel .saved-info { display: flex; flex-direction: column; gap: 0.25em; }
 .panel .saved span, .panel .saved button { white-space: nowrap; }
 .panel .saved strong { font-weight: 600; color: var(--cream); }
-.panel .key-hint { font-size: 0.85em; color: rgba(242, 227, 207, 0.7); }
+.panel .key-hint { font-size: 0.85em; color: var(--muted-ivory); }
 
-/* Contrasting Create account box (teal = Figma's Developer accent) */
-.panel.create { border-color: rgba(51, 173, 158, 0.9); }
+/* Secondary account action */
 .btn-create {
     display: flex; align-items: center; justify-content: center;
-    width: 100%; height: calc(30px * var(--s));
-    background: transparent; color: var(--teal);
-    border: 1px solid var(--teal); border-radius: 3px;
-    font-family: "Silkscreen", monospace; font-weight: 700;
-    font-size: calc(12px * var(--s)); letter-spacing: 0.15em;
-    text-transform: uppercase; text-decoration: none;
+    width: 100%; min-height: calc(32px * var(--s));
+    padding: 0.35em 0.75em;
+    color: var(--cream);
+    border: 1px solid var(--gold); border-radius: 3px;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
 }
-.btn-create:hover { background: rgba(51, 173, 158, 0.15); color: var(--teal); }
+.btn-create:hover { background: var(--hover); }
 
 /* ---- Form fields (works with {{ form.as_p }}) ---- */
 main form p {
@@ -176,47 +170,52 @@ main form p {
 
 input[type=text], input[type=email], input[type=password], input:not([type]) {
     width: 100%;
-    height: calc(28px * var(--s));
+    min-height: calc(32px * var(--s));
     padding: 0 calc(10px * var(--s));
-    background: rgba(30, 23, 26, 0.9);
+    background: var(--ink);
     border: 1px solid var(--rust);
     border-radius: 2px;
-    color: var(--field-text);
+    color: var(--cream);
     font: inherit;
 }
-input::placeholder { color: var(--field-text); opacity: 0.75; }
+input::placeholder { color: var(--muted-ivory); }
 input[aria-invalid=true] { border-color: var(--error-text); }
 input:focus { border-color: var(--gold); }
 
-.helptext { font-size: 0.9em; color: rgba(242, 227, 207, 0.85); }
+.helptext { font-size: 0.9em; color: var(--muted-ivory); }
 .helptext ul { margin: 0; padding-inline-start: 1.2em; }
 
 /* ---- Buttons ---- */
 button {
-    font-family: "Silkscreen", monospace;
-    font-weight: 700;
-    font-size: calc(12px * var(--s));
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
+    font: inherit;
+    font-weight: 600;
     cursor: pointer;
 }
 
-/* Primary = the gold LOG IN button */
+/* Primary form action */
 main form button[type=submit]:not(.secondary) {
     width: 100%;
-    height: calc(30px * var(--s));
+    min-height: calc(32px * var(--s));
+    padding: 0.35em 0.75em;
     margin-top: 4px;
-    background: var(--gold);
-    color: var(--ink);
-    border: 1px solid var(--rust);
+    background: var(--hover);
+    color: var(--cream);
+    border: 1px solid var(--gold);
     border-radius: 3px;
 }
-main form button[type=submit]:not(.secondary):active { filter: brightness(0.85); }
+main form button[type=submit]:not(.secondary):hover { background: #604033; }
+main form button[type=submit]:not(.secondary):active { background: var(--pressed); }
 
-main form button[type=submit].danger {
+main form button[type=submit].danger:not(.secondary) {
     min-height: 44px;
     background: #e98a7a;
     border-color: #e98a7a;
+    color: var(--ink);
+}
+main form button[type=submit].danger:not(.secondary):hover { background: #ffb0a3; }
+main form button[type=submit].danger:not(.secondary):active {
+    background: #cc7567;
+    border-color: #cc7567;
 }
 
 .account-delete input[type=password] {
@@ -227,12 +226,13 @@ main form button[type=submit].danger {
 /* Secondary = outlined, like the Log Out button in Settings */
 button.secondary {
     padding: 0.5em 1.1em;
-    background: rgba(30, 23, 26, 0.82);
+    background: var(--panel);
     color: var(--cream);
-    border: 1px solid rgba(240, 199, 94, 0.65);
+    border: 1px solid var(--gold);
     border-radius: 3px;
-    font-size: calc(10px * var(--s));
+    font-size: calc(12px * var(--s));
 }
+button.secondary:hover { background: var(--hover); }
 
 /* ---- Messages and errors ---- */
 .messages {
@@ -260,7 +260,7 @@ button.secondary {
 .game-link .about:last-child { margin-bottom: 0; }
 .game-link input[name=confirmation_code] {
     min-height: 44px;
-    font-family: "Silkscreen", monospace;
+    font-variant-numeric: lining-nums tabular-nums;
     font-size: calc(15px * var(--s));
     letter-spacing: 0.2em;
     text-align: center;
@@ -279,8 +279,8 @@ a:hover { color: var(--cream); }
     z-index: 10;
 }
 .userbar .who {
-    font-family: "Silkscreen", monospace; font-size: calc(9px * var(--s));
-    letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold);
+    font-size: calc(11px * var(--s));
+    color: var(--gold);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -293,12 +293,12 @@ a:hover { color: var(--cream); }
     list-style: none; cursor: pointer;
     width: calc(34px * var(--s)); height: calc(34px * var(--s));
     display: grid; place-content: center; gap: 4px;
-    background: rgba(30, 23, 26, 0.82);
-    border: 1px solid rgba(240, 199, 94, 0.65); border-radius: 3px;
+    background: var(--panel);
+    border: 1px solid var(--gold); border-radius: 3px;
 }
 .burger summary::-webkit-details-marker { display: none; }
 .burger summary span { display: block; width: calc(16px * var(--s)); height: 2px; background: var(--gold); }
-.burger[open] summary { border-color: var(--gold); background: rgba(30, 23, 26, 0.95); }
+.burger[open] summary { background: var(--hover); }
 .burger .dropdown {
     position: absolute; right: 0; top: calc(100% + 8px);
     width: calc(200px * var(--s));
@@ -312,13 +312,12 @@ a:hover { color: var(--cream); }
     align-items: center;
     gap: 10px;
     width: 100%;
-    height: calc(38px * var(--s));
+    min-height: calc(38px * var(--s));
     padding: 0 calc(14px * var(--s));
-    background: rgba(30, 23, 26, 0.82);
-    border: 1px solid rgba(240, 199, 94, 0.65);
+    background: var(--panel);
+    border: 1px solid var(--gold);
     border-radius: 3px;
     color: var(--cream);
-    font-family: "Pixelify Sans", sans-serif;
     font-weight: 600;
     font-size: calc(15px * var(--s));
     letter-spacing: 0;
@@ -334,7 +333,7 @@ a:hover { color: var(--cream); }
 }
 .menu-button:hover, .menu-button[aria-current="page"] {
     border-color: var(--gold);
-    background: rgba(30, 23, 26, 0.95);
+    background: var(--hover);
     color: var(--cream);
 }
 
@@ -346,7 +345,7 @@ a:hover { color: var(--cream); }
 .repo-link {
     display: grid; place-items: center;
     width: 44px; height: 44px;
-    color: rgba(242, 227, 207, 0.75);
+    color: var(--muted-ivory);
 }
 .repo-link svg { width: calc(30px * var(--s)); height: calc(30px * var(--s)); fill: currentColor; }
 .repo-link:hover { color: var(--gold); }
@@ -380,7 +379,7 @@ a:hover { color: var(--cream); }
                     / auto var(--mansion-cover-height) no-repeat,
                 var(--mansion-overlay) center bottom / 100% 100lvh no-repeat,
                 var(--mansion-image) left var(--mansion-position) bottom var(--mansion-cover-offset)
-                    / auto var(--mansion-cover-height) no-repeat #282d39;
+                    / auto var(--mansion-cover-height) no-repeat var(--ink);
         }
     }
 
@@ -406,7 +405,6 @@ a:hover { color: var(--cream); }
     .title { font-size: clamp(36px, 12vw, 60px); }
     main { width: min(100%, 400px); }
     .account main { width: min(100%, 460px); }
-    label { font-size: max(12px, calc(9px * var(--s))); }
     .panel .saved { flex-wrap: wrap; }
     .panel .saved span { white-space: normal; }
 
@@ -416,7 +414,6 @@ a:hover { color: var(--cream); }
     }
 
     main form button[type=submit], .btn-create, .menu-button { min-height: 44px; }
-    .menu-button, .menu-button:hover, .menu-button[aria-current="page"] { background: var(--ink); }
 
     .userbar {
         top: calc(12px + env(safe-area-inset-top, 0px));

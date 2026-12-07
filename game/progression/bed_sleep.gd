@@ -17,6 +17,7 @@ func _ready() -> void:
     layer = 90
     process_mode = Node.PROCESS_MODE_ALWAYS
     sleep_button = Button.new()
+    sleep_button.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
     sleep_button.text = "Sleep"
     _style_sleep_button()
     sleep_button.custom_minimum_size = Vector2(140, 48)
@@ -43,8 +44,7 @@ func _ready() -> void:
 
 
 func _style_sleep_button() -> void:
-    var serif := SystemFont.new()
-    serif.font_names = PackedStringArray(["Baskerville Old Face", "Georgia", "Noto Serif", "serif"])
+    var serif: Font = preload("res://ui/story_serif.tres")
     sleep_button.add_theme_font_override("font", serif)
     sleep_button.add_theme_font_size_override("font_size", 25)
     sleep_button.add_theme_color_override("font_color", Color("#ffebc6"))

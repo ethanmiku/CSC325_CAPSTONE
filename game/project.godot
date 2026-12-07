@@ -41,6 +41,10 @@ SaveGame="*res://services/save_game/save_game.gd"
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
+[gui]
+
+theme/custom="res://ui/story_theme.tres"
+
 [input]
 
 left={
