@@ -135,12 +135,6 @@ CASE_CLUE_PLACEMENTS = {
     "edmund_bedroom": {"financial_ledger": ((48, 165), "clue_007_ledger.png", (0, -33))},
 }
 
-# Narrow sprites need the sparkle a pixel closer to the center.
-CASE_CLUE_SPARKLE_OFFSETS = {
-    "brass_key": (4, -5),
-    "medicine_vial": (4, -5),
-}
-
 # These sprites y-sort with the player and furniture instead of drawing above them.
 CASE_CLUES_Y_SORTED = {
     "broken_pocket_watch", "torn_letter", "bloodstained_letter_opener", "torn_fabric", "brass_key",
@@ -785,9 +779,6 @@ def build_room(room, root_name, assets, links):
         additional_points = CASE_CLUE_ADDITIONAL_POINTS.get(slug, {})
         inspect_only = observation_size or extra_shapes
         props = {"position": vec(x, y), "evidence": f'ExtResource("{clue}")'}
-        sparkle_offset = CASE_CLUE_SPARKLE_OFFSETS.get(slug)
-        if sparkle_offset is not None:
-            props["sparkle_offset"] = vec(*sparkle_offset)
         if collision_size:
             shape = scene.rect_shape(*collision_size)
             props["collision_shape"] = f'SubResource("{shape}")'
