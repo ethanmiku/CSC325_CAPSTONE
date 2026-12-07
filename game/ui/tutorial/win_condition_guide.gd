@@ -40,7 +40,7 @@ func _ready() -> void:
 	_acknowledge.pressed.connect(_complete)
 	contents.add_child(_acknowledge)
 	DayProgressionGuide.lesson_finished.connect(begin)
-	EvidenceState.discoveries_reset.connect(_reset)
+	TutorialProgress.progress_reset.connect(hide)
 	get_tree().scene_changed.connect(_refresh_visibility)
 	hide()
 
@@ -66,8 +66,3 @@ func _complete() -> void:
 
 func _refresh_visibility() -> void:
 	_panel.visible = get_tree().current_scene is Room
-
-func _reset() -> void:
-	TutorialProgress.clear_step(&"win_condition")
-	TutorialProgress.clear_step(&"tutorial")
-	hide()

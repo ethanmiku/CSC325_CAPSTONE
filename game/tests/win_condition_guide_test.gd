@@ -5,6 +5,7 @@ var failures := 0
 func _ready() -> void:
 	await get_tree().process_frame
 	TutorialProgress.storage_path = "user://win_condition_test.cfg"
+	TutorialProgress.reset_progress()
 	EvidenceState.reset()
 	var original_scene := get_tree().current_scene
 	var day := CaseProgression.current_day()
@@ -39,7 +40,9 @@ func _ready() -> void:
 	WinConditionGuide._acknowledge.pressed.emit()
 	check(CaseProgression.current_day() == day and EvidenceState.discovered_count() == count and get_tree().current_scene == original_scene, "Acknowledgment also leaves a fully investigated case unchanged")
 	EvidenceState.reset()
-	check(not TutorialProgress.is_completed(&"tutorial") and not WinConditionGuide.visible, "A new case clears final tutorial completion")
+	check(TutorialProgress.is_completed(&"win_condition") and TutorialProgress.is_completed(&"tutorial"), "Evidence reset preserves final tutorial completion")
+	TutorialProgress.reset_progress()
+	check(not TutorialProgress.is_completed(&"win_condition") and not TutorialProgress.is_completed(&"tutorial") and not WinConditionGuide.visible, "An explicit tutorial reset clears final completion and hides the guide")
 	print("Win condition tutorial: %d failures" % failures)
 	get_tree().quit(1 if failures else 0)
 
