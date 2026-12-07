@@ -6,6 +6,8 @@ The `accounts` Django app is the website players use to create an account and sa
 
 ## URLs
 
+Codex added a temporary (302) redirect from the site root (`/`) to `/accounts/` so visitors can reach their account from the base URL. Signed-out visitors continue to `/accounts/login/?next=/accounts/` and return to the account page after signing in.
+
 | URL | URL name | Template |
 | --- | --- | --- |
 | `/accounts/` | `accounts:home` | `accounts/home.html` |

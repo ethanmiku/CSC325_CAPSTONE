@@ -70,7 +70,6 @@ def patch_lookups(found=False):
 
 class AccountPageTests(SimpleTestCase):
     # SimpleTestCase blocks database access, so these pages must render without it.
-    # The account page needs a signed-in user; AccountPageViewTests covers it.
     pages = {
         'login': ('/accounts/login/', 'accounts/login.html'),
         'signup': ('/accounts/signup/', 'accounts/signup.html'),
@@ -94,6 +93,25 @@ class AccountPageTests(SimpleTestCase):
 
     def test_account_page_url(self):
         self.assertEqual(reverse('accounts:home'), '/accounts/')
+
+    def test_root_redirects_signed_out_visitors_to_login(self):
+        response = self.client.get('/', follow=True)
+
+        self.assertEqual(response.redirect_chain, [
+            ('/accounts/', 302),
+            ('/accounts/login/?next=/accounts/', 302),
+        ])
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'accounts/login.html')
+
+    @patch('accounts.views.get_saved_key', return_value=None)
+    def test_root_redirects_signed_in_visitors_to_account_page(self, get_saved_key):
+        with signed_in_as(make_user()):
+            response = self.client.get('/', follow=True)
+
+        self.assertEqual(response.redirect_chain, [('/accounts/', 302)])
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'accounts/home.html')
 
     def test_account_page_needs_login(self):
         response = self.client.get('/accounts/')
