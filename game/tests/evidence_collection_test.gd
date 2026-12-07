@@ -183,6 +183,7 @@ func _test_discovery_and_journal() -> void:
 
 
 func _test_room_hud() -> void:
+	EvidenceState.reset()
 	var room := preload("res://maps/main_hall/main_hall.tscn").instantiate()
 	add_child(room)
 	var display: EvidenceDisplay = room.get_node("EvidenceDisplay")
@@ -211,6 +212,10 @@ func _test_room_hud() -> void:
 		await _click(journal.tab_button)
 		var panel_rect := _screen_rect(journal.panel)
 		_check(journal.panel.visible and screen.encloses(panel_rect) and panel_rect.position.y > tab_rect.end.y, "The room journal opens below its tab and fits %s" % viewport_size)
+		var last_slot: Control = journal.missing_entries.get_child(7)
+		_check(_screen_rect(journal.scroll).encloses(_screen_rect(last_slot))
+			and not journal.scroll.get_v_scroll_bar().is_visible_in_tree(),
+			"All eight empty slots fit without scrolling at %s" % viewport_size)
 		await _click(journal.tab_button)
 	room.free()
 	get_tree().root.size = original_size

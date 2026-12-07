@@ -14,6 +14,10 @@ func _ready() -> void:
 	var third := _clue(&"unread_third")
 	EvidenceState.discover(first)
 	_check(journal._new_evidence_highlight.visible and EvidenceState.unread_count() == 1, "The first discovery highlights Clues")
+	var cue_style := journal._new_evidence_highlight.get_theme_stylebox("panel") as StyleBoxFlat
+	var tab_style := journal.tab_button.get_theme_stylebox("normal") as StyleBoxFlat
+	_check(cue_style.border_width_top >= 4 and cue_style.border_color != tab_style.border_color,
+		"The unread cue is wider and brighter than the normal tab frame")
 	journal.set_open(true)
 	_check(journal._new_evidence_highlight.visible, "Opening the list alone does not mark evidence reviewed")
 	journal.found_entries.get_child(0).pressed.emit()

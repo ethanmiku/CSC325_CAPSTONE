@@ -24,9 +24,11 @@ signal clue_reviewed(clue: EvidenceData)
 @onready var detail_location: Label = %DetailLocation
 
 const GOLD = Color("d5af69")
+const ATTENTION = Color("fff1bd")
 const MUTED_IVORY = Color("d7c3a4")
 const BODY_FONT_SIZE := 17
 const BADGE_SIZE := 26.0
+const COMPACT_BADGE_SIZE := 22.0
 
 
 var _new_evidence_highlight: Panel
@@ -69,18 +71,28 @@ func refresh() -> void:
 	tab_button.text = "CLUES  %d / %d" % [entries.size(), total]
 	found_label.text = "FOUND  %d" % entries.size()
 	missing_label.text = "MISSING  %d" % (total - entries.size())
-	section_gap.custom_minimum_size.y = 8 if entries.is_empty() else 12
-	missing_entries.add_theme_constant_override("separation", 3)
+	var compact := entries.is_empty()
+	section_gap.custom_minimum_size.y = 4 if compact else 12
+	# Keep all eight placeholders visible on an empty phone-sized journal.
+	$Panel/Scroll/Content.add_theme_constant_override("separation", 2 if compact else 4)
+	missing_entries.add_theme_constant_override("separation", 2 if compact else 3)
+	var missing_style := get_theme_stylebox("missing_row", "PanelContainer")
+	var missing_badge_size := BADGE_SIZE
+	if compact:
+		missing_style = missing_style.duplicate() as StyleBoxFlat
+		missing_style.set_content_margin(SIDE_TOP, 0)
+		missing_style.set_content_margin(SIDE_BOTTOM, 0)
+		missing_badge_size = COMPACT_BADGE_SIZE
 	_clear_rows(found_entries)
 	_clear_rows(missing_entries)
-	if entries.is_empty():
+	if compact:
 		var empty_message := _text("No clues discovered yet.", BODY_FONT_SIZE)
 		empty_message.add_theme_color_override("font_color", MUTED_IVORY)
 		found_entries.add_child(empty_message)
 	for index in entries.size():
 		found_entries.add_child(_clue_button(entries[index], index + 1))
 	for index in range(entries.size(), total):
-		missing_entries.add_child(_missing_row(index + 1))
+		missing_entries.add_child(_missing_row(index + 1, missing_style, missing_badge_size))
 	_refresh_attention()
 
 
@@ -167,11 +179,11 @@ func _clue_button(clue: EvidenceData, slot: int) -> Button:
 	highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.835, 0.686, 0.412, 0.1)
-	style.border_color = Color("ffebc6")
-	style.set_border_width_all(2)
+	style.border_color = ATTENTION
+	style.set_border_width_all(3)
 	style.set_corner_radius_all(3)
 	style.shadow_color = Color(0.835, 0.686, 0.412, 0.3)
-	style.shadow_size = 3
+	style.shadow_size = 5
 	highlight.add_theme_stylebox_override("panel", style)
 	entry.add_child(highlight)
 	highlight.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -179,15 +191,15 @@ func _clue_button(clue: EvidenceData, slot: int) -> Button:
 	return entry
 
 
-func _missing_row(slot: int) -> PanelContainer:
+func _missing_row(slot: int, style: StyleBox, badge_size: float) -> PanelContainer:
 	var surface := PanelContainer.new()
 	surface.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	surface.add_theme_stylebox_override("panel", get_theme_stylebox("missing_row", "PanelContainer"))
+	surface.add_theme_stylebox_override("panel", style)
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 10)
 	surface.add_child(row)
-	row.add_child(_badge("?", BODY_FONT_SIZE))
+	row.add_child(_badge("?", BODY_FONT_SIZE, badge_size))
 	var title_label := _text("Unknown clue %02d" % slot, BODY_FONT_SIZE)
 	title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title_label.add_theme_color_override("font_color", MUTED_IVORY)
@@ -195,9 +207,9 @@ func _missing_row(slot: int) -> PanelContainer:
 	return surface
 
 
-func _badge(value: String, font_size: int) -> Panel:
+func _badge(value: String, font_size: int, badge_size := BADGE_SIZE) -> Panel:
 	var badge := Panel.new()
-	badge.custom_minimum_size = Vector2(BADGE_SIZE, BADGE_SIZE)
+	badge.custom_minimum_size = Vector2(badge_size, badge_size)
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.add_theme_stylebox_override("panel", get_theme_stylebox("clue_badge", "Panel"))
@@ -219,7 +231,7 @@ func _make_unread_outline(width: int) -> Panel:
 	outline.z_index = 5
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color.TRANSPARENT
-	style.border_color = GOLD
+	style.border_color = ATTENTION
 	style.set_border_width_all(width)
 	style.set_corner_radius_all(5)
 	outline.add_theme_stylebox_override("panel", style)
@@ -229,7 +241,7 @@ func _make_unread_outline(width: int) -> Panel:
 func _refresh_attention() -> void:
 	var has_unread := EvidenceState.unread_count() > 0
 	if has_unread and not is_instance_valid(_new_evidence_highlight):
-		_new_evidence_highlight = _make_unread_outline(2)
+		_new_evidence_highlight = _make_unread_outline(4)
 		_new_evidence_highlight.name = "NewEvidenceHighlight"
 		tab_button.add_child(_new_evidence_highlight)
 		_new_evidence_highlight.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, -3)
@@ -237,7 +249,7 @@ func _refresh_attention() -> void:
 		_new_evidence_highlight.visible = has_unread
 		if has_unread and (_attention_tween == null or not _attention_tween.is_running()):
 			_attention_tween = _new_evidence_highlight.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
-			_attention_tween.tween_property(_new_evidence_highlight, "modulate:a", 0.45, 0.65)
+			_attention_tween.tween_property(_new_evidence_highlight, "modulate:a", 0.65, 0.65)
 			_attention_tween.tween_property(_new_evidence_highlight, "modulate:a", 1.0, 0.65)
 		elif not has_unread and _attention_tween != null:
 			_attention_tween.kill()
