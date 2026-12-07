@@ -73,7 +73,9 @@ func _on_evidence_discovered(_evidence: EvidenceData) -> void:
 	_refresh()
 
 func _ready_for_sleep() -> bool:
-	return DayProgression.requirements.REQUIRED_CLUES.has(CaseProgression.current_day()) and DayProgression.requirements.missing_count() == 0
+	return (not TutorialProgress.resume_study_lesson
+		and DayProgression.requirements.REQUIRED_CLUES.has(CaseProgression.current_day())
+		and DayProgression.requirements.missing_count() == 0)
 
 func _refresh() -> void:
 	if _ready_for_sleep():
@@ -94,6 +96,8 @@ func _process(_delta: float) -> void:
 	_panel.offset_left = -width * 0.5
 	_panel.offset_right = width * 0.5
 	_message.custom_minimum_size.x = maxf(100, width - 28)
+	var story_panel: PanelContainer = DayProgression.get_node("StoryEvents").panel
+	_panel.offset_top = story_panel.get_rect().end.y + 8.0 if story_panel.visible else 70.0
 	if _route_day > 0:
 		_update_route()
 

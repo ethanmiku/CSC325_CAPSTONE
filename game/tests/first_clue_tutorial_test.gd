@@ -163,6 +163,11 @@ func _check_opener_first() -> bool:
 			and not TutorialProgress.has_acknowledged_clue(opener.evidence.evidence_id) and not DayProgressionGuide._active,
 			"Back to clues must acknowledge the open watch and keep guiding the opener"):
 		return false
+	var vial := preload("res://entities/evidence/blackwood_manor/medicine_vial.tres")
+	if not _check(EvidenceState.discover(vial) and DayProgression.requirements.missing_count() == 0
+			and not DayProgressionGuide._active and DayProgressionGuide._route_day == 0,
+			"Collecting the last required clue must wait for the pending study acknowledgment"):
+		return false
 	journal.tab_button.pressed.emit()
 	if not await _cross_door("Door_D1", &"down", "res://maps/upstairs_hallway/upstairs_hallway.tscn"):
 		return false
@@ -185,7 +190,8 @@ func _check_opener_first() -> bool:
 		return false
 	journal.back_button.pressed.emit()
 	if not _check(journal.panel.visible and not opener_entry.get_node("TutorialHighlight").visible
-			and lesson._step == lesson.Step.COMPLETE and not TutorialProgress.resume_study_lesson and DayProgressionGuide._active,
+			and lesson._step == lesson.Step.COMPLETE and not TutorialProgress.resume_study_lesson
+			and DayProgressionGuide._active and DayProgressionGuide._route_day == 1,
 			"Returning from the remaining detail must clear its highlight and finish the lesson"):
 		return false
 	journal.tab_button.pressed.emit()

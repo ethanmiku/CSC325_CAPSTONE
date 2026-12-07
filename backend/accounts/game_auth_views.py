@@ -128,4 +128,6 @@ def poll_game_link(request, link_id):
         'status': 'approved',
         'access_token': raw_token,
         'expires_in_seconds': int(TOKEN_LIFETIME.total_seconds()),
+        # Stable across reconnects, so the game can key local saves to the account.
+        'account_id': str(link.user_id),
     })
