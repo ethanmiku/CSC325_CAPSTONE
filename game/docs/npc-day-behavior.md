@@ -4,8 +4,14 @@ Authors: Jeffrey Jean and OpenAI Codex.
 
 Arthur's opening greeting changes after Day 1. On later days he acknowledges
 Edmund's broken pocket watch when the investigation has recorded the discovery.
-The NPC integration owns placement, interaction input, and dialogue presentation.
-The greeting rules can be exercised before Arthur is placed in a room.
+The existing dialogue test room demonstrates both greetings. NPC placement and
+production-room conversations remain part of the team's manor integration.
+
+To playtest, run `res://maps/dialogue_test/dialogue_test.tscn` with F6. Face Arthur
+and press Enter. Close the dialogue, then press **N** to record the required
+Day 1 clues and run the real day transition. Talk to Arthur again to hear him
+mention the watch. His greeting works offline. Freeform questions still
+require a linked account and an API key.
 
 When Arthur's conversation opens, evaluate the greeting using the existing state:
 
@@ -19,6 +25,5 @@ var greeting := ArthurDayDialogue.greeting_for_day(
 )
 ```
 
-Run `res://tests/arthur_day_dialogue_test.tscn` for the dialogue rules. Once the
-NPC integration calls them, talk to Arthur on Day 1 and again after finding
-the watch and sleeping. His later greeting should acknowledge the discovery.
+Run `res://tests/arthur_day_dialogue_test.tscn` for the dialogue rules and the
+Day 1 to Day 2 conversation playtest.
