@@ -59,5 +59,12 @@ func current_day() -> int:
 	return DayProgression.state.current_day
 
 
+func can_show_conclusion() -> bool:
+	return current_day() == LAST_DAY and (
+		EvidenceState.is_discovered(&"blackwood_brass_key")
+		and EvidenceState.is_discovered(&"blackwood_financial_ledger")
+	)
+
+
 func _on_day_changed(_previous: int, day: int) -> void:
 	day_changed.emit(day)
