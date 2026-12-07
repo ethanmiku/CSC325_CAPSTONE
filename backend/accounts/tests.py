@@ -429,6 +429,7 @@ class GameLinkTests(SimpleTestCase):
         self.assertEqual(issue.call_args.kwargs['defaults']['user_id'], self.user.pk)
         self.assertEqual(issue.call_args.kwargs['defaults']['token_digest'],
                          secret_digest(approved.json()['access_token']))
+        self.assertEqual(approved.json()['account_id'], str(self.user.pk))
         filter_links.assert_called_with(public_id=self.link_id, poll_secret_digest=secret_digest(self.poll_secret))
         self.assertEqual(client.post(self.poll_url, payload, content_type='application/json').status_code, 409)
 
