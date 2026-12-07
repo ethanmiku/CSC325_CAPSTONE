@@ -609,6 +609,8 @@ class ThemeTests(SimpleTestCase):
 
     def assert_themed(self, response):
         self.assertContains(response, '<link rel="stylesheet" href="/static/accounts/blackwood.css">')
+        self.assertContains(response, '<link rel="icon" type="image/png" href="/static/accounts/favicon.png">')
+        self.assertContains(response, '<meta name="theme-color" content="#1e171a">')
         self.assertContains(response, f'<a class="repo-link" href="{REPO_URL}"')
 
     def test_signed_out_pages_use_the_theme_without_a_user_bar(self):
@@ -650,7 +652,7 @@ class ThemeTests(SimpleTestCase):
             self.assertContains(self.client.get('/accounts/password/'), '>Old password</label>')
 
     def test_theme_files_are_found(self):
-        for path in ['accounts/blackwood.css', 'accounts/mansion-blurred.png',
+        for path in ['accounts/blackwood.css', 'accounts/mansion-blurred.png', 'accounts/favicon.png',
                      'accounts/fonts/Jacquard24-Regular.ttf', 'accounts/fonts/Silkscreen-Regular.ttf',
                      'accounts/fonts/Silkscreen-Bold.ttf', 'accounts/fonts/PixelifySans-Variable.ttf']:
             with self.subTest(path=path):

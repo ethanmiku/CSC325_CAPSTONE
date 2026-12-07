@@ -1,6 +1,6 @@
 # Accounts app
 
-Author: Claude Code (Anthropic), working with Sean Wallace.
+Author: Claude Code (Anthropic), working with Sean Wallace and Angel Mendez.
 
 The `accounts` Django app is the website players use to create an account and save their own Anthropic API key. Godot links to an account through the browser, then uses a game token for dialogue requests. Codex implemented game account linking and key recovery so Django can select the signed-in player's key and history.
 
@@ -48,6 +48,7 @@ Sean designed the pages in HTML mockups (Figma "Main Screen" colours and type); 
 - **Layout.** One centered column: the "Blackwood Manor" title, then each page's content in `section.panel` boxes. The login page adds a teal Create account box under the login box. A GitHub link to the team repo sits at the bottom of every page; its icon is the Simple Icons mark (CC0).
 - **Mobile layout.** Codex adjusted sizing at widths up to 760 px so forms are easier to read and use on phones. Panels use the available width up to their maximum. Form fields use at least 16 px text, and form buttons and the account menu use 44 px tap targets. The footer sits below the content on short screens, and the user bar truncates long names when space is limited.
 - **Mansion background.** Codex moved the image into a fixed layer behind the readability overlay so it stays sized to the viewport on mobile Safari while forms scroll. On narrow portrait screens, the crop centers on the mansion and the overlay fades vertically to keep the title and footer readable.
+- **Page polish.** Codex aligned panel headings and form spacing and gave status messages, form errors, and rate limits solid backgrounds for readability. The shared template sets the browser theme color to match the page and uses the game's brass key artwork for the favicon.
 - **User bar.** A `<details>` element, so the menu opens without JavaScript. It's in `base.html`'s `userbar` block and only shows when signed in. `login.html` overrides the block to leave it out. The menu marks the current page with `aria-current="page"`.
 - **Blocks.** Besides `title` and `content`, `base.html` has `body_class` (the account page sets `account` for a wider column) and `userbar`.
 - **Labels.** Field labels have no trailing colon. Our forms and the Django forms the password pages use (`ThemedPasswordChangeForm`, `ThemedPasswordResetForm`, `ThemedSetPasswordForm`) all mix in `accounts.forms.NoLabelSuffix`.

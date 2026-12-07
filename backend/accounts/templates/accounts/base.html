@@ -3,7 +3,9 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#1e171a">
     <title>{% block title %}Account{% endblock %} | Blackwood Manor</title>
+    <link rel="icon" type="image/png" href="{% static 'accounts/favicon.png' %}">
     <link rel="stylesheet" href="{% static 'accounts/blackwood.css' %}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -34,9 +36,9 @@
         <header class="brand"><div class="title"><a href="{% url 'accounts:home' %}">Blackwood Manor</a></div></header>
         <main>
             {% if messages %}
-            <ul class="messages">
+            <ul class="messages" aria-label="Account messages">
                 {% for message in messages %}
-                <li>{{ message }}</li>
+                <li class="{{ message.tags }}">{{ message }}</li>
                 {% endfor %}
             </ul>
             {% endif %}
