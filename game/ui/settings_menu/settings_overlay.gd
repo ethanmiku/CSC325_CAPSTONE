@@ -63,7 +63,6 @@ func _toggle_settings() -> bool:
 func _open_console() -> void:
 	if _menu.visible and DevConsole.has_access():
 		_menu.hide()
-		_menu.test_sfx_player.stop()
 		_console.open()
 
 func _close_console() -> void:
