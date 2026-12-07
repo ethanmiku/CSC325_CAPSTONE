@@ -38,6 +38,14 @@ func _bind() -> void:
     DayProgression.state.evaluate_events()
 
 
+# New Game and Continue call this so the previous case's notices don't carry over.
+func clear_notices() -> void:
+    pending.clear()
+    active_event = ""
+    remaining = 0.0
+    panel.hide()
+
+
 func _has_clue(id: StringName) -> bool:
     return EvidenceState.is_discovered(id)
 

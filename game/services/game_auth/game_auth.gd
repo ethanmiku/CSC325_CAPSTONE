@@ -27,6 +27,8 @@ var _next_poll_ms := 0
 var _link_expires_ms := 0
 var _token := ""
 var _token_expires_ms := 0
+# Kept through token expiry so local saving keeps working; cleared on disconnect.
+var _account_id := ""
 
 
 func _ready() -> void:
@@ -66,6 +68,11 @@ func access_token() -> String:
 	return _token if Time.get_ticks_msec() < _token_expires_ms else ""
 
 
+## The linked account's stable ID from the server, or "" when none is linked.
+func account_id() -> String:
+	return _account_id
+
+
 func start_link() -> void:
 	if is_connecting() or not access_token().is_empty():
 		return
@@ -89,6 +96,7 @@ func open_approval_page(opener: Callable = Callable()) -> void:
 
 func disconnect_account() -> void:
 	_clear_link()
+	_account_id = ""
 	_invalidate_token("Not connected.")
 
 
@@ -179,6 +187,9 @@ func _receive_token(data: Dictionary) -> bool:
 	_clear_link()
 	_token = token
 	_token_expires_ms = Time.get_ticks_msec() + int(lifetime * 1000)
+	# Older backends omit the ID; saving then stays blocked until they're updated.
+	var account: Variant = data.get("account_id")
+	_account_id = account if _is_account_id(account) else ""
 	_set_status("Account connected.")
 	return true
 
@@ -191,6 +202,12 @@ func _is_game_credential(value: Variant) -> bool:
 	# Prefix a letter so the identifier check also accepts credentials starting with a digit.
 	return (value is String and value.length() == CREDENTIAL_LENGTH
 		and ("a" + value.replace("-", "_")).is_valid_ascii_identifier())
+
+
+func _is_account_id(value: Variant) -> bool:
+	# Server IDs are short strings of letters, digits, "-" and "_", such as a MongoDB ObjectId.
+	return value is String and not value.is_empty() and value.length() <= 64 \
+		and ("a" + value.replace("-", "_")).is_valid_ascii_identifier()
 
 
 func _is_positive_number(value: Variant) -> bool:
