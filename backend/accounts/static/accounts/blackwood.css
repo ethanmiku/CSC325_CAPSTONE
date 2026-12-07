@@ -28,7 +28,8 @@ html, body { margin: 0; min-height: 100%; }
 body {
     position: relative;        /* the user bar and GitHub link are placed against the page */
     min-height: 100vh;
-    background: var(--ink) url("mansion-blurred.png") center / cover no-repeat fixed;
+    isolation: isolate;        /* keep both fixed layers above the body color */
+    background: var(--ink);
     color: var(--cream);
     font-family: "Pixelify Sans", system-ui, sans-serif;
     font-size: calc(13px * var(--s));
@@ -36,17 +37,37 @@ body {
     font-smooth: never;
 }
 
-/* "Readability Overlay" gradient from Figma */
-body::before {
+body::before, body::after {
     content: "";
     position: fixed;
     inset: 0;
+    pointer-events: none;
+}
+
+/* A fixed element keeps the image viewport-sized on mobile Safari. */
+body::after {
+    z-index: -2;
+    background: url("mansion-blurred.png") center / cover no-repeat;
+}
+
+/* "Readability Overlay" gradient from Figma */
+body::before {
     z-index: -1;
     background: linear-gradient(90deg,
         rgba(30, 23, 26, 0.86) 0%,
         rgba(30, 23, 26, 0.5) 50%,
         rgba(30, 23, 26, 0.35) 72%,
         rgba(30, 23, 26, 0.72) 100%);
+}
+
+@media (max-width: 760px) and (orientation: portrait) {
+    body::after { background-position: 65% center; }
+    body::before {
+        background: linear-gradient(180deg,
+            rgba(30, 23, 26, 0.64) 0%,
+            rgba(30, 23, 26, 0.30) 38%,
+            rgba(30, 23, 26, 0.68) 100%);
+    }
 }
 
 /* ---- Layout: one centered column ---- */
