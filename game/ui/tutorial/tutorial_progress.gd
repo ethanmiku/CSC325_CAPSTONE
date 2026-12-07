@@ -2,6 +2,7 @@ extends Node
 ## Local device tutorial preferences; independent of case saves/authentication.
 signal step_completed(step: StringName)
 signal study_lesson_finished
+signal progress_reset
 
 var _completed: Dictionary = {}
 var _case_clue_reviews: Dictionary[StringName, bool] = {}
@@ -23,9 +24,8 @@ func _ready() -> void:
 			_completed[&"investigation_intro"] = true
 
 func begin_tutorial() -> void:
-	reset_progress()
 	tutorial_in_progress = true
-	_save_preferences()
+	reset_progress()
 
 func leave_tutorial() -> void:
 	tutorial_in_progress = false
@@ -56,6 +56,8 @@ func complete_step(step: StringName) -> void:
 func reset_progress() -> void:
 	_completed.clear()
 	_reset_case_lessons()
+	_save_preferences()
+	progress_reset.emit()
 
 ## Case-local teaching state survives rooms, independently of journal unread state.
 func record_clue_discovery(clue_id: StringName) -> void:
