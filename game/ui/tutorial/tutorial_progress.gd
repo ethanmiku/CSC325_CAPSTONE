@@ -59,6 +59,10 @@ func reset_progress() -> void:
 	_save_preferences()
 	progress_reset.emit()
 
+func clear_step(step: StringName) -> void:
+	_completed.erase(step)
+	_save_preferences()
+
 ## Case-local teaching state survives rooms, independently of journal unread state.
 func record_clue_discovery(clue_id: StringName) -> void:
 	if _case_clue_discoveries.has(clue_id):
