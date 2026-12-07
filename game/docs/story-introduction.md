@@ -19,7 +19,7 @@ The prologue uses existing room art, character sprites, and the shared dialogue 
 
 The agreed production flow is **Main Menu → New Game → Snowy Backyard Tutorial → Fade to Black → Opening Cutscene → Main Hall (Day 1)**.
 
-John's menu and tutorial integration should route **New Game** to the tutorial and transition to `res://maps/story_intro/story_intro.tscn` after the tutorial's fade to black. The cutscene then uses `RoomTransition` to enter Main Hall at `start`. The current project entry point remains Main Hall until menu integration. Doors continue to load their room destinations directly.
+The game starts on the title screen. Once the player has connected an account, **New Game** opens `res://maps/story_intro/story_intro.tscn` through `RoomTransition` (see `game/docs/main-screen.md`). The cutscene then uses `RoomTransition` to enter Main Hall at `start`. The Snowy Backyard tutorial doesn't exist yet. When it does, change `STORY_INTRO` in `game/ui/main_screen/preview.gd` to the tutorial scene and have the tutorial transition to the story intro after its fade to black. Doors continue to load their room destinations directly.
 
 When save loading is available, **Continue** should restore the saved gameplay room, spawn, progression, and evidence state. Sean is working on user accounts.
 
