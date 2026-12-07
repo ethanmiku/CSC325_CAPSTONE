@@ -22,6 +22,20 @@ from .services import AIUnavailable, generate_reply
 logger = logging.getLogger(__name__)
 
 
+@sensitive_variables()
+def load_account_api_key(user_id):
+    saved_key = AnthropicKey.objects.filter(user_id=user_id).first()
+    if saved_key is None:
+        raise APIKeyMissing()
+    try:
+        return saved_key.get_api_key()
+    except InvalidToken:
+        raise APIKeyUnreadable() from None
+    except ImproperlyConfigured:
+        logger.error('Dialogue API key encryption is misconfigured.')
+        raise AIUnavailable() from None
+
+
 class DialogueAPIView(APIView):
     """Common JSON response and exception handling for dialogue endpoints."""
 
@@ -62,16 +76,7 @@ class DialogueMessageView(DialogueAPIView):
             'game_session_id': data['game_session_id'],
             'npc_id': data['npc_id'],
         }
-        saved_key = AnthropicKey.objects.filter(user_id=scope['user_id']).first()
-        if saved_key is None:
-            raise APIKeyMissing()
-        try:
-            api_key = saved_key.get_api_key()
-        except InvalidToken:
-            raise APIKeyUnreadable() from None
-        except ImproperlyConfigured:
-            logger.error('Dialogue API key encryption is misconfigured.')
-            raise AIUnavailable() from None
+        api_key = load_account_api_key(scope['user_id'])
         history = get_history_messages(**scope)
         reply = generate_reply(data['npc_id'], data['message'], history, api_key=api_key)
         save_exchange(**scope, player_message=data['message'], npc_reply=reply)

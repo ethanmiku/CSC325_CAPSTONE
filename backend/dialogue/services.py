@@ -42,7 +42,12 @@ class AIRateLimited(APIException):
 # Redact the key from production error reports, including SDK stack frames.
 @sensitive_variables()
 def generate_reply(npc_id, message, history, *, api_key):
-    npc = get_npc(npc_id)
+    system = build_npc_prompt(get_npc(npc_id))
+    return request_claude_reply(message, history, api_key=api_key, system=system, max_tokens=300)
+
+
+@sensitive_variables()
+def request_claude_reply(message, history, *, api_key, system, max_tokens):
     api_key = api_key.strip()
     model = settings.ANTHROPIC_MODEL.strip()
     if not api_key or not model or api_key.startswith('replace-with-') or model.startswith('replace-with-'):
@@ -55,8 +60,8 @@ def generate_reply(npc_id, message, history, *, api_key):
         with anthropic.Anthropic(api_key=api_key, timeout=30.0, max_retries=0) as client:
             result = client.messages.create(
                 model=model,
-                max_tokens=300,
-                system=build_npc_prompt(npc),
+                max_tokens=max_tokens,
+                system=system,
                 messages=messages,
             )
     except anthropic.APITimeoutError:
