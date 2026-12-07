@@ -112,3 +112,4 @@ text = "Settings"
 
 [node name="SettingsOverlay" parent="." instance=ExtResource("settings_overlay")]
 show_button_when_closed = false
+dev_console_enabled = true

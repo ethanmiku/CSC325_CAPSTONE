@@ -17,6 +17,16 @@ const SETTINGS_OVERLAY = preload("res://ui/settings_menu/settings_overlay.tscn")
 const EVIDENCE_INTERACTOR = preload("res://entities/player/interactor.tscn")
 const EVIDENCE_DISPLAY = preload("res://ui/evidence_display/evidence_display.tscn")
 const INTERACTION_BUTTON = preload("res://ui/interaction_button/interaction_button.tscn")
+const ARTHUR = preload("res://entities/arthur_graves/arthur.tscn")
+const ARTHUR_LATER_LOCATIONS := {
+	2: {"room": "res://maps/kitchen/kitchen.tscn", "position": Vector2(120, 75)},
+	3: {"room": "res://maps/grand_study/grand_study.tscn", "position": Vector2(240, 239)},
+}
+const CLARA = preload("res://entities/clara_blackwood/clara.tscn")
+const CLARA_BEDROOM := "res://maps/clara_bedroom/clara_bedroom.tscn"
+const CLARA_BEDROOM_POSITION := Vector2(88, 111)
+const LIBRARY_STUDY := "res://maps/library_study/library_study.tscn"
+const CLARA_LIBRARY_POSITION := Vector2(280, 119)
 const EVE = preload("res://entities/eve_appleton/eve.tscn")
 const EVE_ROOM := "res://maps/dining_room/dining_room.tscn"
 const EVE_POSITION := Vector2(56, 127)
@@ -38,6 +48,7 @@ func _ready() -> void:
 	_camera = _player.get_node_or_null("Camera2D")
 	var settings_overlay := SETTINGS_OVERLAY.instantiate()
 	settings_overlay.dev_console_enabled = true
+	settings_overlay.in_game = true
 	add_child(settings_overlay)
 	_place_player()
 	if _camera:
@@ -45,15 +56,46 @@ func _ready() -> void:
 		_fit_camera()
 		_camera.reset_smoothing()
 	_setup_evidence_interaction(settings_overlay.get_node("SettingsButton") as Control)
+	_place_arthur()
+	_place_clara()
 	_place_eve()
 
-# Greetings query live state on every interaction; no day-change respawn is needed.
 func _place_eve() -> void:
 	if scene_file_path != EVE_ROOM or $Entities.has_node("Eve"):
 		return
 	var eve := EVE.instantiate() as Node2D
 	eve.position = EVE_POSITION
 	$Entities.add_child(eve)
+
+
+func _place_clara() -> void:
+	var in_library := CaseProgression.current_day() == 2
+	var room_path := LIBRARY_STUDY if in_library else CLARA_BEDROOM
+	if scene_file_path != room_path:
+		return
+	var clara := CLARA.instantiate() as Node2D
+	clara.position = CLARA_LIBRARY_POSITION if in_library else CLARA_BEDROOM_POSITION
+	$Entities.add_child(clara)
+
+func _place_arthur() -> void:
+	var day := CaseProgression.current_day()
+	if day > 1:
+		var location: Dictionary = ARTHUR_LATER_LOCATIONS.get(day, {})
+		if scene_file_path == location.get("room", ""):
+			var arthur := ARTHUR.instantiate() as Node2D
+			arthur.position = location["position"]
+			$Entities.add_child(arthur)
+		return
+	var slots := get_node_or_null("NpcSlots")
+	if slots == null:
+		return
+	for slot in slots.get_children():
+		if slot is Marker2D and slot.get_meta("who", "") == "Arthur Graves":
+			var entities := $Entities as Node2D
+			var arthur := ARTHUR.instantiate() as Node2D
+			arthur.position = entities.to_local(slot.global_position)
+			entities.add_child(arthur)
+			return
 
 func _setup_evidence_interaction(settings_button: Control) -> void:
 	var button := get_node_or_null("InteractionButton") as InteractionButton

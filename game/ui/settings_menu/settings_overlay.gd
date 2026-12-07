@@ -4,6 +4,10 @@ extends CanvasLayer
 ## the menu from their own button. The button still shows "Close Settings" when open.
 @export var show_button_when_closed := true
 @export var dev_console_enabled := false
+## Rooms set this. It shows Save Game and Log Out, and turns Quit Game into Quit to Title.
+@export var in_game := false
+
+const TITLE_SCREEN := "res://ui/main_screen/main_screen_preview.tscn"
 
 @onready var _menu = $SettingsMenu
 @onready var _console = $DevConsolePanel
@@ -13,6 +17,8 @@ extends CanvasLayer
 func _ready() -> void:
 	_button.pressed.connect(_toggle_settings)
 	_button.visible = show_button_when_closed
+	_menu.set_in_game(in_game)
+	_menu.leave_requested.connect(_leave_to_title)
 	if dev_console_enabled:
 		_menu.dev_console_button.pressed.connect(_open_console)
 		_console.back_pressed.connect(_close_console)
@@ -80,6 +86,17 @@ func _refresh_console_access() -> void:
 		_console.clear_input()
 		if _console.visible:
 			_close_console()
+
+func _leave_to_title(log_out: bool) -> void:
+	if RoomTransition.is_busy():
+		return
+	# Close first so the tree unpauses and touch controls are released before the scene changes.
+	if is_open():
+		_toggle_settings()
+	if log_out:
+		GameAuth.disconnect_account()
+	RoomTransition.go_to(TITLE_SCREEN, "")
+
 
 func _exit_tree() -> void:
 	if is_instance_valid(_backdrop) and is_open():

@@ -15,6 +15,12 @@ var _investigation := false
 var _loading := false
 
 
+func _ready() -> void:
+	# Follow the linked account: connecting sets it, Disconnect and Log Out clear it.
+	GameAuth.status_changed.connect(func() -> void: set_account_id(GameAuth.account_id()))
+	set_account_id(GameAuth.account_id())
+
+
 ## Call after sign-in, and pass an empty string when the account session ends.
 func set_account_id(account_id: String) -> void:
 	if _account_id != account_id:
@@ -22,15 +28,12 @@ func set_account_id(account_id: String) -> void:
 		_investigation = false
 
 
-## Call before entering the tutorial on New Game.
+## Call on New Game, before the story intro. The account's slot is kept until the next save.
 func reset_for_new_game() -> Error:
 	if _gameplay_busy():
 		return ERR_BUSY
-	# Progression and queued story events have no public case reset API yet.
-	if _investigation or CaseProgression.current_day() != 1 or EvidenceState.discovered_count() > 0:
-		return ERR_UNAVAILABLE
-	EvidenceState.reset()
-	ClaudeDialogue.start_new_playthrough()
+	CaseProgression.start_new_game()
+	_investigation = false
 	return OK
 
 
@@ -127,31 +130,19 @@ func load_saved_game() -> String:
 	var restored := _read_slot()
 	if restored.is_empty():
 		return "No valid save is available for this account."
-	# Advancing through sleep would fire live progression events. Wait for a real restore API.
-	if restored.day != CaseProgression.current_day():
-		return "This save requires restoring the investigation day, which is unavailable."
 
-	var previous := EvidenceState.get_discovered()
-	var evidence: Array[EvidenceData] = restored.evidence
-	# Rewinding discoveries could leave already-triggered story events in the current case.
-	if previous != evidence.slice(0, previous.size()):
-		return "This save requires resetting the current investigation, which is unavailable."
-
+	# Continue replaces whatever case is in memory, so no live state needs preserving.
 	var account := _account_id
 	_loading = true
-	for clue in evidence.slice(previous.size()):
-		if not EvidenceState.discover(clue):
-			_restore_previous_evidence(previous)
-			_loading = false
-			return "Could not restore all saved clues."
-	if EvidenceState.get_discovered() != evidence:
-		_restore_previous_evidence(previous)
+	_investigation = false
+	if not CaseProgression.restore_case(restored.day, restored.evidence, restored.playthrough_id):
+		CaseProgression.start_new_game()
 		_loading = false
 		return "Could not restore all saved clues."
 
 	var error := get_tree().change_scene_to_packed(restored.scene)
 	if error != OK:
-		_restore_previous_evidence(previous)
+		CaseProgression.start_new_game()
 		_loading = false
 		return "Could not open the saved room."
 
@@ -160,16 +151,9 @@ func load_saved_game() -> String:
 	_loading = false
 	if account != _account_id:
 		return "The account changed while loading."
-	ClaudeDialogue.restore_playthrough_id(restored.playthrough_id)
 	begin_investigation()
 	GameAudio.begin_investigation()
 	return ""
-
-
-func _restore_previous_evidence(previous: Array[EvidenceData]) -> void:
-	EvidenceState.reset()
-	for clue in previous:
-		EvidenceState.discover(clue)
 
 
 func _read_slot() -> Dictionary:
