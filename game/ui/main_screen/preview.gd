@@ -35,6 +35,9 @@ func _account_action_pressed() -> void:
 
 
 func _start_new_game() -> void:
+	# A second tap during the fade must not reset the new playthrough again.
+	if RoomTransition.is_busy():
+		return
 	# The token may have expired since the button was enabled.
 	if GameAuth.access_token().is_empty():
 		_update_account_controls()
