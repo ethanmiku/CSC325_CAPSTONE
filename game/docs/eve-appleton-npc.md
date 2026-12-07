@@ -5,7 +5,7 @@ Author: OpenAI Codex, implementing Jeffrey Jean's requested Eve feature.
 ## Scope
 
 Eve is implemented on main's existing room, evidence, progression and dialogue
-APIs. The feature branch can run independently of the Arthur and Clara work.
+APIs. This feature uses the shared Arthur and Clara interaction from US-27.
 
 ## Implementation
 

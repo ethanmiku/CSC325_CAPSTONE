@@ -7,7 +7,7 @@ const LEDGER_ID := &"blackwood_financial_ledger"
 
 static func greeting_for_day(day: int, letter_discovered: bool, ledger_discovered: bool) -> String:
 	if day <= 1:
-		return "I'm Eve Appleton. I used to keep house here; now I'm a merchant. Poor Clara... Please, let me know how I can help."
+		return "I used to keep house here. I'm a merchant now. Poor Clara... Please, let me know how I can help."
 	if day >= 3:
 		if ledger_discovered:
 			return "Yes, Lazarus was my son. That ledger records a payment, not what losing him meant to me. Please understand how difficult this is."
