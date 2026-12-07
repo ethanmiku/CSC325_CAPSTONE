@@ -149,6 +149,8 @@ func _ready() -> void:
 		"A new room and menu instance show the restored defaults"
 	)
 	next_overlay.get_node("SettingsButton").pressed.emit()
+	GameAudio.end_investigation()
+	await get_tree().create_timer(0.15).timeout
 	get_tree().quit(1 if _failures else 0)
 
 func _drag_joystick(start: Vector2, index: int = 0) -> void:
