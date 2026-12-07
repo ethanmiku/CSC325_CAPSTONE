@@ -42,8 +42,15 @@ func begin_investigation() -> void:
 	_investigation = true
 
 
+func is_in_study_lesson() -> bool:
+	var scene := get_tree().current_scene
+	return TutorialProgress.resume_study_lesson and scene != null and scene.has_node("FirstClueTutorial")
+
+
 ## Returns an empty string when the current scene and account can be saved.
 func save_block_reason() -> String:
+	if is_in_study_lesson():
+		return "Finish the study tutorial or leave the room to save your game."
 	if _account_id.is_empty():
 		return "Sign in to save your game."
 	if _gameplay_busy():
