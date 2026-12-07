@@ -58,7 +58,6 @@ func _toggle_settings() -> bool:
 			DevConsole.refresh_access()
 	else:
 		_button.release_focus()
-		_menu.test_sfx_player.stop()
 	return true
 
 func _open_console() -> void:

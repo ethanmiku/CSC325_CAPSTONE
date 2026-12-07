@@ -63,12 +63,9 @@ func _ready() -> void:
 		and not menu.sfx_toggle.button_pressed and menu.dialogue_speed_option.selected == 2,
 		"Reopening the overlay still shows the changes"
 	)
-	_check(
-		menu.test_button.text == "Preview Sound" and menu.test_sfx_player.bus == &"SFX",
-		"Preview Sound keeps its existing SFX routing"
-	)
-	menu.test_button.pressed.emit()
-	_check(menu.test_sfx_player.playing, "Preview Sound starts the existing clip")
+	var quit_button: Button = menu.get_node("%QuitGameButton")
+	_check(quit_button.text == "Quit Game" and quit_button.disabled
+		and quit_button.pressed.get_connections().is_empty(), "Quit Game is a disabled shell")
 
 	menu.restore_button.pressed.emit()
 	_check(

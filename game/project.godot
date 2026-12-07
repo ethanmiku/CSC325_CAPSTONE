@@ -31,6 +31,7 @@ GameSettings="*res://services/game_settings/game_settings.gd"
 GameAudio="*res://services/game_audio/game_audio.gd"
 EvidenceState="*res://services/evidence_state/evidence_state.gd"
 CaseProgression="*res://services/case_progression/case_progression.gd"
+SaveGame="*res://services/save_game/save_game.gd"
 
 [display]
 
