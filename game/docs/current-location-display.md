@@ -7,3 +7,6 @@ A gold pixel-text notice appears near the top center whenever a gameplay room lo
 Room names come from existing room_key metadata with readable capitalization and possessive names for Clara and Edmund. The notice is placed below Settings and Clues, fits narrow viewports, ignores input, and pauses its reading time during room fades, Settings, or an open journal. Expired notices stay hidden until entering another room. Generated scenes, movement, and progression rules are unchanged.
 
 Open game/project.godot, open game/maps/main_hall/main_hall.tscn, and press F6. F5 now opens the main menu, whose New Game/Continue routing is still pending. Walk through a doorway, wait about five seconds to see the room name disappear, and return to test a fresh notice. The branch is based on main and has no tutorial dependencies. Implementation branch: feature/current-location-display. Run res://tests/current_location_test.tscn after importing the project to check transitions, names, centering, pause behavior, and the notice lifetime.
+
+
+The room notice loads Pixelify Sans from shared_assets/fonts/pixelifysans.ttf, which is byte-identical to the previous settings-menu copy. Its compact panel design, typography, position, and fade timing are unchanged. Authors: John Rosario Castro; Codex (AI-assisted shared-asset cleanup).

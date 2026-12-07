@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Room-owned, one-shot entry notice. Reading time pauses behind gameplay overlays.
-const FONT = preload("res://ui/settings_menu/PixelifySans.ttf")
+const FONT = preload("res://shared_assets/fonts/pixelifysans.ttf")
 const FADE_IN_SECONDS := 0.25
 const HOLD_SECONDS := 4.0
 const FADE_OUT_SECONDS := 0.6
