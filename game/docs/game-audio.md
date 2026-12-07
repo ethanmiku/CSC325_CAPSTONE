@@ -4,7 +4,7 @@ Contributor: Fred Zheng. OpenAI Codex implemented and tested the Godot changes a
 
 ## Playback and Settings
 
-One ambience player stays alive through room changes and keeps playing across Days 1–3. Its default trim is −20 dB on the Master bus. Opening Settings pauses movement and gameplay, and the music continues so Master Volume changes are immediately audible.
+One ambience player stays alive through room changes and keeps playing across Days 1–3. Its default trim is −18 dB on the Master bus. Opening Settings pauses movement and gameplay, and the music continues so Master Volume changes are immediately audible.
 
 The door cue plays once when a door with an opening sprite successfully changes rooms. Approaching the sprite, traversing the open staircase, and scripted scene changes are quiet. The door cue uses the SFX bus, so SFX Volume and Enable Sound Effects apply to it.
 
@@ -15,10 +15,10 @@ All six effects use the SFX bus. Master Volume controls the whole mix. SFX Volum
 | Effect | Player trim | Playback |
 |---|---:|---|
 | Wood footsteps | −20 dB | One step per 28 world pixels of actual post-collision movement. Pitch varies between 0.94 and 1.06. |
-| Snow footsteps | −20 dB | Same cadence, with five individually trimmed clips selected at random in Snowy Backyard. |
+| Snow footsteps | −23 dB | Same cadence, with five individually trimmed clips selected at random in Snowy Backyard. |
 | Fireplace | -3.74 dB | One positional player per fireplace, with a 160-world-pixel range and a 0.7 attenuation exponent. The listener follows the player even in rooms with a fixed camera. |
 | Evidence pickup | −12 dB | The interaction plays the cue only after successfully adding a new clue. Journal access, duplicates, and direct state restoration are silent. |
-| Snowy Backyard wind | −10 dB | A stereo loop plays only in the backyard. It fades up over 0.6 seconds and fades down during the outgoing room transition. |
+| Snowy Backyard wind | −12 dB | A stereo loop plays only in the backyard. It fades up over 0.6 seconds and fades down during the outgoing room transition. |
 | New day | −15 dB | One cue at the genuine day title. The opening cutscene supplies the Day 1 hook. |
 
 Fireplace players come from the existing `fireplace_lit.png` and `fireplace_mahogany.png` sprites. The seven local fireplace rooms are Main Hall, Dining Room, Library Study, Master Bedroom, Guest Room B, Grand Study, and Edmund's Bedroom. The room scenes and generator do not require audio-specific edits. Fireplaces and wind share one stream resource per sound type. Both loops use a crossfaded edit encoded as Ogg Vorbis at 24 kHz for mobile. The fireplace is mono, wind was downmixed from surround to stereo, and the step and chime excerpts are 24 kHz mono WAVs.
@@ -29,7 +29,7 @@ Before the gain and range adjustment, an in-engine capture in Main Hall measured
 
 ## Audio credits
 
-- **Horror Ambience** by **AtlasAudio**, Pixabay Content License. [Original track](https://pixabay.com/music/horror-scene-horror-ambience-512255/) · [Pixabay license terms](https://pixabay.com/service/terms/)
+- **Dark Forest Theme** by **cynicmusic (The Cynic Project)**, CC0 1.0 Universal. Optional attribution: The Cynic Project / cynicmusic.com / pixelsphere.org. [Original track](https://opengameart.org/content/dark-forest-theme) ? [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **Open Door #1** by **BenjaminNelan**, Creative Commons CC0 1.0 Universal. [Original recording](https://freesound.org/people/BenjaminNelan/sounds/321086/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **Walk wood (Footsteps SFX Free)** by **heyheytheree**, CC BY 4.0. Trimmed, faded, level-adjusted, and converted to 24 kHz mono. [Original recording](https://freesound.org/people/heyheytheree/sounds/874047/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - **Footsteps_Mountain_Boots_Snow_Walk_Mono.wav** by **Nox_Sound**, CC0 1.0. Five trimmed, faded, level-adjusted excerpts converted to 24 kHz mono. [Original recording](https://freesound.org/people/Nox_Sound/sounds/613849/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
@@ -38,13 +38,9 @@ Before the gain and range adjustment, an in-engine capture in Main Hall measured
 - **Cold Wind Winter Animals Snow Birds Water Atmo Ambiance Atmosphere Mastered Surround.wav** by **szegvari**, CC0 1.0. Excerpt downmixed to stereo, level-adjusted, and crossfaded into a loop. [Original recording](https://freesound.org/people/szegvari/sounds/608270/) · [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 - **Richcraft - multiple chime 2 20181219.wav** by **richcraftstudios**, CC BY 4.0. Faded, level-adjusted, and converted to 24 kHz mono. [Original recording](https://freesound.org/people/richcraftstudios/sounds/454611/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
-## Install the music locally
+## Soundtrack packaging
 
-1. Download `atlasaudio-horror-ambience-512255.mp3` from the original track page above.
-2. Copy it to `game/shared_assets/audio/atlasaudio-horror-ambience-512255.mp3`.
-3. Open the Godot project and let it import the file, or run `godot --headless --path game --import` from the repository root.
-
-Git ignores the MP3 and its `.mp3.import` sidecar while redistribution permission is pending. A checkout without the local file plays the door cue normally. For local Android testing with music, use an export preset that includes all project resources so it picks up the locally imported track.
+`game/shared_assets/audio/GameMusic_ForestTheme_24.mp3` is the unmodified OpenGameArt MP3. Its CC0 dedication permits redistribution. Git tracks the file and Godot's `.mp3.import` metadata. Android Actions imports it from the checkout and checks that the APK contains the resource remap and its compiled MP3 stream.
 
 ## Main menu and Continue integration
 
@@ -54,9 +50,9 @@ Git ignores the MP3 and its `.mp3.import` sidecar while redistribution permissio
 
 ## Test
 
-From the repository root, run `godot --headless --path game res://tests/game_audio_test.tscn` after import. The test generates a silent loop for lifecycle checks when the source track is unavailable.
+From the repository root, run `godot --headless --path game res://tests/game_audio_test.tscn` after import. The test requires the bundled MP3 and checks that playback wraps and continues across rooms.
 
-1. In Godot 4.7.2, press **F5** to start in Main Hall. Listen for quiet ambience. Walk to the Kitchen through the east door. Listen for one opening cue and check that the music continues from its existing position.
+1. In Godot 4.7.2, run `res://maps/story_intro/story_intro.tscn` with **F6** and finish the cutscene to enter Main Hall. Listen for quiet ambience. Walk to the Kitchen through the east door. Listen for one opening cue and check that the music continues from its existing position.
 2. Open **Settings**. Change Master Volume while the music plays. Adjust SFX Volume, close Settings, and walk through a door. Turn off **Enable Sound Effects**, close Settings, and walk through another door. Only the ambience should be audible. Restore defaults and confirm the cue returns.
 3. Stop the game. Open `res://maps/story_intro/story_intro.tscn` and press **F6**. Advance through the intro. Music should start on arrival in Main Hall, and that handoff should have no door cue.
 
