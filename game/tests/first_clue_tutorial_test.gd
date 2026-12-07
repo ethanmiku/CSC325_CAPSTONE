@@ -93,6 +93,7 @@ func _ready() -> void:
 		return
 	study.free()
 	EvidenceState.reset()
+	DayProgressionGuide._reset()
 	if not await _check_opener_first():
 		return
 	print("PASS: collect and review clues in either order, then return to exploration")
@@ -128,24 +129,25 @@ func _check_opener_first() -> bool:
 			"The uncollected watch must still be guided while the opener awaits review"):
 		return false
 	journal.tab_button.pressed.emit()
-	journal.found_entries.get_child(0).pressed.emit()
-	if not _check(study._continue.is_visible_in_tree(), "The opener must satisfy the first-clue review"):
+	journal.found_entries.get_child(1).pressed.emit()
+	if not _check(study._continue.is_visible_in_tree(), "The second-collected watch can be acknowledged first"):
 		return false
 	journal.back_button.pressed.emit()
 	var opener_entry: Button = journal.found_entries.get_child(0)
 	var watch_entry: Button = journal.found_entries.get_child(1)
 	if not _check(journal.panel.visible and journal.scroll.visible and not journal.detail.visible
-			and not opener_entry.get_node("TutorialHighlight").visible
-			and watch_entry.get_node("TutorialHighlight").is_visible_in_tree(), "Back to clues must move the highlight without closing the panel"):
+			and opener_entry.get_node("TutorialHighlight").is_visible_in_tree()
+			and not watch_entry.get_node("TutorialHighlight").visible
+			and not DayProgressionGuide._active, "The opener stays highlighted and sleep guidance waits for both reviews"):
 		return false
-	watch_entry.pressed.emit()
+	opener_entry.pressed.emit()
 	if not _check(not study._detail_hint.visible and study._continue.is_visible_in_tree(),
 			"The second detail should skip the introduction and retain its continue control"):
 		return false
 	journal.back_button.pressed.emit()
-	return _check(journal.panel.visible and not watch_entry.get_node("TutorialHighlight").visible
-			and study._step == study.Step.COMPLETE and not study._prompt_panel.visible,
-			"Returning from the second detail must clear its highlight and finish the lesson")
+	return _check(journal.panel.visible and not opener_entry.get_node("TutorialHighlight").visible
+			and study._step == study.Step.COMPLETE and DayProgressionGuide._active,
+			"Acknowledging both clues in reverse order starts the sleep tutorial")
 
 
 func _walk(action: StringName, frames: int) -> void:

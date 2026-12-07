@@ -23,6 +23,7 @@ var _detail_hint: PanelContainer
 var _continue: Button
 var _step := Step.FIND
 var _clue_to_review: EvidenceData
+var _open_review: EvidenceData
 var _reviewed_clues: Array[StringName] = []
 var _guided_clue: EvidenceObject
 var _can_inspect_clue := false
@@ -67,6 +68,7 @@ func _ready() -> void:
 		if _is_practice_clue(clue) and not TutorialProgress.has_acknowledged_clue(clue.evidence_id):
 			_begin_review(clue)
 			break
+	_update_resume_state()
 	_update_prompt()
 
 
@@ -111,12 +113,6 @@ func _begin_review(evidence: EvidenceData) -> void:
 	found_hint.text = "Select %s to review it." % evidence.evidence_name
 	if _reviewed_clues.is_empty():
 		found_hint.text = "Clues you collect appear here. " + found_hint.text
-	var detail_hint := _detail_hint.get_child(0) as Label
-	var inference := (
-		"The damage suggests a possible struggle before Edmund died." if evidence.evidence_id == WATCH.evidence_id
-		else "The bloodstain makes the opener worth comparing with other evidence."
-	)
-	detail_hint.text = "Clue details record what you observed. %s Use Back to clues to review another entry." % inference
 
 
 func _on_evidence_discovered(evidence: EvidenceData) -> void:
@@ -143,9 +139,16 @@ func _on_journal_visibility_changed() -> void:
 
 
 func _on_clue_reviewed(clue: EvidenceData) -> void:
-	var show_review := _step == Step.REVIEW and clue.evidence_id == _clue_to_review.evidence_id
+	var show_review := _step == Step.REVIEW and _is_practice_clue(clue) and not TutorialProgress.has_acknowledged_clue(clue.evidence_id)
+	_open_review = clue if show_review else null
 	_detail_hint.visible = show_review and _reviewed_clues.is_empty() and _hints_available()
 	_continue.visible = show_review
+	if _detail_hint.visible:
+		var inference := (
+			"The damage suggests a possible struggle before Edmund died." if clue.evidence_id == WATCH.evidence_id
+			else "The bloodstain makes the opener worth comparing with other evidence."
+		)
+		(_detail_hint.get_child(0) as Label).text = "Clue details record what you observed. %s Use Back to clues to review another entry." % inference
 
 
 func _complete_review() -> void:
@@ -166,10 +169,11 @@ func _on_back_to_clues() -> void:
 
 
 func _acknowledge_review() -> void:
-	if not TutorialProgress.acknowledge_clue(_clue_to_review.evidence_id):
+	if _open_review == null or not TutorialProgress.acknowledge_clue(_open_review.evidence_id):
 		return
-	_reviewed_clues.append(_clue_to_review.evidence_id)
-	if _reviewed_clues.size() >= 2:
+	_reviewed_clues.append(_open_review.evidence_id)
+	_open_review = null
+	if _reviewed_clues.size() == 2:
 		DayProgressionGuide.begin()
 	_step = Step.COMPLETE
 	for clue in EvidenceState.get_discovered():
@@ -180,6 +184,14 @@ func _acknowledge_review() -> void:
 	_opener.queue_redraw()
 	_detail_hint.hide()
 	_continue.hide()
+	_update_resume_state()
+
+
+func _update_resume_state() -> void:
+	TutorialProgress.resume_study_lesson = not (
+		TutorialProgress.has_acknowledged_clue(WATCH.evidence_id)
+		and TutorialProgress.has_acknowledged_clue(_opener.evidence.evidence_id)
+	)
 
 
 func _update_prompt() -> void:
