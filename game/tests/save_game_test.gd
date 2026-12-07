@@ -56,7 +56,8 @@ func _ready() -> void:
 	var no: Button = menu.get_node("%CancelSave")
 	var feedback: Label = menu.get_node("%SaveFeedback")
 	toggle.pressed.emit()
-	_check(menu.get_node("%LogOutButton").disabled, "Log Out is disabled")
+	_check(save_button.visible and menu.get_node("%LogOutButton").visible and not menu.get_node("%LogOutButton").disabled,
+		"Room Settings shows Save Game and an enabled Log Out")
 	save_button.pressed.emit()
 	_check(no.is_visible_in_tree() and not SaveGame.has_save(), "Save Game prompts before writing")
 	no.pressed.emit()
