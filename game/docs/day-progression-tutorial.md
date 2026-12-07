@@ -15,3 +15,6 @@ Validation: day_progression_guide_test uses the real Guest Room bed to check blo
 When the last required clue is found on Day 1 or 2, a persistent reminder activates even if the earlier review tutorial was skipped. A world-space arrow and ring guide the next door along the authored room graph to the ground-floor Guest Room, then mark its bed. The reminder survives room transitions, pauses behind journal/sleep overlays, and clears on actual day advancement or revoked requirements. Day 3 has no sleep reminder. The tiredness line is newly authored tutorial flavor consistent with the storm/shelter premise in narrative-content.md, not a quotation or a new canonical story event.
 
 Placeholder reminder wording now prioritizes why to sleep: it begins the next investigation day and makes new clues available. The route arrow uses a single outlined gold silhouette with a joined shaft/head and subtle bevel, replacing the separate line and unoutlined triangle.
+
+
+Sleep hints share the journal tutorial's 6px corner radius, mahogany background, and gold border/text. Existing placement, font sizing, and sleep rules are preserved. Authors: John Rosario Castro; Codex (AI-assisted visual consistency).
