@@ -112,6 +112,8 @@ func _complete_review() -> void:
 
 func _update_prompt() -> void:
 	_journal.visible = EvidenceState.discovered_count() > 0
+	var review_pending := _step == Step.OPEN_JOURNAL or _step == Step.REVIEW
+	_journal.set_highlighted_clue(WATCH.evidence_id if review_pending else &"")
 	for callout in _journal_hints:
 		callout.visible = (_step == Step.OPEN_JOURNAL or _step == Step.REVIEW) and _hints_available()
 	_prompt_panel.hide()

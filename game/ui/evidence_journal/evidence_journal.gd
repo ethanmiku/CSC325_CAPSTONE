@@ -42,6 +42,7 @@ const FIVE_PIXELS := [
 var _new_evidence_highlight: Panel
 var _attention_tween: Tween
 var _reviewed_entry: Button
+var _highlighted_clue_id: StringName
 
 
 func _ready() -> void:
@@ -125,6 +126,19 @@ func refresh() -> void:
 	_refresh_attention()
 
 
+func set_highlighted_clue(clue_id: StringName) -> void:
+	if _highlighted_clue_id == clue_id:
+		return
+	_highlighted_clue_id = clue_id
+	for entry: Button in found_entries.get_children().filter(func(row: Node): return row is Button):
+		_update_entry_highlight(entry)
+
+
+func _update_entry_highlight(entry: Button) -> void:
+	var highlight: Panel = entry.get_node("TutorialHighlight")
+	highlight.visible = _highlighted_clue_id != &"" and entry.get_meta(&"evidence_id") == _highlighted_clue_id
+
+
 func _review_clue(clue: EvidenceData, entry: Button) -> void:
 	_reviewed_entry = entry
 	EvidenceState.mark_reviewed(clue.evidence_id)
@@ -190,6 +204,20 @@ func _clue_button(clue: EvidenceData, slot: int) -> Button:
 	unread_highlight.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	unread_highlight.visible = EvidenceState.is_unread(clue.evidence_id)
 	entry.pressed.connect(_review_clue.bind(clue, entry))
+	var highlight := Panel.new()
+	highlight.name = "TutorialHighlight"
+	highlight.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(1.0, 0.77, 0.14, 0.28)
+	style.border_color = Color("ffdf55")
+	style.set_border_width_all(3)
+	style.set_corner_radius_all(5)
+	style.shadow_color = Color(1.0, 0.77, 0.14, 0.55)
+	style.shadow_size = 5
+	highlight.add_theme_stylebox_override("panel", style)
+	entry.add_child(highlight)
+	highlight.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_update_entry_highlight(entry)
 	return entry
 
 
