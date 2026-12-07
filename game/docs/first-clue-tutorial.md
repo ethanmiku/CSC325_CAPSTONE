@@ -6,7 +6,7 @@ A gold arrow follows Arlen and points to the watch, which is marked by a pulsing
 
 ## Story handoff
 
-After the murder reveal, route the first investigation to `res://maps/first_clue_tutorial/first_clue_tutorial.tscn` at the study's `start` spawn. This scene inherits the Grand Study and leaves its normal exits available. The current startup and story branches are independent of this handoff.
+The F6 launcher opens the regular Grand Study with the lesson active. When wiring the murder reveal, activate the study lesson before entering the regular Grand Study. The room mounts tutorial guidance while the lesson is active and uses its ordinary door connections.
 
 ## Manual check
 
@@ -51,9 +51,9 @@ Collect both study clues and read the second one first. Back to clues acknowledg
 the open description and continues guiding the other clue. Walk through the normal
 door to the upstairs hallway and back into the Grand Study to resume the unfinished
 lesson during the same investigation. Once both explanations are acknowledged,
-the door opens the regular Grand Study.
+the door still opens the regular Grand Study, with the guidance dismissed.
 
-Settings disables Save Game in the tutorial scene and tells the player to leave
+Settings disables Save Game while the study lesson is active and tells the player to finish or leave
 the tutorial room to save. The normal rooms use the existing save flow.
 
 Author: Codex, at John Rosario Castro's request.

@@ -5,10 +5,18 @@ func _ready() -> void:
 	get_tree().root.size = Vector2i(1152, 648)
 	await get_tree().process_frame
 	EvidenceState.reset()
-	var study := preload("res://maps/first_clue_tutorial/first_clue_tutorial.tscn").instantiate()
 	get_tree().current_scene = null
-	get_tree().root.add_child(study)
-	get_tree().current_scene = study
+	var launcher := preload("res://maps/first_clue_tutorial/first_clue_tutorial.tscn").instantiate()
+	get_tree().root.add_child(launcher)
+	get_tree().current_scene = launcher
+	await get_tree().scene_changed
+	var study := get_tree().current_scene
+	if not _check(study.scene_file_path == RoomTransition.GRAND_STUDY,
+			"The direct tutorial launcher must open the normal Grand Study"):
+		return
+	SaveGame.set_account_id("first-clue-test")
+	SaveGame.begin_investigation()
+	var lesson = study.get_node("FirstClueTutorial")
 	var watch: EvidenceObject = study.get_node("Entities/Clue_broken_pocket_watch")
 	var display: EvidenceDisplay = study.get_node("EvidenceDisplay")
 	var journal := display.journal
@@ -41,7 +49,7 @@ func _ready() -> void:
 	if not _check(display.clue_notice.visible and EvidenceState.is_discovered(watch.evidence.evidence_id),
 			"Interact must collect the watch using the normal evidence system"):
 		return
-	if not _check(journal.visible and study._step == study.Step.OPEN_JOURNAL,
+	if not _check(journal.visible and lesson._step == lesson.Step.OPEN_JOURNAL,
 			"Collecting the clue should reveal Clues and prompt the player to review"):
 		return
 
@@ -56,24 +64,24 @@ func _ready() -> void:
 		return
 	var entry: Button = journal.found_entries.get_child(0)
 	if not _check(journal.panel.visible and entry.text == watch.evidence.evidence_name
-			and study._journal_hints[0].is_visible_in_tree() and study._journal_hints[1].is_visible_in_tree()
-			and not study._continue.visible, "The journal must show both list callouts before offering completion"):
+			and lesson._journal_hints[0].is_visible_in_tree() and lesson._journal_hints[1].is_visible_in_tree()
+			and not lesson._continue.visible, "The journal must show both list callouts before offering completion"):
 		return
 	entry.pressed.emit()
-	if not _check(journal.detail.visible and study._detail_hint.is_visible_in_tree() and study._continue.is_visible_in_tree(),
+	if not _check(journal.detail.visible and lesson._detail_hint.is_visible_in_tree() and lesson._continue.is_visible_in_tree(),
 			"Viewing the watch must show the acknowledgment"):
 		return
-	study._continue.pressed.emit()
-	if not _check(study._step == study.Step.COMPLETE and not journal.panel.visible and journal.visible,
+	lesson._continue.pressed.emit()
+	if not _check(lesson._step == lesson.Step.COMPLETE and not journal.panel.visible and journal.visible,
 			"Acknowledging the detail should complete the lesson and return to exploration"):
 		return
 
 	interaction.get_node("Button").pressed.emit()
-	if not _check(EvidenceState.discovered_count() == 1 and study._step == study.Step.COMPLETE,
+	if not _check(EvidenceState.discovered_count() == 1 and lesson._step == lesson.Step.COMPLETE,
 			"Inspecting the watch again must not duplicate it or restart the tutorial"):
 		return
 	var opener: EvidenceObject = study.get_node("Entities/Clue_bloodstained_letter_opener")
-	if not _check(study._next_clue() == opener, "Watch-first practice must guide players to the opener next"):
+	if not _check(lesson._next_clue() == opener, "Watch-first practice must guide players to the opener next"):
 		return
 	player.global_position = opener.global_position + Vector2(0, 16)
 	player.face("up")
@@ -96,10 +104,10 @@ func _ready() -> void:
 			"Only the pending clue entry should be highlighted"):
 		return
 	journal.found_entries.get_child(1).pressed.emit()
-	if not _check(study._continue.is_visible_in_tree(), "The second clue must offer the same review step"):
+	if not _check(lesson._continue.is_visible_in_tree(), "The second clue must offer the same review step"):
 		return
 	journal.tab_button.pressed.emit()
-	if not _check(not journal.panel.visible and not journal._new_evidence_highlight.visible and not study._prompt_panel.visible,
+	if not _check(not journal.panel.visible and not journal._new_evidence_highlight.visible,
 			"Closing Clues from the active detail must acknowledge the review"):
 		return
 	study.free()
@@ -113,9 +121,11 @@ func _ready() -> void:
 
 
 func _check_opener_first() -> bool:
-	var study := preload("res://maps/first_clue_tutorial/first_clue_tutorial.tscn").instantiate()
+	TutorialProgress.resume_study_lesson = true
+	var study := preload("res://maps/grand_study/grand_study.tscn").instantiate()
 	get_tree().root.add_child(study)
 	get_tree().current_scene = study
+	var lesson = study.get_node("FirstClueTutorial")
 	var opener: EvidenceObject = study.get_node("Entities/Clue_bloodstained_letter_opener")
 	var player: CharacterBody2D = study.get_node("Entities/Player")
 	var display: EvidenceDisplay = study.get_node("EvidenceDisplay")
@@ -124,10 +134,10 @@ func _check_opener_first() -> bool:
 	player.face("up")
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	if not _check(study._guided_clue == opener and display.interactor.investigate(),
+	if not _check(lesson._guided_clue == opener and display.interactor.investigate(),
 			"The nearby opener should be guided and inspectable before the watch"):
 		return false
-	if not _check(journal.visible and study._clue_to_review == opener.evidence,
+	if not _check(journal.visible and lesson._clue_to_review == opener.evidence,
 			"Collecting the opener first must reveal Clues and select it for review"):
 		return false
 	var watch: EvidenceObject = study.get_node("Entities/Clue_broken_pocket_watch")
@@ -135,12 +145,12 @@ func _check_opener_first() -> bool:
 	player.face("left")
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	if not _check(study._guided_clue == watch and display.interactor.investigate(),
+	if not _check(lesson._guided_clue == watch and display.interactor.investigate(),
 			"The uncollected watch must still be guided while the opener awaits review"):
 		return false
 	journal.tab_button.pressed.emit()
 	journal.found_entries.get_child(1).pressed.emit()
-	if not _check(study._continue.is_visible_in_tree(), "Reviewing the second-collected clue first must offer acknowledgment"):
+	if not _check(lesson._continue.is_visible_in_tree(), "Reviewing the second-collected clue first must offer acknowledgment"):
 		return false
 	journal.back_button.pressed.emit()
 	var opener_entry: Button = journal.found_entries.get_child(0)
@@ -155,9 +165,10 @@ func _check_opener_first() -> bool:
 	journal.tab_button.pressed.emit()
 	if not await _cross_door("Door_D1", &"down", "res://maps/upstairs_hallway/upstairs_hallway.tscn"):
 		return false
-	if not await _cross_door("Door_D3", &"up", RoomTransition.STUDY_LESSON):
+	if not await _cross_door("Door_D3", &"up", RoomTransition.GRAND_STUDY):
 		return false
 	study = get_tree().current_scene
+	lesson = study.get_node("FirstClueTutorial")
 	display = study.get_node("EvidenceDisplay")
 	journal = display.journal
 	journal.tab_button.pressed.emit()
@@ -168,18 +179,24 @@ func _check_opener_first() -> bool:
 			"The ordinary door must restore only the unfinished opener guidance"):
 		return false
 	opener_entry.pressed.emit()
-	if not _check(not study._detail_hint.visible and study._continue.is_visible_in_tree(),
+	if not _check(not lesson._detail_hint.visible and lesson._continue.is_visible_in_tree(),
 			"The second detail should skip the introduction and retain its continue control"):
 		return false
 	journal.back_button.pressed.emit()
 	if not _check(journal.panel.visible and not opener_entry.get_node("TutorialHighlight").visible
-			and study._step == study.Step.COMPLETE and not TutorialProgress.resume_study_lesson,
+			and lesson._step == lesson.Step.COMPLETE and not TutorialProgress.resume_study_lesson,
 			"Returning from the remaining detail must clear its highlight and finish the lesson"):
 		return false
 	journal.tab_button.pressed.emit()
+	if not _check(SaveGame.save_block_reason().is_empty(),
+			"The regular Grand Study can be saved after the lesson finishes"):
+		return false
 	if not await _cross_door("Door_D1", &"down", "res://maps/upstairs_hallway/upstairs_hallway.tscn"):
 		return false
-	return await _cross_door("Door_D3", &"up", RoomTransition.GRAND_STUDY)
+	if not await _cross_door("Door_D3", &"up", RoomTransition.GRAND_STUDY):
+		return false
+	return _check(not get_tree().current_scene.has_node("FirstClueTutorial"),
+		"Returning after completion must leave the normal study without tutorial guidance")
 
 
 func _cross_door(door_name: String, action: StringName, destination: String) -> bool:
