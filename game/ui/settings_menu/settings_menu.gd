@@ -129,6 +129,9 @@ func _dismiss_leave_prompt() -> void:
 func _reset_save_controls(force := false) -> void:
 	if force or not is_visible_in_tree():
 		_save_confirmation.hide()
-		_save_feedback.hide()
-		_save_button.disabled = false
 		_leave_confirmation.hide()
+	var in_study_lesson := _in_game and is_visible_in_tree() and SaveGame.is_in_study_lesson()
+	_save_button.disabled = in_study_lesson
+	_save_feedback.visible = in_study_lesson
+	if in_study_lesson:
+		_save_feedback.text = SaveGame.save_block_reason()

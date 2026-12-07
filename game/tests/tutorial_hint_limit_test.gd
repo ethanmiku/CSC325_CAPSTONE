@@ -1,6 +1,6 @@
 extends Node
 
-const LESSON = preload("res://maps/first_clue_tutorial/first_clue_tutorial.tscn")
+const LESSON = preload("res://maps/grand_study/grand_study.tscn")
 var _failures := 0
 
 func _ready() -> void:
@@ -13,8 +13,10 @@ func _ready() -> void:
 		ordinary.set_open(false)
 	_check(EvidenceState.journal_hint_close_count == 0, "Ordinary journal closes preserve unseen tutorial hints")
 	ordinary.free()
-	var lesson = LESSON.instantiate()
-	get_tree().root.add_child(lesson)
+	TutorialProgress.resume_study_lesson = true
+	var study = LESSON.instantiate()
+	get_tree().root.add_child(study)
+	var lesson = study.get_node("FirstClueTutorial")
 	var journal: EvidenceJournal = lesson._journal
 	EvidenceState.discover(lesson._watch.evidence)
 	_check(journal.tab_button.get_node_or_null("CluesHighlight") == null,
@@ -31,9 +33,10 @@ func _ready() -> void:
 		"Dismissing instructions does not mark unread evidence as reviewed")
 	journal.found_entries.get_child(0).pressed.emit()
 	_check(not lesson._detail_hint.visible, "Detail guidance also stays dismissed")
-	lesson.free()
-	lesson = LESSON.instantiate()
-	get_tree().root.add_child(lesson)
+	study.free()
+	study = LESSON.instantiate()
+	get_tree().root.add_child(study)
+	lesson = study.get_node("FirstClueTutorial")
 	lesson._journal.tab_button.pressed.emit()
 	_check(not lesson._journal_hints[0].visible, "Returning to the study does not restore dismissed boxes")
 	EvidenceState.reset()

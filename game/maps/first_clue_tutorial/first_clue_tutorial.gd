@@ -1,17 +1,14 @@
-extends Room
-## Entry point for the first investigation after the murder reveal.
+extends Node2D
+## Clue guidance attached to the regular Grand Study while the lesson is active.
 
 const WATCH = preload("res://entities/evidence/blackwood_manor/broken_pocket_watch.tres")
 const CLUE_MARKERS = preload("res://ui/tutorial/clue_markers.gd")
-const GOLD := Color("f3d17c")
-const HIGHLIGHT_GOLD := Color("ffdf55")
 
 enum Step { FIND, OPEN_JOURNAL, REVIEW, COMPLETE }
 
-@onready var _watch: EvidenceObject = $Entities/Clue_broken_pocket_watch
-@onready var _opener: EvidenceObject = $Entities/Clue_bloodstained_letter_opener
-@onready var _prompt_panel: PanelContainer = $Tutorial/Prompt
-@onready var _prompt: Label = $Tutorial/Prompt/Margin/Label
+@onready var _watch: EvidenceObject = $"../Entities/Clue_broken_pocket_watch"
+@onready var _opener: EvidenceObject = $"../Entities/Clue_bloodstained_letter_opener"
+@onready var _player: CharacterBody2D = $"../Entities/Player"
 
 var _clue_markers
 var _callouts
@@ -23,20 +20,20 @@ var _detail_hint: PanelContainer
 var _continue: Button
 var _step := Step.FIND
 var _clue_to_review: EvidenceData
+var _open_review: EvidenceData
 var _reviewed_clues: Array[StringName] = []
 var _guided_clue: EvidenceObject
-var _can_inspect_clue := false
-var _marker_time := 0.0
+
 
 
 func _ready() -> void:
-	super._ready()
+
 	_clue_markers = CLUE_MARKERS.new()
 	_clue_markers.name = "TutorialClueMarkers"
 	_clue_markers.clues.assign([_watch, _opener])
 	_clue_markers.player = _player
 	add_child(_clue_markers)
-	_display = $EvidenceDisplay
+	_display = $"../EvidenceDisplay"
 	_journal = _display.journal
 	_callouts = preload("res://ui/tutorial/journal_callouts.gd").new()
 	_callouts.journal = _journal
@@ -67,24 +64,13 @@ func _ready() -> void:
 		if _is_practice_clue(clue) and not TutorialProgress.has_acknowledged_clue(clue.evidence_id):
 			_begin_review(clue)
 			break
+	_update_resume_state()
 	_update_prompt()
 
 
 
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	_guided_clue = _next_clue()
-	if _guided_clue == null:
-		return
-	var player := _player as CharacterBody2D
-	_can_inspect_clue = player.get_interact_target() == _guided_clue
-	if _step == Step.FIND or _step == Step.COMPLETE:
-		_prompt.text = (
-			"Select ! (Interact) to inspect the clue." if _can_inspect_clue
-			else "Follow the gold arrow to a clue on the study floor."
-		)
-	_marker_time += delta
-	_watch.queue_redraw()
-	_opener.queue_redraw()
 
 
 func _next_clue() -> EvidenceObject:
@@ -111,12 +97,6 @@ func _begin_review(evidence: EvidenceData) -> void:
 	found_hint.text = "Select %s to review it." % evidence.evidence_name
 	if _reviewed_clues.is_empty():
 		found_hint.text = "Clues you collect appear here. " + found_hint.text
-	var detail_hint := _detail_hint.get_child(0) as Label
-	var inference := (
-		"The damage suggests a possible struggle before Edmund died." if evidence.evidence_id == WATCH.evidence_id
-		else "The bloodstain makes the opener worth comparing with other evidence."
-	)
-	detail_hint.text = "Clue details record what you observed. %s Use Back to clues to review another entry." % inference
 
 
 func _on_evidence_discovered(evidence: EvidenceData) -> void:
@@ -143,9 +123,16 @@ func _on_journal_visibility_changed() -> void:
 
 
 func _on_clue_reviewed(clue: EvidenceData) -> void:
-	var show_review := _step == Step.REVIEW and clue.evidence_id == _clue_to_review.evidence_id
+	var show_review := _step == Step.REVIEW and _is_practice_clue(clue) and not TutorialProgress.has_acknowledged_clue(clue.evidence_id)
+	_open_review = clue if show_review else null
 	_detail_hint.visible = show_review and _reviewed_clues.is_empty() and _hints_available()
 	_continue.visible = show_review
+	if _detail_hint.visible:
+		var inference := (
+			"The damage suggests a possible struggle before Edmund died." if clue.evidence_id == WATCH.evidence_id
+			else "The bloodstain makes the opener worth comparing with other evidence."
+		)
+		(_detail_hint.get_child(0) as Label).text = "Clue details record what you observed. %s Use Back to clues to review another entry." % inference
 
 
 func _complete_review() -> void:
@@ -166,9 +153,10 @@ func _on_back_to_clues() -> void:
 
 
 func _acknowledge_review() -> void:
-	if not TutorialProgress.acknowledge_clue(_clue_to_review.evidence_id):
+	if _open_review == null or not TutorialProgress.acknowledge_clue(_open_review.evidence_id):
 		return
-	_reviewed_clues.append(_clue_to_review.evidence_id)
+	_reviewed_clues.append(_open_review.evidence_id)
+	_open_review = null
 	_step = Step.COMPLETE
 	for clue in EvidenceState.get_discovered():
 		if _is_practice_clue(clue) and not _reviewed_clues.has(clue.evidence_id):
@@ -178,6 +166,16 @@ func _acknowledge_review() -> void:
 	_opener.queue_redraw()
 	_detail_hint.hide()
 	_continue.hide()
+	_update_resume_state()
+
+
+func _update_resume_state() -> void:
+	if TutorialProgress.resume_study_lesson and (
+		TutorialProgress.has_acknowledged_clue(WATCH.evidence_id)
+		and TutorialProgress.has_acknowledged_clue(_opener.evidence.evidence_id)
+	):
+		TutorialProgress.finish_study_lesson()
+		set_physics_process(false)
 
 
 func _update_prompt() -> void:
@@ -186,15 +184,6 @@ func _update_prompt() -> void:
 	_journal.set_highlighted_clue(_clue_to_review.evidence_id if review_pending else &"")
 	_journal_hints[0].visible = review_pending and _hints_available()
 	_journal_hints[1].visible = review_pending and _reviewed_clues.is_empty() and _hints_available()
-	var guidance_pending := review_pending or _next_clue() != null
-	_prompt_panel.hide()
-	if _step == Step.COMPLETE and guidance_pending:
-		_prompt.text = "Follow the gold arrow to the other clue."
-	if _step == Step.OPEN_JOURNAL or _step == Step.REVIEW:
-		_prompt.text = "%s collected. Open Clues to review it." % _clue_to_review.evidence_name
-
-
-
 
 
 func _hints_available() -> bool:
