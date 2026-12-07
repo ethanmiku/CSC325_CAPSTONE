@@ -25,7 +25,7 @@ func _ready() -> void:
 	style.bg_color = Color("21191cf5")
 	style.border_color = Color("f3d17c")
 	style.set_border_width_all(2)
-	style.set_corner_radius_all(7)
+	style.set_corner_radius_all(6)
 	style.content_margin_left = 14
 	style.content_margin_right = 14
 	style.content_margin_top = 10
