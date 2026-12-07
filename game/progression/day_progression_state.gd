@@ -77,3 +77,18 @@ func evaluate_events() -> void:
 
 func event_history() -> Dictionary:
     return _event_history.duplicate()
+
+
+# Starts a new playthrough on Day 1. Listeners see day_changed as if a day had passed.
+# Event registrations stay (StoryEvents registers them once at startup); their history is
+# cleared and re-evaluated so Day 1 events trigger again, as on a fresh launch.
+func reset() -> void:
+    var previous_day := _current_day
+    _current_day = 1
+    _activities_complete = false
+    _transitioning = false
+    _event_history.clear()
+    if previous_day != _current_day:
+        day_changed.emit(previous_day, _current_day)
+    evaluate_events()
+    changed.emit()

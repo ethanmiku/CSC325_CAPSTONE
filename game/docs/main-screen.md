@@ -12,7 +12,10 @@ A teal status above the buttons shows the account connection state. While approv
 
 The menu buttons, in order:
 
-1. **New Game** and 2. **Continue**: disabled until gameplay routing is connected. `preview.gd` emits `menu_requested(action)` when they are pressed.
+1. **New Game**: greyed out until the game is connected. Once **Account connected** shows, it calls `CaseProgression.start_new_game()` and fades into the story intro (`res://maps/story_intro/story_intro.tscn`) through `RoomTransition`. The intro ends in Main Hall, so this starts the game. If the token has expired by the time it is pressed, nothing happens and the button greys out again.
+
+   `start_new_game()` returns the day to Day 1 (replaying Day 1 story events), clears discovered evidence, and gives `ClaudeDialogue` a new conversation session ID, so a second New Game in the same run doesn't keep the earlier playthrough's day, clues or NPC memory. Day 2 and Day 3 clues lock again because their availability follows the day. `GameAudio` needs no reset: it ends the investigation whenever a scene that isn't a room loads, which clears the day cue so the Day 1 chime plays again. A fresh launch of the app starts clean either way. Taps while the fade to the cutscene is running are ignored, so a double tap resets the playthrough only once.
+2. **Continue**: disabled until saves exist. `preview.gd` emits `menu_requested(action)` when it is pressed.
 3. **Connect Account** starts game linking. It displays the code and opens the browser approval page, which preserves the link through signup or login. Submitting the matching code takes the browser to the account page while Godot finishes connecting. The button displays **Cancel** while waiting and **Disconnect** after approval.
 4. **Manage API Keys** becomes available once the game is connected, even if the player has no saved key. It opens `<base_url>/accounts/`, where players add or remove their Anthropic API key.
 5. **Settings**: opens the same settings overlay the rooms use (`res://ui/settings_menu/settings_overlay.tscn`).
@@ -37,12 +40,12 @@ The mansion image was downloaded directly from the supplied Figma design. The sh
 
 The main screen provides reusable visual assets for the title and menu layout. Following Angel’s review on PR #52, the Developer and Player account cards, sample credentials, test-account label, and autofill wiring were removed. Later the login form was replaced by links to the account website.
 
-Authors: rosaj21 (original main screen assets, PR #52); Codex (AI-assisted account-card removal, documentation, and title-screen game linking); mozzyvr with Claude Code (centered layout, account links, Settings wiring, login form and subtitle removal).
+Authors: rosaj21 (original main screen assets, PR #52); Codex (AI-assisted account-card removal, documentation, and title-screen game linking); mozzyvr with Claude Code (centered layout, account links, Settings wiring, login form and subtitle removal, New Game routing to the story intro).
 
 ## PR review
 
-Press **F5** to open the title screen. With Django running, click **Connect Account**, confirm the code appears in Godot, and approve the matching code in the browser. After Godot shows **Account connected**, verify that **Manage API Keys** opens the account page and **Disconnect** locks it again. **New Game** and **Continue** stay disabled while their scene routing is pending. To test gameplay separately, open Main Hall and press **F6**.
+Press **F5** to open the title screen. With Django running, click **Connect Account**, confirm the code appears in Godot, and approve the matching code in the browser. After Godot shows **Account connected**, verify that **New Game** and **Manage API Keys** light up, **Manage API Keys** opens the account page, and **Disconnect** greys both out again. Connect again and press **New Game**: the screen fades into the opening cutscene, and advancing past the last line enters Main Hall. **Continue** stays disabled. To test gameplay separately, open Main Hall and press **F6**.
 
 ## Validation
 
-`res://tests/main_screen_test.tscn` checks centered layout, Settings, the pending code and browser link, cancellation, and enabling **Manage API Keys** after approval. It also verifies that the connection survives a scene change.
+`res://tests/main_screen_test.tscn` checks centered layout, Settings, the pending code and browser link, cancellation, and enabling **New Game** and **Manage API Keys** after approval while **Continue** stays disabled. It checks that **New Game** does nothing while disconnected, opens the story intro once connected (a double tap resets once and starts only one transition), and that the connection survives that scene change. Before pressing it, the test reaches Day 2 with three clues and plays the Day 2 cue, as in the PR #104 review. Afterwards it checks Day 1 in the state and the HUD, no discovered clues, a locked Day 2 clue, a new dialogue session ID, a cleared day cue, and an event history holding only the Day 1 event. It fails after 15 seconds instead of hanging if no transition starts.

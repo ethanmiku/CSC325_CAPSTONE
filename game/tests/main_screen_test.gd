@@ -1,9 +1,11 @@
 extends Node
-# Checks the start screen layout, game account linking, and Settings.
+# Checks the start screen layout, game account linking, Settings, and New Game routing.
 #   godot --headless --path game res://tests/main_screen_test.tscn
 
 const ORDER := ["New Game", "Continue", "Connect Account", "Manage API Keys", "Settings"]
 const APPROVAL_PATH := "/accounts/game-link/test/approve/"
+const STORY_INTRO := "res://maps/story_intro/story_intro.tscn"
+const DAY_TWO_CLUE := preload("res://entities/evidence/blackwood_manor/torn_fabric.tres")
 
 var _failures := 0
 
@@ -16,6 +18,11 @@ func _check(ok: bool, message: String) -> void:
 		push_error(message)
 
 func _run() -> void:
+	# Fail instead of hanging if New Game never starts a scene transition.
+	get_tree().create_timer(15.0).timeout.connect(func() -> void:
+		push_error("Main screen test timed out")
+		get_tree().quit(1)
+	)
 	# Keep the test alive while the main screen replaces the current scene.
 	get_tree().current_scene = null
 	if get_tree().change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene")) != OK:
@@ -75,13 +82,41 @@ func _run() -> void:
 	_check(not close_button.visible, "the overlay's button should hide again after closing")
 
 	_check_account_link(screen, hint)
-	# Enter a different scene with the same game token. Gameplay button routing is separate.
+	# An earlier playthrough in this run reached Day 2 with three clues (PR #104 review).
+	var old_session: String = ClaudeDialogue._game_session_id
+	for clue in CaseProgression.CLUES.slice(0, 3):
+		EvidenceState.discover(clue)
+	_check(DayProgression.state.end_day(1), "the test playthrough should reach Day 2")
+	GameAudio.play_new_day(2)
+	_check(EvidenceState.discovered_count() == 3 and EvidenceState.is_available(DAY_TWO_CLUE),
+		"the test playthrough should have three clues and Day 2 clues available")
+	_check(DayProgression.state.event_history().has("story_day_2"), "the test playthrough should have reached the Day 2 event")
+
+	# New Game opens the story intro, starts a fresh playthrough and keeps the game token.
 	var token := GameAuth.access_token()
-	var scene_error := get_tree().change_scene_to_file("res://maps/dialogue_test/dialogue_test.tscn")
-	if scene_error != OK:
-		get_tree().quit(1)
-		return
-	await get_tree().scene_changed
+	var new_game: Button = screen.get_node("%NewGame")
+	_check(not new_game.disabled, "New Game should be enabled while connected")
+	var resets := [0]
+	var count_reset := func() -> void: resets[0] += 1
+	EvidenceState.discoveries_reset.connect(count_reset)
+	new_game.pressed.emit()
+	var new_session: String = ClaudeDialogue._game_session_id
+	new_game.pressed.emit() # A second tap during the fade must not reset again or start another transition.
+	_check(resets[0] == 1 and ClaudeDialogue._game_session_id == new_session,
+		"a second New Game tap during the fade should not reset the playthrough again")
+	await RoomTransition.transition_finished
+	EvidenceState.discoveries_reset.disconnect(count_reset)
+	var scene_path := get_tree().current_scene.scene_file_path if get_tree().current_scene else ""
+	_check(scene_path == STORY_INTRO, "New Game should open the story intro, got %s" % scene_path)
+	_check(CaseProgression.current_day() == 1, "New Game should return to Day 1, got Day %d" % CaseProgression.current_day())
+	_check(DayProgression.day_label.text == "Day 1", "the day readout should show Day 1")
+	_check(not DayProgression.state.can_end_day(), "a new Day 1 should not be ready to end")
+	_check(EvidenceState.discovered_count() == 0, "New Game should clear discovered clues")
+	_check(not EvidenceState.is_available(DAY_TWO_CLUE), "Day 2 clues should be locked again")
+	_check(ClaudeDialogue._game_session_id != old_session, "New Game should start a new dialogue session")
+	_check(DayProgression.state.event_history() == {"story_day_1": 1},
+		"New Game should trigger the Day 1 event again and forget later events, got %s" % DayProgression.state.event_history())
+	_check(GameAudio._last_day_cue == 0, "New Game should let the Day 1 cue play again")
 	_check(not token.is_empty() and GameAuth.access_token() == token, "the connection should survive leaving the title screen")
 	GameAuth.disconnect_account()
 
@@ -135,7 +170,12 @@ func _check_account_link(screen: Control, hint: Label) -> void:
 	_check(not manage_keys.disabled and is_equal_approx(manage_keys.modulate.a, 1.0), "approval should enable Manage API Keys")
 	manage_keys.pressed.emit()
 	_check(opened.size() == 4 and opened.back() == base_url + "/accounts/", "Manage API Keys should open the account page")
-	_check(screen.get_node("%NewGame").disabled and screen.get_node("%Continue").disabled, "gameplay buttons still need their scene routing")
+	var new_game: Button = screen.get_node("%NewGame")
+	_check(not new_game.disabled and is_equal_approx(new_game.modulate.a, 1.0), "approval should enable New Game")
+	_check(screen.get_node("%Continue").disabled, "Continue should stay disabled until saves exist")
 	connect_button.pressed.emit()
 	_check(GameAuth.access_token().is_empty() and manage_keys.disabled and connect_button.text == "Connect Account", "disconnecting should reset the title screen")
+	_check(new_game.disabled and new_game.modulate.a < 1.0, "disconnecting should grey out New Game")
+	new_game.pressed.emit()
+	_check(not RoomTransition.is_busy() and get_tree().current_scene == screen, "New Game should do nothing while disconnected")
 	_check(GameAuth._receive_token(token_response), "the token should be available for the scene transition check")
