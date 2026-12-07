@@ -36,3 +36,11 @@ All Clues-button reminders use the shared unread-evidence border, including the 
 Journal hints are dismissed after two closes of the tutorial panel while its guidance is shown. Closing Clues elsewhere does not dismiss unseen tutorial guidance.
 
 Clue explanation acknowledgment is stored in shared case-local TutorialProgress state. Reading clears unread status; Continue investigating acknowledges the explanation. In the multi-clue lesson, Back to clues after reading also acknowledges that explanation. Closing the journal or dismissing hints does not complete the lesson. Returning resumes only unacknowledged clues; a new case resets this state. Tutorial instructions sit to the left of the journal, with a gold arrow pointing toward the discovered clue row. Authors: John Rosario Castro; Codex (AI-assisted implementation).
+
+World-space clue guidance uses the same joined, beveled gold arrow and dark-outlined gold rings as movement and sleep guidance, without a drop shadow. Targeting, first-encounter visibility, interaction, and tutorial acknowledgment are unchanged. Journal connector arrows remain simple lines because they link textboxes to UI entries. Authors: John Rosario Castro; Codex (AI-assisted visual consistency).
+
+
+World-space clue guidance uses the same joined, beveled gold arrow and dark-outlined gold rings as movement and sleep guidance, without a drop shadow. Targeting, first-encounter visibility, interaction, and tutorial acknowledgment are unchanged. Journal connector arrows remain simple lines because they link textboxes to UI entries. Authors: John Rosario Castro; Codex (AI-assisted visual consistency).
+
+
+Tutorial clue entries use the same translucent gold fill, 3px gold border, 5px rounded corners, and gold glow in the first-clue and multi-clue lessons. The filled highlight identifies the clue awaiting tutorial acknowledgment and clears when that explanation is acknowledged. The separate border-only unread reminder and Clues-button reminder keep their existing behavior. Authors: John Rosario Castro; Codex (AI-assisted highlight consistency).
