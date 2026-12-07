@@ -1,0 +1,4 @@
+[gd_scene load_steps=2 format=3]
+[ext_resource type="Script" path="res://tests/story_banner_layout_test.gd" id="1"]
+[node name="StoryBannerLayoutTest" type="Node"]
+script = ExtResource("1")

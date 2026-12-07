@@ -3,12 +3,25 @@
 import logging
 
 from rest_framework.exceptions import (
-    MethodNotAllowed, NotAcceptable, ParseError, UnsupportedMediaType, ValidationError,
+    APIException, AuthenticationFailed, MethodNotAllowed, NotAcceptable, NotAuthenticated,
+    ParseError, Throttled, UnsupportedMediaType, ValidationError,
 )
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
 
 logger = logging.getLogger(__name__)
+
+
+class APIKeyMissing(APIException):
+    status_code = 409
+    default_code = 'api_key_missing'
+    default_detail = 'Save an Anthropic API key on your account page to use dialogue.'
+
+
+class APIKeyUnreadable(APIException):
+    status_code = 409
+    default_code = 'api_key_unreadable'
+    default_detail = 'Your saved Anthropic API key could not be read. Save it again on your account page.'
 
 
 def flatten_errors(value, path=''):
@@ -46,6 +59,9 @@ def dialogue_exception_handler(exc, context):
         }
     else:
         codes = {
+            AuthenticationFailed: 'game_token_invalid',
+            NotAuthenticated: 'game_auth_required',
+            Throttled: 'dialogue_rate_limited',
             MethodNotAllowed: 'method_not_allowed',
             UnsupportedMediaType: 'unsupported_media_type',
             NotAcceptable: 'not_acceptable',

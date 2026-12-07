@@ -20,6 +20,15 @@ func _ready() -> void:
 	DayProgression.state.day_changed.connect(_on_day_changed)
 
 
+## Resets everything a playthrough owns so New Game starts clean in an already running game.
+## GameAudio needs nothing here: it ends the investigation whenever a non-room scene loads.
+func start_new_game() -> void:
+	# Day first, so clue availability and daily requirements recompute against Day 1.
+	DayProgression.state.reset()
+	EvidenceState.reset()
+	ClaudeDialogue.start_new_session()
+
+
 func current_day() -> int:
 	return DayProgression.state.current_day
 

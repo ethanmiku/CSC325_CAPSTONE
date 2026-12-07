@@ -34,6 +34,7 @@ func _ready() -> void:
 		return
 	_camera = _player.get_node_or_null("Camera2D")
 	var settings_overlay := SETTINGS_OVERLAY.instantiate()
+	settings_overlay.dev_console_enabled = true
 	add_child(settings_overlay)
 	_place_player()
 	if _camera:
@@ -41,6 +42,10 @@ func _ready() -> void:
 		_fit_camera()
 		_camera.reset_smoothing()
 	_setup_evidence_interaction(settings_overlay.get_node("SettingsButton") as Control)
+	if get_meta("room_key", "") == "grand_study" and TutorialProgress.resume_study_lesson:
+		var lesson := preload("res://maps/first_clue_tutorial/first_clue_tutorial.gd").new()
+		lesson.name = "FirstClueTutorial"
+		add_child(lesson)
 
 func _setup_evidence_interaction(settings_button: Control) -> void:
 	var button := get_node_or_null("InteractionButton") as InteractionButton

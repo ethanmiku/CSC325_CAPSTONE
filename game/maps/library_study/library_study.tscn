@@ -498,7 +498,6 @@ centered = false
 [node name="Clue_brass_key" parent="Entities" instance=ExtResource("26_case_clue")]
 position = Vector2(56, 193)
 evidence = ExtResource("25_brass_key")
-sparkle_offset = Vector2(4, -5)
 collision_shape = SubResource("Rect_10x10")
 collision_offset = Vector2(0, -22)
 
