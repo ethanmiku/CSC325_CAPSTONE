@@ -53,8 +53,31 @@ theme_override_colors/font_outline_color = Color(0.118, 0.09, 0.102, 0.9)
 theme_override_constants/outline_size = 5
 theme_override_fonts/font = SubResource("hint_font")
 theme_override_font_sizes/font_size = 15
-text = "CONNECT AN ACCOUNT TO PLAY"
+text = "Not connected."
 horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="ConfirmationCode" type="Label" parent="Center/Column/Buttons"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.941, 0.78, 0.369, 1)
+theme_override_colors/font_outline_color = Color(0.118, 0.09, 0.102, 0.9)
+theme_override_constants/outline_size = 5
+theme_override_fonts/font = SubResource("hint_font")
+theme_override_font_sizes/font_size = 26
+horizontal_alignment = 1
+
+[node name="OpenBrowser" type="LinkButton" parent="Center/Column/Buttons"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.941, 0.78, 0.369, 1)
+theme_override_fonts/font = ExtResource("silk")
+theme_override_font_sizes/font_size = 14
+text = "Open browser"
 
 [node name="NewGame" parent="Center/Column/Buttons" instance=ExtResource("menu_button")]
 unique_name_in_owner = true
@@ -89,3 +112,4 @@ text = "Settings"
 
 [node name="SettingsOverlay" parent="." instance=ExtResource("settings_overlay")]
 show_button_when_closed = false
+dev_console_enabled = true

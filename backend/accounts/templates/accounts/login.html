@@ -20,6 +20,6 @@
     <p class="note"><a href="{% url 'accounts:password_reset' %}">Forgot your password?</a></p>
 </section>
 <section class="panel create">
-    <a class="btn-create" href="{% url 'accounts:signup' %}">Create account</a>
+    <a class="btn-create" href="{% url 'accounts:signup' %}{% if next %}?next={{ next|urlencode:'' }}{% endif %}">Create account</a>
 </section>
 {% endblock %}

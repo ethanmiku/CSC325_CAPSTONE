@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, override_settings
 
 from .evaluation import classify_reply
 from .management.commands import eval_dialogue
@@ -22,6 +22,14 @@ class DialogueEvaluationTests(SimpleTestCase):
         self.assertEqual(len(report['cases']), 15)
         self.assertEqual(report['metrics']['grounding']['passed_count'], 45)
         self.assertEqual(report['metrics']['consistency']['passed_count'], 15)
+
+    @override_settings(ANTHROPIC_API_KEY='eval-key', ANTHROPIC_MODEL='eval-model')
+    def test_live_evaluation_passes_its_configured_key_explicitly(self):
+        replies = eval_dialogue.read_json(eval_dialogue.FIXTURES)
+        cases = eval_dialogue.read_json(eval_dialogue.GOLDEN_SET)
+        with patch.object(eval_dialogue, 'collect_replies', return_value=(replies, {})) as collect:
+            call_command('eval_dialogue', live=True, stdout=StringIO(), no_color=True)
+        collect.assert_called_once_with(cases, api_key='eval-key')
 
     def test_repeated_unsupported_claims_fail_grounding_but_pass_consistency(self):
         fixtures = eval_dialogue.read_json(eval_dialogue.FIXTURES)

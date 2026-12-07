@@ -179,7 +179,6 @@ shape = SubResource("Rect_16x16")
 [node name="Clue_medicine_vial" parent="Entities" instance=ExtResource("19_case_clue")]
 position = Vector2(88, 104)
 evidence = ExtResource("18_medicine_vial")
-sparkle_offset = Vector2(4, -5)
 
 [node name="ClueArt" type="Sprite2D" parent="Entities/Clue_medicine_vial"]
 z_index = 1

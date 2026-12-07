@@ -16,13 +16,17 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import path, include
+from django.views.generic import RedirectView
 
+from accounts.capabilities import AccountCapabilitiesView
 from accounts.views import admin_login_view
 
 urlpatterns = [
+    path('', RedirectView.as_view(pattern_name='accounts:home', permanent=False)),
     # Ahead of admin.site.urls so the admin login gets the same rate limits.
     path('admin/login/', admin_login_view),
     path('admin/', admin.site.urls),
+    path('api/account/capabilities/', AccountCapabilitiesView.as_view(), name='account_capabilities'),
     path('api/', include('evidence.urls')),
     path('api/', include('dialogue.urls')),
     path('accounts/', include('accounts.urls')),

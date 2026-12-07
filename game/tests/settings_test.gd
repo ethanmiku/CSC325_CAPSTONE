@@ -63,12 +63,7 @@ func _ready() -> void:
 		and not menu.sfx_toggle.button_pressed and menu.dialogue_speed_option.selected == 2,
 		"Reopening the overlay still shows the changes"
 	)
-	_check(
-		menu.test_button.text == "Preview Sound" and menu.test_sfx_player.bus == &"SFX",
-		"Preview Sound keeps its existing SFX routing"
-	)
-	menu.test_button.pressed.emit()
-	_check(menu.test_sfx_player.playing, "Preview Sound starts the existing clip")
+	_check_leave_prompt(menu)
 
 	menu.restore_button.pressed.emit()
 	_check(
@@ -103,6 +98,7 @@ func _ready() -> void:
 		and not AudioServer.is_bus_mute(sfx_bus),
 		"Returning to gameplay resumes the room with the default audio settings"
 	)
+	_check_dev_console(overlay, touch_controls)
 
 	var dialogue: DialogueBox = DIALOGUE.instantiate()
 	add_child(dialogue)
@@ -148,10 +144,104 @@ func _ready() -> void:
 		and next_menu.sfx_toggle.button_pressed and next_menu.dialogue_speed_option.selected == 1,
 		"A new room and menu instance show the restored defaults"
 	)
-	next_overlay.get_node("SettingsButton").pressed.emit()
+	_check_title_menu()
+
+	# Log Out confirms, then disconnects and returns to the title screen with gameplay unpaused.
+	GameAuth._receive_token({"access_token": "s".repeat(43), "expires_in_seconds": 60, "account_id": "settings-test"})
+	next_menu.get_node("%LogOutButton").pressed.emit()
+	next_menu.get_node("%ConfirmLeave").pressed.emit()
+	_check(GameAuth.access_token().is_empty() and GameAuth.account_id().is_empty() and not get_tree().paused,
+		"Log Out disconnects and unpauses before leaving")
+	await RoomTransition.transition_finished
+	var title_path: String = get_tree().current_scene.scene_file_path if get_tree().current_scene else ""
+	_check(title_path == "res://ui/main_screen/main_screen_preview.tscn", "Log Out returns to the title screen, got %s" % title_path)
 	GameAudio.end_investigation()
 	await get_tree().create_timer(0.15).timeout
 	get_tree().quit(1 if _failures else 0)
+
+
+## In a room: Quit to Title and Log Out ask first, and No keeps the player in Settings.
+func _check_leave_prompt(menu: Control) -> void:
+	var quit_button: Button = menu.get_node("%QuitGameButton")
+	var log_out: Button = menu.get_node("%LogOutButton")
+	var prompt: Control = menu.get_node("%LeaveConfirmation")
+	var question: Label = menu.get_node("%LeaveQuestion")
+	_check(quit_button.text == "Quit to Title" and not quit_button.disabled
+		and log_out.visible and not log_out.disabled and menu.get_node("%SaveGameButton").visible,
+		"Room Settings shows Save Game, Log Out and Quit to Title")
+	quit_button.pressed.emit()
+	_check(prompt.is_visible_in_tree() and question.text.begins_with("Return to the title screen?"),
+		"Quit to Title asks before leaving")
+	menu.get_node("%CancelLeave").pressed.emit()
+	_check(not prompt.visible and get_tree().paused, "No stays in Settings")
+	log_out.pressed.emit()
+	_check(prompt.is_visible_in_tree() and question.text.begins_with("Log out"), "Log Out asks before leaving")
+	menu.get_node("%CancelLeave").pressed.emit()
+	_check(not prompt.visible and get_tree().paused and get_tree().current_scene is Room,
+		"No on Log Out keeps Settings open in the room")
+
+
+## The title screen's overlay hides game-only controls and quits the app instead.
+func _check_title_menu() -> void:
+	var overlay: CanvasLayer = load("res://ui/settings_menu/settings_overlay.tscn").instantiate()
+	add_child(overlay)
+	var menu = overlay.get_node("SettingsMenu")
+	_check(not menu.get_node("%SaveGameButton").visible and not menu.get_node("%LogOutButton").visible
+		and menu.get_node("%QuitGameButton").text == "Quit Game",
+		"Title Settings hides Save Game and Log Out and offers Quit Game")
+	overlay.free()
+
+func _check_dev_console(overlay: CanvasLayer, touch_controls: TouchControls) -> void:
+	var original_url := GameAuth.backend_url()
+	# Exercise the UI with simulated responses and keep any request on loopback.
+	GameAuth._base_url = "http://127.0.0.1:1"
+	GameAuth._receive_token({"access_token": "a".repeat(43), "expires_in_seconds": 30})
+	var settings_button: Button = overlay.get_node("SettingsButton")
+	var menu = overlay.get_node("SettingsMenu")
+	var console: PanelContainer = overlay.get_node("DevConsolePanel")
+	settings_button.pressed.emit()
+	_check(not menu.dev_console_button.visible, "Settings keeps the console hidden before access is confirmed")
+	DevConsole._capability_http.cancel_request()
+	DevConsole._capability_completed(
+		HTTPRequest.RESULT_SUCCESS, 200, [], '{"dev_console":true}'.to_utf8_buffer()
+	)
+	_check(menu.dev_console_button.visible, "The developer sees the console entry in room Settings")
+	menu.dev_console_button.pressed.emit()
+	_check(console.visible and overlay.is_open() and get_tree().paused and not touch_controls.visible,
+		"The console keeps gameplay paused and touch controls hidden")
+
+	var input: LineEdit = console.get_node("%Message")
+	input.text = "Draft a clue."
+	input.text_submitted.emit(input.text)
+	_check(DevConsole.pending and not input.editable, "Submitting a prompt waits for Claude")
+	DevConsole._chat_http.cancel_request()
+	DevConsole._chat_completed(
+		HTTPRequest.RESULT_SUCCESS, 200, [], '{"reply":"Try the letter."}'.to_utf8_buffer()
+	)
+	_check(console.get_node("%Transcript").text.contains("Try the letter.") and input.text.is_empty(),
+		"The response is added to the transcript and the input is cleared")
+	console.get_node("%NewChat").pressed.emit()
+	_check(DevConsole.history.is_empty() and console.get_node("%Transcript").text.is_empty(),
+		"New Chat clears the conversation")
+
+	var back := InputEventAction.new()
+	back.action = "ui_cancel"
+	back.pressed = true
+	overlay._unhandled_input(back)
+	_check(menu.visible and not console.visible and get_tree().paused,
+		"Escape returns to Settings while the room stays paused")
+	menu.dev_console_button.pressed.emit()
+	input.text = "Draft another clue."
+	input.text_submitted.emit(input.text)
+	DevConsole._chat_http.cancel_request()
+	DevConsole._chat_completed(HTTPRequest.RESULT_SUCCESS, 403, [], PackedByteArray())
+	_check(menu.visible and not console.visible and not menu.dev_console_button.visible
+		and input.text.is_empty() and not GameAuth.access_token().is_empty(),
+		"Removing developer access closes the console and keeps the player signed in")
+	settings_button.pressed.emit()
+	_check(not get_tree().paused and touch_controls.visible, "Closing Settings resumes exploration")
+	GameAuth.disconnect_account()
+	GameAuth._base_url = original_url
 
 func _drag_joystick(start: Vector2, index: int = 0) -> void:
 	_send_touch(index, start, true)

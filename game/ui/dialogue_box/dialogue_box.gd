@@ -9,7 +9,10 @@ signal scripted_line_finished
 ### Variables ###
 const LOADING_DOT_INTERVAL = 0.4
 
+@export var compact_cutscene_layout := false
+
 @onready var _panel: PanelContainer = $Panel
+@onready var _margin: MarginContainer = $Panel/Margin
 @onready var _speaker: Label = $Panel/Margin/VBox/Speaker
 @onready var _body: Label = $Panel/Margin/VBox/Body
 @onready var _question_row: HBoxContainer = $Panel/Margin/VBox/QuestionRow
@@ -30,12 +33,29 @@ var _scripted := false
 
 ### Functions ###
 func _ready() -> void:
+	add_to_group("save_blocking_dialogue")
 	visible = false
 	_panel.gui_input.connect(_on_panel_gui_input)
 	_question.text_submitted.connect(_submit_question)
 	_send.pressed.connect(func() -> void: _submit_question(_question.text))
 	_continue.pressed.connect(advance)
 	_close.pressed.connect(close)
+	if compact_cutscene_layout:
+		_configure_cutscene_layout()
+
+
+func _configure_cutscene_layout() -> void:
+	_panel.offset_top = _panel.offset_bottom - 144.0
+	var margin: MarginContainer = $Panel/Margin
+	margin.add_theme_constant_override("margin_top", 6)
+	margin.add_theme_constant_override("margin_bottom", 6)
+	_body.max_lines_visible = 2
+	_continue.text = "▼"
+	_continue.tooltip_text = "Continue"
+	_continue.custom_minimum_size = Vector2(48, 48)
+	var gold := Color(0.95, 0.78, 0.35)
+	for state in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color"]:
+		_continue.add_theme_color_override(state, gold)
 
 func _process(delta: float) -> void:
 	# Cycles the dots on "<speaker> is responding..." while waiting
@@ -137,6 +157,7 @@ func close() -> void:
 	visible = false
 	_loading = false
 	_typing = false
+	_question.clear()
 	closed.emit()
 
 func _show_page(index: int) -> void:
@@ -155,7 +176,10 @@ func _finish_page() -> void:
 # Splits text into pages of max_lines_visible lines, wrapped the same way the body label wraps
 func _paginate(text: String) -> PackedStringArray:
 	var paragraph := TextParagraph.new()
-	paragraph.width = _body.size.x
+	# The nested label may still have its initial size when the dialogue first opens.
+	var border_width := _panel.get_theme_stylebox("panel").get_minimum_size().x
+	var padding_width := _margin.get_theme_constant("margin_left") + _margin.get_theme_constant("margin_right")
+	paragraph.width = maxf(1.0, _panel.size.x - border_width - padding_width)
 	paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 	paragraph.add_string(text, _body.get_theme_font("font"), _body.get_theme_font_size("font_size"))
 

@@ -1,9 +1,11 @@
 import os
 import re
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest import skipUnless
 from unittest.mock import patch
+from urllib.parse import urlencode
+from uuid import UUID, uuid4
 
 import anthropic
 import httpx2
@@ -22,15 +24,21 @@ from django.db import DatabaseError, IntegrityError
 from django.test import Client, RequestFactory, SimpleTestCase, TransactionTestCase, override_settings
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils import timezone as django_timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django.views.debug import ExceptionReporter
+from rest_framework.exceptions import AuthenticationFailed
+
+from dialogue.models import DialogueExchange
 
 from . import api_keys, views
 from .checks import check_api_key_encryption
 from .backends import UsernameOrEmailBackend
 from .forms import API_KEY_MAX_LENGTH, LoginForm, SignupForm
-from .models import AnthropicKey
+from .game_authentication import GameBearerAuthentication, secret_digest
+from .game_auth_views import _code_digest
+from .models import AnthropicKey, GameLink, GameToken
 
 RUN_MONGODB_TESTS = os.environ.get('RUN_MONGODB_TESTS') == '1'
 
@@ -64,7 +72,6 @@ def patch_lookups(found=False):
 
 class AccountPageTests(SimpleTestCase):
     # SimpleTestCase blocks database access, so these pages must render without it.
-    # The account page needs a signed-in user; AccountPageViewTests covers it.
     pages = {
         'login': ('/accounts/login/', 'accounts/login.html'),
         'signup': ('/accounts/signup/', 'accounts/signup.html'),
@@ -88,6 +95,25 @@ class AccountPageTests(SimpleTestCase):
 
     def test_account_page_url(self):
         self.assertEqual(reverse('accounts:home'), '/accounts/')
+
+    def test_root_redirects_signed_out_visitors_to_login(self):
+        response = self.client.get('/', follow=True)
+
+        self.assertEqual(response.redirect_chain, [
+            ('/accounts/', 302),
+            ('/accounts/login/?next=/accounts/', 302),
+        ])
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'accounts/login.html')
+
+    @patch('accounts.views.get_saved_key', return_value=None)
+    def test_root_redirects_signed_in_visitors_to_account_page(self, get_saved_key):
+        with signed_in_as(make_user()):
+            response = self.client.get('/', follow=True)
+
+        self.assertEqual(response.redirect_chain, [('/accounts/', 302)])
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, 'accounts/home.html')
 
     def test_account_page_needs_login(self):
         response = self.client.get('/accounts/')
@@ -310,6 +336,156 @@ class LoginTests(SimpleTestCase):
 
 
 @override_settings(CACHES=TEST_CACHES)
+class GameLinkTests(SimpleTestCase):
+    link_id = UUID('3a63cdda-df4a-4776-99d9-db621f16478d')
+    code = '01234567'
+    poll_secret = 'p' * 43
+
+    def setUp(self):
+        cache.clear()
+        self.user = User(id=ObjectId(), username='detective')
+        self.approve_url = reverse('accounts:game_link_approve', args=[self.link_id])
+        self.poll_url = reverse('accounts:game_link_poll', args=[self.link_id])
+        self.link = GameLink(
+            id=ObjectId(), public_id=self.link_id, code_digest=_code_digest(self.link_id, self.code),
+            expires_at=django_timezone.now() + timedelta(minutes=5),
+        )
+
+    @patch.object(GameLink.objects, 'create')
+    def test_start_returns_code_and_paths_and_only_stores_digests(self, create):
+        response = Client(enforce_csrf_checks=True).post(reverse('accounts:game_link_start'))
+        self.assertEqual(response.status_code, 201)
+        data = response.json()
+        code = data['confirmation_code']
+        self.assertRegex(code, r'^[0-9]{8}$')
+        link_id = create.call_args.kwargs['public_id']
+        self.assertEqual(data['approval_path'], reverse('accounts:game_link_approve', args=[link_id]))
+        self.assertEqual(data['poll_path'], reverse('accounts:game_link_poll', args=[link_id]))
+        self.assertEqual(create.call_args.kwargs['code_digest'], _code_digest(link_id, code))
+        self.assertEqual(create.call_args.kwargs['poll_secret_digest'], secret_digest(data['poll_secret']))
+        self.assertIn('no-store', response['Cache-Control'])
+
+    def test_login_and_signup_carry_the_approval_path(self):
+        query = urlencode({'next': self.approve_url})
+        login_url = reverse('accounts:login')
+        signup_url = reverse('accounts:signup')
+        self.assertRedirects(self.client.get(self.approve_url), f'{login_url}?next={self.approve_url}',
+                             fetch_redirect_response=False)
+        self.assertContains(self.client.get(f'{login_url}?{query}'), f'href="{signup_url}?{query}"')
+        self.assertContains(self.client.get(f'{signup_url}?{query}'), f'href="{login_url}?{query}"')
+
+        with patch_lookups(), patch.object(SignupForm, 'save', return_value=self.user), \
+                patch('accounts.views.login'):
+            signup = self.client.post(signup_url, signup_data(next=self.approve_url))
+        self.assertRedirects(signup, self.approve_url, fetch_redirect_response=False)
+
+        with patch('django.contrib.auth.forms.authenticate', return_value=self.user), \
+                patch('django.contrib.auth.views.auth_login'):
+            login = self.client.post(login_url, {'username': self.user.username,
+                                                  'password': PASSWORD, 'next': self.approve_url})
+        self.assertRedirects(login, self.approve_url, fetch_redirect_response=False)
+
+    def test_signup_rejects_external_return_destination(self):
+        with patch_lookups(), patch.object(SignupForm, 'save', return_value=self.user), \
+                patch('accounts.views.login'):
+            response = self.client.post(reverse('accounts:signup'), signup_data(next='//elsewhere.test'))
+        self.assertRedirects(response, reverse('accounts:home'), fetch_redirect_response=False)
+
+    @patch.object(GameLink.objects, 'filter')
+    def test_approval_hides_code_and_requires_it_to_match(self, filter_links):
+        current = filter_links.return_value.filter.return_value
+        current.first.return_value = self.link
+        current.update.return_value = 1
+        with patch('django.contrib.auth.get_user', return_value=self.user), \
+                patch('accounts.views.get_saved_key', return_value=None):
+            page = self.client.get(self.approve_url)
+            mismatch = self.client.post(self.approve_url, {'confirmation_code': '76543210'})
+            self.assertEqual(mismatch.status_code, 400)
+            self.assertEqual(list(current.update.call_args.kwargs), ['failed_attempts'])
+            matched = self.client.post(self.approve_url, {'confirmation_code': self.code})
+            account = self.client.get(reverse('accounts:home'))
+
+        self.assertNotContains(page, self.code)
+        self.assertContains(page, '<section class="panel game-link">')
+        self.assertContains(page, 'pattern="[0-9]{8}"')
+        self.assertContains(page, 'csrfmiddlewaretoken')
+        self.assertContains(mismatch, 'aria-invalid="true"', status_code=400)
+        self.assertContains(mismatch, 'The code did not match.', status_code=400)
+        self.assertNotContains(mismatch, '76543210', status_code=400)
+        self.assertRedirects(matched, reverse('accounts:home'), fetch_redirect_response=False)
+        self.assertContains(account, 'Game approved.')
+        self.assertContains(account, 'Save key')
+        self.assertNotContains(account, 'name="confirmation_code"')
+        current.update.assert_called_with(user_id=self.user.pk)
+
+    @patch.object(GameLink.objects, 'filter')
+    def test_unavailable_link_explains_how_to_get_a_new_code(self, filter_links):
+        filter_links.return_value.filter.return_value.first.return_value = None
+        with patch('django.contrib.auth.get_user', return_value=self.user):
+            response = self.client.get(self.approve_url)
+
+        self.assertContains(response, '<h1>Link unavailable</h1>', status_code=410, html=True)
+        self.assertContains(response, 'select Connect Account for a new code.', status_code=410)
+        self.assertNotContains(response, 'name="confirmation_code"', status_code=410)
+
+    def test_approval_post_requires_csrf(self):
+        with patch('django.contrib.auth.get_user', return_value=self.user):
+            response = Client(enforce_csrf_checks=True).post(self.approve_url, {'confirmation_code': self.code})
+        self.assertEqual(response.status_code, 403)
+
+    @patch.object(GameToken.objects, 'get_or_create', side_effect=[(None, True), (None, False)])
+    @patch.object(GameLink.objects, 'filter')
+    def test_poll_only_issues_once_after_approval(self, filter_links, issue):
+        filter_links.return_value.first.return_value = self.link
+        client = Client(enforce_csrf_checks=True)
+        payload = {'poll_secret': self.poll_secret}
+        pending = client.post(self.poll_url, payload, content_type='application/json')
+        self.assertEqual(pending.status_code, 202)
+        issue.assert_not_called()
+
+        self.link.user_id = self.user.pk
+        approved = client.post(self.poll_url, payload, content_type='application/json')
+        self.assertEqual(approved.status_code, 200)
+        self.assertEqual(issue.call_args.kwargs['defaults']['user_id'], self.user.pk)
+        self.assertEqual(issue.call_args.kwargs['defaults']['token_digest'],
+                         secret_digest(approved.json()['access_token']))
+        self.assertEqual(approved.json()['account_id'], str(self.user.pk))
+        filter_links.assert_called_with(public_id=self.link_id, poll_secret_digest=secret_digest(self.poll_secret))
+        self.assertEqual(client.post(self.poll_url, payload, content_type='application/json').status_code, 409)
+
+    @patch.object(GameToken.objects, 'get_or_create')
+    @patch.object(GameLink.objects, 'filter')
+    def test_poll_rejects_expired_locked_and_unknown_links(self, filter_links, issue):
+        self.link.user_id = self.user.pk
+        expired_link = GameLink(expires_at=django_timezone.now() - timedelta(seconds=1))
+        self.link.failed_attempts = 5
+        filter_links.return_value.first.side_effect = [expired_link, self.link, None]
+        for _ in range(3):
+            response = self.client.post(self.poll_url, {'poll_secret': self.poll_secret},
+                                        content_type='application/json')
+            self.assertEqual(response.status_code, 410)
+        issue.assert_not_called()
+
+    @patch.object(GameToken.objects, 'filter')
+    def test_token_authentication_checks_expiry_revocation_and_active_user(self, filter_tokens):
+        raw_token = 't' * 43
+        token = GameToken(user=self.user)
+        filter_tokens.return_value.first.return_value = token
+        request = RequestFactory().get('/', HTTP_AUTHORIZATION=f'Bearer {raw_token}')
+        self.assertEqual(GameBearerAuthentication().authenticate(request), (self.user, token))
+        self.assertEqual(filter_tokens.call_args.kwargs['token_digest'], secret_digest(raw_token))
+        self.assertIsNotNone(filter_tokens.call_args.kwargs['expires_at__gt'])
+        self.assertTrue(filter_tokens.call_args.kwargs['revoked_at__isnull'])
+
+        self.user.is_active = False
+        with self.assertRaises(AuthenticationFailed):
+            GameBearerAuthentication().authenticate(request)
+        filter_tokens.return_value.first.return_value = None
+        with self.assertRaises(AuthenticationFailed):
+            GameBearerAuthentication().authenticate(request)
+
+
+@override_settings(CACHES=TEST_CACHES)
 @patch('django.contrib.auth.views.auth_login')
 @patch('django.contrib.auth.forms.authenticate', return_value=None)
 class AdminLoginLimitTests(SimpleTestCase):
@@ -407,6 +583,7 @@ class NavTests(SimpleTestCase):
         self.assertContains(response, '<a class="btn-create" href="/accounts/signup/">Create account</a>')
         self.assertNotContains(response, 'class="userbar"')
         self.assertNotContains(response, 'action="/accounts/logout/"')
+        self.assertNotContains(response, 'href="/accounts/delete/"')
 
     @patch('accounts.views.get_saved_key', return_value=None)
     def test_signed_in_nav(self, get_saved_key):
@@ -417,6 +594,7 @@ class NavTests(SimpleTestCase):
         self.assertContains(response, 'href="/accounts/" aria-current="page">Account</a>')
         self.assertContains(response, 'href="/accounts/password/">Change password</a>')
         self.assertContains(response, '<form method="post" action="/accounts/logout/">')
+        self.assertContains(response, 'href="/accounts/delete/">Delete account</a>')
         self.assertNotContains(response, 'href="/accounts/signup/"')
         self.assertNotContains(response, 'href="/accounts/login/"')
 
@@ -432,7 +610,13 @@ class ThemeTests(SimpleTestCase):
 
     def assert_themed(self, response):
         self.assertContains(response, '<link rel="stylesheet" href="/static/accounts/blackwood.css">')
+        self.assertContains(
+            response, '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
+        )
+        self.assertContains(response, '<link rel="icon" type="image/png" href="/static/accounts/favicon.png">')
+        self.assertContains(response, '<meta name="theme-color" content="#1e171a">')
         self.assertContains(response, f'<a class="repo-link" href="{REPO_URL}"')
+        self.assertRegex(response.content.decode(), r'</main>\s*<footer>\s*<a class="repo-link"')
 
     def test_signed_out_pages_use_the_theme_without_a_user_bar(self):
         for url in self.signed_out_pages:
@@ -473,7 +657,7 @@ class ThemeTests(SimpleTestCase):
             self.assertContains(self.client.get('/accounts/password/'), '>Old password</label>')
 
     def test_theme_files_are_found(self):
-        for path in ['accounts/blackwood.css', 'accounts/mansion-blurred.png',
+        for path in ['accounts/blackwood.css', 'accounts/mansion-blurred.png', 'accounts/favicon.png',
                      'accounts/fonts/Jacquard24-Regular.ttf', 'accounts/fonts/Silkscreen-Regular.ttf',
                      'accounts/fonts/Silkscreen-Bold.ttf', 'accounts/fonts/PixelifySans-Variable.ttf']:
             with self.subTest(path=path):
@@ -1022,6 +1206,88 @@ class ApiKeyRemoveTests(SimpleTestCase):
                              fetch_redirect_response=False)
 
 
+@override_settings(CACHES=TEST_CACHES)
+class AccountDeleteTests(SimpleTestCase):
+    url = '/accounts/delete/'
+
+    def setUp(self):
+        cache.clear()
+        self.user = user_with_pk()
+        self.delete = self.enterContext(patch.object(self.user, 'delete'))
+
+    def test_requires_login(self):
+        for method in (self.client.get, self.client.post):
+            with self.subTest(method=method.__name__):
+                response = method(self.url)
+                self.assertRedirects(response, '/accounts/login/?next=/accounts/delete/',
+                                     fetch_redirect_response=False)
+        self.delete.assert_not_called()
+
+    def test_get_shows_confirmation_without_deleting(self):
+        with signed_in_as(self.user):
+            response = self.client.get(self.url)
+
+        self.assertTemplateUsed(response, 'accounts/account_delete.html')
+        self.assertContains(response, 'Current password')
+        self.assertContains(response, 'csrfmiddlewaretoken')
+        self.assertContains(response, '<a href="/accounts/">Cancel</a>')
+        self.assertIn('no-store', response.headers['Cache-Control'])
+        self.delete.assert_not_called()
+
+    def test_requires_csrf_token(self):
+        client = Client(enforce_csrf_checks=True)
+        with signed_in_as(self.user):
+            response = client.post(self.url, {'password': PASSWORD})
+
+        self.assertEqual(response.status_code, 403)
+        self.delete.assert_not_called()
+
+    def test_rejects_missing_or_incorrect_password(self):
+        with signed_in_as(self.user):
+            for password, error in (('', 'This field is required.'),
+                                    ('wrong password', 'Your current password is incorrect.')):
+                with self.subTest(error=error):
+                    response = self.client.post(self.url, {'password': password})
+                    self.assertFormError(response.context['form'], 'password', error)
+
+        self.delete.assert_not_called()
+
+    @patch('accounts.views.logout', wraps=views.logout)
+    def test_valid_password_deletes_the_signed_in_user_and_logs_out(self, logout):
+        client = Client(enforce_csrf_checks=True)
+        with signed_in_as(self.user):
+            client.get(self.url)
+            response = client.post(self.url, {
+                'password': PASSWORD,
+                'csrfmiddlewaretoken': client.cookies['csrftoken'].value,
+                'user_id': str(ObjectId()),
+            })
+
+        self.delete.assert_called_once_with()
+        logout.assert_called_once()
+        self.assertRedirects(response, reverse('accounts:login'), fetch_redirect_response=False)
+        self.assertContains(client.get(reverse('accounts:login')), 'Your account has been deleted.')
+
+    def test_limits_deletion_attempts(self):
+        with signed_in_as(self.user):
+            for _ in range(5):
+                response = self.client.post(self.url, {'password': 'wrong password'})
+                self.assertEqual(response.status_code, 200)
+            response = self.client.post(self.url, {'password': PASSWORD})
+
+        self.assertContains(response, 'Too many deletion attempts.', status_code=429)
+        self.delete.assert_not_called()
+
+    @patch('accounts.views.logout')
+    def test_database_failure_keeps_the_session_and_shows_an_error(self, logout):
+        self.delete.side_effect = DatabaseError('write failed')
+        with signed_in_as(self.user), self.assertLogs('accounts.views', level='ERROR'):
+            response = self.client.post(self.url, {'password': PASSWORD})
+
+        self.assertContains(response, 'Account deletion could not be completed.', status_code=503)
+        logout.assert_not_called()
+
+
 class PasswordChangeTests(SimpleTestCase):
     url = '/accounts/password/'
 
@@ -1171,6 +1437,77 @@ class MongoDBSignupTests(TransactionTestCase):
             AnthropicKey.objects.create(user=user, encrypted_key=api_keys.encrypt(API_KEY),
                                         last_four='abcd')
         self.assertEqual(AnthropicKey.objects.filter(user=user).count(), 1)
+
+    def test_game_link_persists_approval_and_issues_one_token(self):
+        self.client.post(reverse('accounts:signup'), signup_data())
+        user = User.objects.get(username='detective')
+        response = self.client.post(reverse('accounts:game_link_start'))
+        self.assertEqual(response.status_code, 201)
+        data = response.json()
+        wrong_code = '00000000' if data['confirmation_code'] != '00000000' else '11111111'
+        response = self.client.post(data['approval_path'], {'confirmation_code': wrong_code})
+        self.assertEqual(response.status_code, 400)
+        self.assertIsNone(GameLink.objects.get().user_id)
+        self.assertEqual(GameLink.objects.get().failed_attempts, 1)
+
+        response = self.client.post(data['approval_path'], {'confirmation_code': data['confirmation_code']})
+        self.assertRedirects(response, reverse('accounts:home'), fetch_redirect_response=False)
+        self.assertContains(self.client.get(reverse('accounts:home')), 'Game approved.')
+        game = Client()
+        poll = {'poll_secret': data['poll_secret']}
+        response = game.post(data['poll_path'], poll, content_type='application/json')
+        self.assertEqual(response.status_code, 200)
+        authorization = f"Bearer {response.json()['access_token']}"
+        request = RequestFactory().get('/', HTTP_AUTHORIZATION=authorization)
+        authenticated_user, token = GameBearerAuthentication().authenticate(request)
+        self.assertEqual(authenticated_user.pk, user.pk)
+        self.assertEqual(game.post(data['poll_path'], poll, content_type='application/json').status_code, 409)
+        self.assertEqual(GameToken.objects.count(), 1)
+
+        token.revoked_at = django_timezone.now()
+        token.save(update_fields=['revoked_at'])
+        with self.assertRaises(AuthenticationFailed):
+            GameBearerAuthentication().authenticate(request)
+
+    def test_account_deletion_removes_related_data_and_invalidates_access(self):
+        self.client.post(reverse('accounts:signup'), signup_data())
+        user_id = User.objects.get(username='detective').pk
+        AnthropicKey.objects.create(
+            user_id=user_id, encrypted_key=api_keys.encrypt(API_KEY), last_four='abcd')
+        session_id = uuid4()
+        DialogueExchange.objects.create(
+            user_id=user_id, game_session_id=session_id, npc_id='arthur',
+            player_message='Where were you?', npc_reply='In the study.')
+        anonymous_exchange = DialogueExchange.objects.create(
+            game_session_id=session_id, npc_id='arthur',
+            player_message='What did you see?', npc_reply='Nothing unusual.')
+
+        link = self.client.post(reverse('accounts:game_link_start')).json()
+        approval = self.client.post(link['approval_path'], {
+            'confirmation_code': link['confirmation_code'],
+        })
+        self.assertRedirects(approval, reverse('accounts:home'), fetch_redirect_response=False)
+        game = Client()
+        poll = game.post(link['poll_path'], {'poll_secret': link['poll_secret']},
+                         content_type='application/json')
+        self.assertEqual(poll.status_code, 200)
+        authorization = f"Bearer {poll.json()['access_token']}"
+
+        response = self.client.post(reverse('accounts:account_delete'), {'password': PASSWORD})
+
+        self.assertRedirects(response, reverse('accounts:login'), fetch_redirect_response=False)
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertContains(self.client.get(reverse('accounts:login')), 'Your account has been deleted.')
+        self.assertFalse(User.objects.filter(pk=user_id).exists())
+        for model in (AnthropicKey, GameLink, GameToken, DialogueExchange):
+            with self.subTest(model=model.__name__):
+                self.assertFalse(model.objects.filter(user_id=user_id).exists())
+        self.assertTrue(DialogueExchange.objects.filter(pk=anonymous_exchange.pk).exists())
+
+        response = game.post(reverse('dialogue:message'), {}, content_type='application/json',
+                             HTTP_AUTHORIZATION=authorization)
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()['error']['code'], 'game_token_invalid')
 
     def test_change_password_keeps_user_signed_in(self):
         self.client.post('/accounts/signup/', signup_data())

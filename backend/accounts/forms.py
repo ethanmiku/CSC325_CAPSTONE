@@ -6,6 +6,7 @@ from django.contrib.auth.forms import (
     SetPasswordForm,
     UserCreationForm,
 )
+from django.contrib.auth.hashers import check_password
 from django.contrib.auth.models import User
 from django.views.decorators.debug import sensitive_variables
 
@@ -41,6 +42,26 @@ class LoginForm(NoLabelSuffix, AuthenticationForm):
         self.fields['username'].label = 'Username or email'
         self.fields['username'].widget.attrs['placeholder'] = 'Enter username'
         self.fields['password'].widget.attrs['placeholder'] = 'Enter password'
+
+
+class AccountDeleteForm(NoLabelSuffix, forms.Form):
+    password = forms.CharField(
+        label='Current password',
+        strip=False,
+        widget=forms.PasswordInput(attrs={'autocomplete': 'current-password'}),
+    )
+
+    def __init__(self, user, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
+    @sensitive_variables()
+    def clean_password(self):
+        password = self.cleaned_data['password']
+        # Verify without writing a hash upgrade to the account being deleted.
+        if not check_password(password, self.user.password):
+            raise forms.ValidationError('Your current password is incorrect.')
+        return password
 
 
 # A generous bound, not Anthropic's key format: it only stops oversized input

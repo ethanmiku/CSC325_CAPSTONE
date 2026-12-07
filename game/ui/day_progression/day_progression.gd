@@ -71,6 +71,9 @@ func _ready() -> void:
     var bed_sleep := preload("res://progression/bed_sleep.gd").new()
     bed_sleep.name = "BedSleep"
     add_child(bed_sleep)
+    var story_events := preload("res://progression/story_events.gd").new()
+    story_events.name = "StoryEvents"
+    add_child(story_events)
     
 func _update_visibility() -> void:
     visible = get_tree().current_scene is Room
@@ -113,6 +116,13 @@ func show_alert(message: String) -> void:
     alert_panel.modulate.a = 1.0
     alert_panel.show()
     _alert_remaining = ALERT_SECONDS + ALERT_FADE_SECONDS
+
+
+func clear_alert() -> void:
+    _alert_remaining = 0.0
+    alert_panel.hide()
+    status_label.hide()
+    status_label.text = ""
 
 
 func _process(delta: float) -> void:
