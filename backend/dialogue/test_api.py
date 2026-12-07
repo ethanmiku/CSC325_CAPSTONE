@@ -17,6 +17,7 @@ from rest_framework.test import APIClient
 from accounts.api_keys import encrypt
 from accounts.models import AnthropicKey, GameToken
 
+from .disclosures import FINANCIAL_LEDGER, POCKET_WATCH, TORN_LETTER
 from .services import (
     AIInvalidResponse, AIKeyRejected, AIRateLimited, AITimeout, AIUnavailable, generate_reply,
 )
@@ -50,7 +51,9 @@ class DialogueEndpointTests(SimpleTestCase):
         self.load_history.assert_called_once_with(
             user_id=self.player.pk, game_session_id=self.session_id, npc_id='butler',
         )
-        generate.assert_called_once_with('butler', 'Hello', [], api_key='player-key')
+        generate.assert_called_once_with(
+            'butler', 'Hello', [], api_key='player-key', current_day=1, discovered_evidence_ids=[],
+        )
         self.save_exchange.assert_called_once_with(
             user_id=self.player.pk, game_session_id=self.session_id, npc_id='butler',
             player_message='Hello', npc_reply='Good evening.',
@@ -113,6 +116,55 @@ class DialogueEndpointTests(SimpleTestCase):
                 self.assertEqual(response.status_code, status)
                 self.assertEqual(response.json()['error']['code'], code)
         generate.assert_not_called()
+
+    @patch('dialogue.services.anthropic.Anthropic')
+    def test_invalid_progress_never_calls_claude(self, anthropic_client):
+        for progress in (
+            {'current_day': 2},
+            {'discovered_evidence_ids': []},
+            *({'current_day': day, 'discovered_evidence_ids': []} for day in (0, 4, '2', True, 2.0)),
+            *({'current_day': 2, 'discovered_evidence_ids': ids} for ids in (
+                TORN_LETTER, None, [42], ['unknown'], [TORN_LETTER, TORN_LETTER], [TORN_LETTER] * 9,
+            )),
+        ):
+            with self.subTest(progress=progress):
+                response = self.client.post(self.url, {**self.data, **progress}, format='json')
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json()['error']['code'], 'invalid_request')
+        self.keys.assert_not_called()
+        anthropic_client.assert_not_called()
+
+    @override_settings(ANTHROPIC_MODEL='test-model')
+    @patch('dialogue.services.anthropic.Anthropic')
+    def test_claude_prompt_respects_all_five_suspects_disclosures(self, anthropic_client):
+        generate = anthropic_client.return_value.__enter__.return_value.messages.create
+        generate.return_value = SimpleNamespace(content=[SimpleNamespace(type='text', text='Good evening.')])
+        for npc_id, day_two_clue, day_two_fact, day_three_fact in (
+            ('butler', POCKET_WATCH, 'broken pocket watch', 'regret staying silent'),
+            ('clara_blackwood', TORN_LETTER, 'Lazarus, a boy who lived', 'reading what he did to that boy'),
+            ('eve_appleton', TORN_LETTER, "Lazarus's name makes you uneasy", 'Lazarus was your son'),
+            ('benedict_saintclair', TORN_LETTER, 'Lazarus vanished ten years ago', 'Lazarus Appleton was sent out'),
+            ('victor_cain', TORN_LETTER, 'Lazarus was your childhood friend', 'Lazarus Appleton never came home'),
+        ):
+            cache.clear()
+            for day, ids, day_two_allowed, day_three_allowed in (
+                (1, [day_two_clue, FINANCIAL_LEDGER], False, False),
+                (2, [], False, False),
+                (2, [day_two_clue, FINANCIAL_LEDGER], True, False),
+                (3, [day_two_clue], True, False),
+                (3, [day_two_clue, FINANCIAL_LEDGER], True, True),
+            ):
+                with self.subTest(npc=npc_id, day=day, clues=ids), mock_profile_lookup():
+                    response = self.client.post(self.url, {
+                        **self.data, 'npc_id': npc_id, 'current_day': day, 'discovered_evidence_ids': ids,
+                    }, format='json')
+                    self.assertEqual(response.status_code, 200)
+                    prompt = generate.call_args.kwargs['system']
+                    self.assertEqual(day_two_fact in prompt, day_two_allowed)
+                    self.assertEqual(day_three_fact in prompt, day_three_allowed)
+                    self.assertEqual('forest legend' in prompt, npc_id == 'benedict_saintclair' and day >= 2)
+                    if npc_id == 'eve_appleton':
+                        self.assertNotRegex(prompt.lower(), r'\b(?:killed|murdered) edmund\b')
 
     @patch('dialogue.views.generate_reply')
     def test_parse_and_content_type_errors_never_generate(self, generate):

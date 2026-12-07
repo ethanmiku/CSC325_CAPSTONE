@@ -28,7 +28,7 @@ def read_json(path):
 
 
 def seed_profile(npc_id):
-    return SimpleNamespace(**SEED_PROFILES[npc_id])
+    return SimpleNamespace(npc_id=npc_id, **SEED_PROFILES[npc_id])
 
 
 @sensitive_variables('api_key')
