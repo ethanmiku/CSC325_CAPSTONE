@@ -611,6 +611,10 @@ class ThemeTests(SimpleTestCase):
     def assert_themed(self, response):
         self.assertContains(response, '<link rel="stylesheet" href="/static/accounts/blackwood.css">')
         self.assertContains(
+            response, '<header class="brand"><div class="title"><a href="/accounts/">Blackwood Manor</a></div></header>',
+            html=True,
+        )
+        self.assertContains(
             response, '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
         )
         self.assertContains(response, '<link rel="icon" type="image/png" href="/static/accounts/favicon.png">')
@@ -657,7 +661,8 @@ class ThemeTests(SimpleTestCase):
             self.assertContains(self.client.get('/accounts/password/'), '>Old password</label>')
 
     def test_theme_files_are_found(self):
-        for path in ['accounts/blackwood.css', 'accounts/mansion-blurred.png', 'accounts/favicon.png']:
+        for path in ['accounts/blackwood.css', 'accounts/mansion-blurred.png', 'accounts/favicon.png',
+                     'accounts/fonts/Jacquard24-Regular.ttf']:
             with self.subTest(path=path):
                 self.assertIsNotNone(finders.find(path))
 

@@ -61,7 +61,11 @@ func _run() -> void:
 
 	# The title and every button share the screen's vertical center line.
 	var center_x: float = screen.get_viewport_rect().size.x / 2.0
-	var title: Control = screen.find_child("Title", true, false)
+	var title: Control = screen.get_node("Center/Column/Title")
+	var title_label: Label = title.get_node("Title")
+	_check(title_label.text == "Blackwood Manor", "the Blackwood Manor title is missing")
+	_check(title_label.get_theme_font("font") == preload("res://shared_assets/fonts/jacquard24.ttf"),
+		"the title should use Jacquard 24")
 	_check(absf(title.get_global_rect().get_center().x - center_x) <= 2.0, "the title is not centered")
 	_check(absf(hint.get_global_rect().get_center().x - center_x) <= 2.0, "the hint is not centered")
 	for button in buttons:

@@ -2,9 +2,10 @@
 
 Author: OpenAI Codex.
 
-The game uses the day banners’ serif font for the main menu, dialogue and
+The game uses the day banners’ serif font for the main menu controls, dialogue and
 cutscene text, tutorial instructions, clue journal, and HUD. Godot selects
 Baskerville Old Face, Georgia, or Noto Serif from the available system fonts.
+The Blackwood Manor title uses the original Jacquard 24 font.
 The journal, dialogue, tutorial panels, main menu controls, and interaction
 button use the banners’ mahogany, brass, and ivory palette. The Settings
 theme retains its existing colors, borders, spacing, and controls.

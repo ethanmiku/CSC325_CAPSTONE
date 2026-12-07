@@ -1,4 +1,5 @@
-[gd_scene load_steps=1 format=3]
+[gd_scene load_steps=2 format=3]
+[ext_resource type="FontFile" path="res://shared_assets/fonts/jacquard24.ttf" id="jacquard"]
 
 [node name="MainTitle" type="Control"]
 custom_minimum_size = Vector2(640, 100)
@@ -9,12 +10,13 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
-theme_override_colors/font_color = Color(1, 0.921569, 0.776471, 1)
-theme_override_font_sizes/font_size = 72
+theme_override_colors/font_color = Color(0.949, 0.89, 0.812, 1)
+theme_override_fonts/font = ExtResource("jacquard")
+theme_override_font_sizes/font_size = 84
 text = "Blackwood Manor"
 horizontal_alignment = 1
 vertical_alignment = 1
-theme_override_colors/font_shadow_color = Color(0.188235, 0.12549, 0.12549, 0.933333)
+theme_override_colors/font_shadow_color = Color(0.369, 0.165, 0.212, 1)
 theme_override_constants/shadow_offset_x = 4
 theme_override_constants/shadow_offset_y = 4
 
