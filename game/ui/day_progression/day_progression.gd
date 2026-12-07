@@ -14,6 +14,9 @@ var _alert_remaining := 0.0
 
 func _ready() -> void:
     layer = 15
+    hide()
+    get_tree().scene_changed.connect(_update_visibility)
+    _update_visibility.call_deferred()
     var serif := SystemFont.new()
     serif.font_names = PackedStringArray(["Baskerville Old Face", "Georgia", "Noto Serif", "serif"])
     var column := VBoxContainer.new()
@@ -71,6 +74,9 @@ func _ready() -> void:
     var story_events := preload("res://progression/story_events.gd").new()
     story_events.name = "StoryEvents"
     add_child(story_events)
+    
+func _update_visibility() -> void:
+    visible = get_tree().current_scene is Room
 
 
 func style_caption(label: Label, font: Font, point_size: int) -> void:
