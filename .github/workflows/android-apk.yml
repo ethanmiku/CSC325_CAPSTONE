@@ -147,6 +147,34 @@ jobs:
             exit 1
           fi
 
+          python3 - builds/blackwood-debug.apk <<'PY'
+          import re
+          import sys
+          from zipfile import ZipFile
+
+          remap_path = "assets/shared_assets/audio/GameMusic_ForestTheme_24.mp3.import"
+          with ZipFile(sys.argv[1]) as apk:
+              try:
+                  remap = apk.read(remap_path).decode("utf-8")
+              except (KeyError, UnicodeDecodeError):
+                  sys.exit(f"::error::Missing or invalid investigation soundtrack remap: {remap_path}")
+
+              target = re.search(
+                  r'^path="res://(\.godot/imported/GameMusic_ForestTheme_24\.mp3-[0-9a-f]{32}\.mp3str)"$',
+                  remap,
+                  re.MULTILINE,
+              )
+              if not target:
+                  sys.exit("::error::Investigation soundtrack remap has no MP3 import target")
+
+              try:
+                  stream_size = apk.getinfo(f"assets/{target.group(1)}").file_size
+              except KeyError:
+                  stream_size = 0
+              if stream_size == 0:
+                  sys.exit("::error::Missing or empty investigation soundtrack stream in the APK")
+          PY
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

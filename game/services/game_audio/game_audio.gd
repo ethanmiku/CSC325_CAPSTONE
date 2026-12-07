@@ -1,13 +1,15 @@
 extends Node
 
 const MAIN_HALL := "res://maps/main_hall/main_hall.tscn"
-const MUSIC_PATH := "res://shared_assets/audio/atlasaudio-horror-ambience-512255.mp3"
+const MUSIC_PATH := "res://shared_assets/audio/GameMusic_ForestTheme_24.mp3"
 const DOOR_PATH := "res://shared_assets/audio/321086__benjaminnelan__open-door-1.wav"
-const MUSIC_VOLUME_DB := -20.0
+const MUSIC_VOLUME_DB := -18.0
 const EFFECTS_PATH := "res://shared_assets/audio/"
 const FIREPLACE_TEXTURES := ["fireplace_lit.png", "fireplace_mahogany.png"]
 const STEP_DISTANCE := 28.0
-const WIND_VOLUME_DB := -10.0
+const WOOD_STEP_VOLUME_DB := -20.0
+const SNOW_STEP_VOLUME_DB := WOOD_STEP_VOLUME_DB - 3.0
+const WIND_VOLUME_DB := -12.0
 const SILENT_DB := -65.0
 
 var _music: AudioStreamPlayer
@@ -53,7 +55,7 @@ func _ready() -> void:
 	for index in range(1, 6):
 		_snow_steps.append(load(EFFECTS_PATH + "footstep-snow-%d.wav" % index))
 	_fireplace_stream = _load_loop("fireplace-loop.ogg")
-	_footstep = _add_effect("Footstep", null, -20.0)
+	_footstep = _add_effect("Footstep", null, WOOD_STEP_VOLUME_DB)
 	_footstep.process_mode = Node.PROCESS_MODE_PAUSABLE
 	_evidence = _add_effect("EvidenceChime", load(EFFECTS_PATH + "evidence-chime.wav"), -12.0)
 	_day = _add_effect("NewDayChime", load(EFFECTS_PATH + "new-day-chime.wav"), -15.0)
@@ -97,6 +99,7 @@ func update_footsteps(distance: float) -> void:
 		return
 	_step_distance = fmod(_step_distance, STEP_DISTANCE)
 	_footstep.stream = _snow_steps.pick_random() if _in_snow else _wood_step
+	_footstep.volume_db = SNOW_STEP_VOLUME_DB if _in_snow else WOOD_STEP_VOLUME_DB
 	_footstep.pitch_scale = randf_range(0.94, 1.06)
 	_footstep.play()
 
