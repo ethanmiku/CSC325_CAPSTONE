@@ -91,6 +91,8 @@ Links expire after 10 minutes or lock after five incorrect codes. Django limits 
 
 See the [dialogue API contract](dialogue-api.md) for the bearer header and handling a rejected token.
 
+See [Developer accounts](dev-accounts.md) for granting access to the in-game Dev Console.
+
 ## Logout
 
 - **POST only.** Only a POST to `/accounts/logout/` logs someone out, so a link, an image tag on another site, or a browser preloading pages can't do it. The POST needs a CSRF token like any other form here.

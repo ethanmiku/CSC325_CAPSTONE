@@ -1,0 +1,76 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://ui/dev_console/dev_console_panel.gd" id="1"]
+[ext_resource type="Theme" path="res://ui/settings_menu/settings_theme.tres" id="2"]
+
+[node name="DevConsolePanel" type="PanelContainer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = 62.0
+offset_right = -12.0
+offset_bottom = -12.0
+theme = ExtResource("2")
+script = ExtResource("1")
+
+[node name="Contents" type="VBoxContainer" parent="."]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Header" type="HBoxContainer" parent="Contents"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Back" type="Button" parent="Contents/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(64, 44)
+text = "Back"
+
+[node name="Title" type="Label" parent="Contents/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_type_variation = &"SettingsHeading"
+text = "Dev Console"
+horizontal_alignment = 1
+
+[node name="NewChat" type="Button" parent="Contents/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(92, 44)
+text = "New Chat"
+
+[node name="Composer" type="HBoxContainer" parent="Contents"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Message" type="LineEdit" parent="Contents/Composer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 44)
+placeholder_text = "Message Claude"
+
+[node name="Send" type="Button" parent="Contents/Composer"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(64, 44)
+text = "Send"
+
+[node name="Status" type="Label" parent="Contents"]
+unique_name_in_owner = true
+layout_mode = 2
+autowrap_mode = 3
+
+[node name="Rule" type="HSeparator" parent="Contents"]
+layout_mode = 2
+
+[node name="Transcript" type="RichTextLabel" parent="Contents"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+custom_minimum_size = Vector2(0, 48)
+theme_override_colors/default_color = Color(0.96, 0.91, 0.81, 1)
+scroll_following = true
+selection_enabled = true
