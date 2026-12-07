@@ -25,16 +25,19 @@ func _run() -> void:
         return
     var dialogue: DialogueBox = preload("res://ui/dialogue_box/dialogue_box.tscn").instantiate()
     get_tree().current_scene.add_child(dialogue)
+    DayProgression.show_alert("Collect more clues before sleeping.")
     dialogue.open("Arthur")
-    if DayProgression.day_label.is_visible_in_tree():
-        push_error("Expected dialogue to hide the day readout")
+    if DayProgression.day_label.is_visible_in_tree() or DayProgression.alert_panel.is_visible_in_tree():
+        push_error("Expected dialogue to hide the day readout and its alert")
         get_tree().quit(1)
         return
+    DayProgression._process(DayProgression.ALERT_SECONDS + DayProgression.ALERT_FADE_SECONDS + 1.0)
     dialogue.close()
-    if not DayProgression.day_label.is_visible_in_tree():
-        push_error("Expected the day readout to return after dialogue closes")
+    if not DayProgression.day_label.is_visible_in_tree() or not DayProgression.alert_panel.is_visible_in_tree():
+        push_error("Expected the day readout and unexpired alert to return after dialogue closes")
         get_tree().quit(1)
         return
+    DayProgression.clear_alert()
     dialogue.open("Arthur")
     dialogue.queue_free()
     await get_tree().process_frame

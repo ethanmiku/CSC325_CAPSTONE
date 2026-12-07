@@ -21,6 +21,7 @@ func _ready() -> void:
     var serif: Font = preload("res://ui/story_serif.tres")
     var column := VBoxContainer.new()
     _day_caption = column
+    column.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
     add_child(column)
     column.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
     column.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -136,7 +137,7 @@ func clear_alert() -> void:
 
 
 func _process(delta: float) -> void:
-    if not alert_panel.visible:
+    if not alert_panel.is_visible_in_tree():
         return
     _alert_remaining = maxf(0.0, _alert_remaining - delta)
     alert_panel.modulate.a = smoothstep(0.0, 1.0, minf(1.0, _alert_remaining / ALERT_FADE_SECONDS))
