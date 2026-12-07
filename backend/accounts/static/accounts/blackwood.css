@@ -28,6 +28,13 @@
 html, body { margin: 0; min-height: 100%; }
 
 body {
+    --mansion-image: url("mansion-blurred.png");
+    --mansion-position: 50%;
+    --mansion-overlay: linear-gradient(90deg,
+        rgba(30, 23, 26, 0.86) 0%,
+        rgba(30, 23, 26, 0.5) 50%,
+        rgba(30, 23, 26, 0.35) 72%,
+        rgba(30, 23, 26, 0.72) 100%);
     position: relative;        /* the user bar and GitHub link are placed against the page */
     min-height: 100vh;
     isolation: isolate;        /* keep both fixed layers above the body color */
@@ -42,30 +49,28 @@ body {
 body::before, body::after {
     content: "";
     position: fixed;
-    inset: 0;
+    inset: 0 0 auto;
+    height: 100vh;
+    height: 100lvh;
     pointer-events: none;
 }
 
-/* A fixed element keeps the image viewport-sized on mobile Safari. */
+/* Use the largest viewport so the crop stays steady as browser controls move. */
 body::after {
     z-index: -2;
-    background: url("mansion-blurred.png") center / cover no-repeat;
+    background: var(--mansion-image) var(--mansion-position) center / cover no-repeat;
 }
 
 /* "Readability Overlay" gradient from Figma */
 body::before {
     z-index: -1;
-    background: linear-gradient(90deg,
-        rgba(30, 23, 26, 0.86) 0%,
-        rgba(30, 23, 26, 0.5) 50%,
-        rgba(30, 23, 26, 0.35) 72%,
-        rgba(30, 23, 26, 0.72) 100%);
+    background: var(--mansion-overlay);
 }
 
 @media (max-width: 760px) and (orientation: portrait) {
-    body::after { background-position: 65% center; }
-    body::before {
-        background: linear-gradient(180deg,
+    body {
+        --mansion-position: 65%;
+        --mansion-overlay: linear-gradient(180deg,
             rgba(30, 23, 26, 0.64) 0%,
             rgba(30, 23, 26, 0.30) 38%,
             rgba(30, 23, 26, 0.68) 100%);
@@ -346,12 +351,44 @@ a:hover { color: var(--cream); }
 .repo-link svg { width: 100%; height: 100%; fill: currentColor; }
 .repo-link:hover { color: var(--gold); }
 
-/* ---- Narrow screens ---- */
-@media (max-width: 760px) {
+/* Move the document backdrop with the scroll offset so it lines up with the fixed image. */
+@keyframes align-mansion-backdrop {
+    to {
+        background-position-y: 100%, calc(100% - var(--mansion-cover-offset)),
+            100%, calc(100% - var(--mansion-cover-offset));
+    }
+}
+
+/* ---- Narrow screens and phones in landscape ---- */
+@media (max-width: 760px), (orientation: landscape) and (pointer: coarse) and (max-height: 500px) {
+    html { overscroll-behavior-y: none; }
+
     body {
         display: flex;
         flex-direction: column;
-        min-height: 100dvh;
+        min-height: 100svh;
+    }
+
+    @supports (height: 100lvh) {
+        /* Safari can clip fixed layers at the screen edges. Paint the same crop at both document ends. */
+        body {
+            --mansion-cover-height: max(100lvh, calc(100vw * 402 / 874));
+            --mansion-cover-offset: calc((100lvh - var(--mansion-cover-height)) / 2);
+            background:
+                var(--mansion-overlay) center top / 100% 100lvh no-repeat,
+                var(--mansion-image) var(--mansion-position) var(--mansion-cover-offset)
+                    / auto var(--mansion-cover-height) no-repeat,
+                var(--mansion-overlay) center bottom / 100% 100lvh no-repeat,
+                var(--mansion-image) left var(--mansion-position) bottom var(--mansion-cover-offset)
+                    / auto var(--mansion-cover-height) no-repeat #282d39;
+        }
+    }
+
+    @supports (height: 100lvh) and (animation-timeline: scroll()) {
+        body {
+            animation: align-mansion-backdrop 1ms linear both;
+            animation-timeline: scroll(root block);
+        }
     }
 
     .screen {
@@ -360,6 +397,9 @@ a:hover { color: var(--cream); }
         min-height: 0;
         grid-template-columns: minmax(0, 1fr);
         padding: 72px 16px 20px;
+        padding-top: calc(72px + env(safe-area-inset-top, 0px));
+        padding-left: calc(16px + env(safe-area-inset-left, 0px));
+        padding-right: calc(16px + env(safe-area-inset-right, 0px));
     }
 
     .title { font-size: clamp(36px, 12vw, 60px); }
@@ -378,9 +418,9 @@ a:hover { color: var(--cream); }
     .menu-button, .menu-button:hover, .menu-button[aria-current="page"] { background: var(--ink); }
 
     .userbar {
-        top: 12px;
-        right: 12px;
-        max-width: calc(100% - 24px);
+        top: calc(12px + env(safe-area-inset-top, 0px));
+        right: calc(12px + env(safe-area-inset-right, 0px));
+        max-width: calc(100% - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
     }
 
     .burger summary { width: 44px; height: 44px; }
@@ -391,6 +431,7 @@ a:hover { color: var(--cream); }
         width: 44px;
         height: 44px;
         margin: 0 auto 10px;
+        margin-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
     }
 
     .repo-link svg { width: 30px; height: 30px; }

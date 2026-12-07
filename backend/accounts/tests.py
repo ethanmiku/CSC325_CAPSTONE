@@ -609,6 +609,9 @@ class ThemeTests(SimpleTestCase):
 
     def assert_themed(self, response):
         self.assertContains(response, '<link rel="stylesheet" href="/static/accounts/blackwood.css">')
+        self.assertContains(
+            response, '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">'
+        )
         self.assertContains(response, '<link rel="icon" type="image/png" href="/static/accounts/favicon.png">')
         self.assertContains(response, '<meta name="theme-color" content="#1e171a">')
         self.assertContains(response, f'<a class="repo-link" href="{REPO_URL}"')
