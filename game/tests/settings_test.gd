@@ -63,9 +63,7 @@ func _ready() -> void:
 		and not menu.sfx_toggle.button_pressed and menu.dialogue_speed_option.selected == 2,
 		"Reopening the overlay still shows the changes"
 	)
-	var quit_button: Button = menu.get_node("%QuitGameButton")
-	_check(quit_button.text == "Quit Game" and quit_button.disabled
-		and quit_button.pressed.get_connections().is_empty(), "Quit Game is a disabled shell")
+	_check_leave_prompt(menu)
 
 	menu.restore_button.pressed.emit()
 	_check(
@@ -146,10 +144,52 @@ func _ready() -> void:
 		and next_menu.sfx_toggle.button_pressed and next_menu.dialogue_speed_option.selected == 1,
 		"A new room and menu instance show the restored defaults"
 	)
-	next_overlay.get_node("SettingsButton").pressed.emit()
+	_check_title_menu()
+
+	# Log Out confirms, then disconnects and returns to the title screen with gameplay unpaused.
+	GameAuth._receive_token({"access_token": "s".repeat(43), "expires_in_seconds": 60, "account_id": "settings-test"})
+	next_menu.get_node("%LogOutButton").pressed.emit()
+	next_menu.get_node("%ConfirmLeave").pressed.emit()
+	_check(GameAuth.access_token().is_empty() and GameAuth.account_id().is_empty() and not get_tree().paused,
+		"Log Out disconnects and unpauses before leaving")
+	await RoomTransition.transition_finished
+	var title_path: String = get_tree().current_scene.scene_file_path if get_tree().current_scene else ""
+	_check(title_path == "res://ui/main_screen/main_screen_preview.tscn", "Log Out returns to the title screen, got %s" % title_path)
 	GameAudio.end_investigation()
 	await get_tree().create_timer(0.15).timeout
 	get_tree().quit(1 if _failures else 0)
+
+
+## In a room: Quit to Title and Log Out ask first, and No keeps the player in Settings.
+func _check_leave_prompt(menu: Control) -> void:
+	var quit_button: Button = menu.get_node("%QuitGameButton")
+	var log_out: Button = menu.get_node("%LogOutButton")
+	var prompt: Control = menu.get_node("%LeaveConfirmation")
+	var question: Label = menu.get_node("%LeaveQuestion")
+	_check(quit_button.text == "Quit to Title" and not quit_button.disabled
+		and log_out.visible and not log_out.disabled and menu.get_node("%SaveGameButton").visible,
+		"Room Settings shows Save Game, Log Out and Quit to Title")
+	quit_button.pressed.emit()
+	_check(prompt.is_visible_in_tree() and question.text.begins_with("Return to the title screen?"),
+		"Quit to Title asks before leaving")
+	menu.get_node("%CancelLeave").pressed.emit()
+	_check(not prompt.visible and get_tree().paused, "No stays in Settings")
+	log_out.pressed.emit()
+	_check(prompt.is_visible_in_tree() and question.text.begins_with("Log out"), "Log Out asks before leaving")
+	menu.get_node("%CancelLeave").pressed.emit()
+	_check(not prompt.visible and get_tree().paused and get_tree().current_scene is Room,
+		"No on Log Out keeps Settings open in the room")
+
+
+## The title screen's overlay hides game-only controls and quits the app instead.
+func _check_title_menu() -> void:
+	var overlay: CanvasLayer = load("res://ui/settings_menu/settings_overlay.tscn").instantiate()
+	add_child(overlay)
+	var menu = overlay.get_node("SettingsMenu")
+	_check(not menu.get_node("%SaveGameButton").visible and not menu.get_node("%LogOutButton").visible
+		and menu.get_node("%QuitGameButton").text == "Quit Game",
+		"Title Settings hides Save Game and Log Out and offers Quit Game")
+	overlay.free()
 
 func _check_dev_console(overlay: CanvasLayer, touch_controls: TouchControls) -> void:
 	var original_url := GameAuth.backend_url()

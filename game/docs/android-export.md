@@ -23,7 +23,7 @@ The file holds no keystore passwords. Godot keeps those in `game/.godot/export_c
 1. Installs Godot 4.7.2 and its Android export templates. Both are cached.
 2. Points Godot at the runner's Android SDK and Java 17.
 3. Signs with the shared debug key from the `ANDROID_DEBUG_KEYSTORE_BASE64` repository secret, so any newer build can be installed over an older one. If the secret isn't set (or the PR comes from a fork, which doesn't get secrets), it signs with a throwaway key and shows a warning on the run.
-4. Exports the APK, then fails if `config/backend.json` isn't in it.
+4. Exports the APK, then checks both ABIs, `config/backend.json`, and the [bundled investigation soundtrack](game-audio.md#audio-credits).
 5. Uploads the APK as the artifact `blackwood-debug-apk`, kept for 14 days.
 
 ### When it runs
