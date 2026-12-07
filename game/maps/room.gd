@@ -17,6 +17,7 @@ const SETTINGS_OVERLAY = preload("res://ui/settings_menu/settings_overlay.tscn")
 const EVIDENCE_INTERACTOR = preload("res://entities/player/interactor.tscn")
 const EVIDENCE_DISPLAY = preload("res://ui/evidence_display/evidence_display.tscn")
 const INTERACTION_BUTTON = preload("res://ui/interaction_button/interaction_button.tscn")
+const ARTHUR = preload("res://entities/arthur_graves/arthur.tscn")
 
 @export var default_spawn := "start"
 # True in rooms small enough to show whole: the camera sits on the room's centre instead of
@@ -41,6 +42,19 @@ func _ready() -> void:
 		_fit_camera()
 		_camera.reset_smoothing()
 	_setup_evidence_interaction(settings_overlay.get_node("SettingsButton") as Control)
+	_place_arthur()
+
+func _place_arthur() -> void:
+	var slots := get_node_or_null("NpcSlots")
+	if slots == null:
+		return
+	for slot in slots.get_children():
+		if slot is Marker2D and slot.get_meta("who", "") == "Arthur Graves":
+			var entities := $Entities as Node2D
+			var arthur := ARTHUR.instantiate() as Node2D
+			arthur.position = entities.to_local(slot.global_position)
+			entities.add_child(arthur)
+			return
 
 func _setup_evidence_interaction(settings_button: Control) -> void:
 	var button := get_node_or_null("InteractionButton") as InteractionButton
