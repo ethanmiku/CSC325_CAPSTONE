@@ -11,6 +11,9 @@ const CLARA_ID := "clara_blackwood"
 const CLARA_NAME := "Clara Blackwood"
 const ARTHUR_DAY_DIALOGUE = preload("res://entities/arthur_graves/arthur_day_dialogue.gd")
 const CLARA_DAY_DIALOGUE = preload("res://entities/clara_blackwood/clara_day_dialogue.gd")
+const EVE_ID := "eve_appleton"
+const EVE_NAME := "Eve Appleton"
+const EVE_DAY_DIALOGUE = preload("res://entities/eve_appleton/eve_day_dialogue.gd")
 const DIALOGUE_BOX = preload("res://ui/dialogue_box/dialogue_box.tscn")
 
 @export var show_unavailable_button := false
@@ -68,7 +71,7 @@ func _npc_target(refresh: bool = false) -> Node:
 	if target == null:
 		return null
 	var npc_id: String = target.get_meta("npc_id", "")
-	if npc_id == ARTHUR_ID or npc_id == CLARA_ID:
+	if npc_id == ARTHUR_ID or npc_id == CLARA_ID or npc_id == EVE_ID:
 		return target
 	return null
 
@@ -105,6 +108,9 @@ func _open_npc_dialogue(target: Node) -> void:
 	if _active_npc_id == CLARA_ID:
 		var has_letter := EvidenceState.is_discovered(CLARA_DAY_DIALOGUE.TORN_LETTER_ID)
 		greeting = CLARA_DAY_DIALOGUE.greeting_for_day(day, has_letter, has_ledger)
+	elif _active_npc_id == EVE_ID:
+		var has_letter := EvidenceState.is_discovered(EVE_DAY_DIALOGUE.TORN_LETTER_ID)
+		greeting = EVE_DAY_DIALOGUE.greeting_for_day(day, has_letter, has_ledger)
 	else:
 		var has_watch := EvidenceState.is_discovered(ARTHUR_DAY_DIALOGUE.POCKET_WATCH_ID)
 		greeting = ARTHUR_DAY_DIALOGUE.greeting_for_day(day, has_watch, has_ledger)
@@ -112,6 +118,8 @@ func _open_npc_dialogue(target: Node) -> void:
 
 
 func _active_npc_name() -> String:
+	if _active_npc_id == EVE_ID:
+		return EVE_NAME
 	return CLARA_NAME if _active_npc_id == CLARA_ID else ARTHUR_NAME
 
 
