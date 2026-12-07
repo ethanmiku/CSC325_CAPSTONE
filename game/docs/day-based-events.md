@@ -79,3 +79,8 @@ were satisfied in Python 3.14; Django CI-settings check from backend/ passed and
 a missing staticfiles-directory warning. No live Claude or MongoDB was needed.
 These are automated results; no fresh manual playthrough or physical Android
 validation is claimed for this isolated branch.
+
+New Game clears active and queued notices before Day 1 events are evaluated
+again. This prevents the Day 1 notice queued at startup from replaying after
+the opening cutscene and keeps earlier playthrough notices out of the new one.
+Fix and regression coverage by OpenAI Codex.

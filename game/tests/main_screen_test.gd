@@ -116,6 +116,9 @@ func _run() -> void:
 	_check(ClaudeDialogue._game_session_id != old_session, "New Game should start a new dialogue session")
 	_check(DayProgression.state.event_history() == {"story_day_1": 1},
 		"New Game should trigger the Day 1 event again and forget later events, got %s" % DayProgression.state.event_history())
+	var notices = DayProgression.get_node("StoryEvents")
+	_check(notices.pending == ["story_day_1"] and notices.active_event.is_empty(),
+		"New Game discards old notices and queues only the new Day 1 banner")
 	_check(GameAudio._last_day_cue == 0, "New Game should let the Day 1 cue play again")
 	_check(not token.is_empty() and GameAuth.access_token() == token, "the connection should survive leaving the title screen")
 	GameAuth.disconnect_account()

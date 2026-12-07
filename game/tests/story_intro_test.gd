@@ -19,6 +19,7 @@ func _ready() -> void:
 		push_error("Story intro test timed out")
 		get_tree().quit(1)
 	)
+	CaseProgression.start_new_game()
 	get_tree().change_scene_to_file(INTRO)
 	await get_tree().scene_changed
 
@@ -103,6 +104,15 @@ func _ready() -> void:
 		Input.action_release("up")
 	_check(hall.get_node("TouchControls").visible, "Touch controls are visible after the handoff")
 	_check(DayProgression.visible, "The day HUD returns with the investigation")
+
+	var notices = DayProgression.get_node("StoryEvents")
+	notices.set_process(false)
+	notices._process(0.0)
+	_check(notices.active_event == "story_day_1", "Day 1 banner plays after the cutscene")
+	notices._process(notices.DELAY_SECONDS + notices.FADE_IN_SECONDS + notices.NOTICE_SECONDS + notices.FADE_SECONDS + 0.01)
+	notices._process(0.0)
+	_check(notices.active_event.is_empty() and not notices.panel.visible, "Day 1 banner stays hidden after fading out")
+	notices.set_process(true)
 
 	RoomTransition.go_to("res://maps/upstairs_hallway/upstairs_hallway.tscn", "start")
 	await RoomTransition.transition_finished

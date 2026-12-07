@@ -3,6 +3,7 @@ extends RefCounted
 ## Adapted from Jeffery Jean's saved progression prototype by OpenAI Codex.
 
 signal changed
+signal playthrough_reset
 signal day_changed(previous_day: int, new_day: int)
 signal event_triggered(event_id: String, day: int)
 
@@ -101,6 +102,7 @@ func reset() -> void:
     _activities_complete = false
     _transitioning = false
     _event_history.clear()
+    playthrough_reset.emit()
     if previous_day != _current_day:
         day_changed.emit(previous_day, _current_day)
     evaluate_events()
