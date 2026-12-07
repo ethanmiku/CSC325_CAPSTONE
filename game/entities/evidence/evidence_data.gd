@@ -6,6 +6,8 @@ extends Resource
 @export var evidence_name: String = ""
 @export_multiline var description: String = ""
 @export var location: String = ""
+@export_range(1, 3) var available_from_day := 1
+@export var prerequisite_evidence_ids: Array[StringName] = []
 
 
 func is_valid() -> bool:

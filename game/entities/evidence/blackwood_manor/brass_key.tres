@@ -6,4 +6,6 @@
 script = ExtResource("1")
 evidence_id = &"blackwood_brass_key"
 evidence_name = "Brass Key"
+location = "Library Study, table between the red armchairs"
+available_from_day = 3
 description = "An old brass key showing considerable signs of wear. Its design matches the lock of Edmund's study, suggesting that another person may have been able to enter and leave the room without forcing the door."

@@ -4,7 +4,7 @@
 #   godot --headless --path game res://tests/room_walk_test.tscn
 #   godot --headless --path game res://tests/room_walk_test.tscn -- kitchen main_hall
 #
-# With no room names it first checks a cold start (the main scene is the Main Hall and the
+# With no room names it first checks direct entry into the Main Hall (the
 # player starts at the start spawn, and walking straight up climbs the stairs), then tests
 # every room scene in res://maps/. For each door it loads the room at that door's arrival
 # spawn, holds the movement key toward the door, and checks the player lands in the target
@@ -41,6 +41,9 @@ func _ready() -> void:
 	if rooms.has("kitchen") or rooms.size() > 1:
 		await _check_no_drift("kitchen" if rooms.has("kitchen") else rooms[0])
 
+	# Release any door clip still playing before the headless mixer shuts down.
+	GameAudio.end_investigation()
+	await get_tree().create_timer(0.15).timeout
 	print("RESULT passes=%d failures=%d" % [_passes, _failures])
 	get_tree().quit(1 if _failures else 0)
 
@@ -51,7 +54,9 @@ func _all_rooms() -> PackedStringArray:
 			continue
 		# Only room scenes (the door and movement test scenes live under maps/ too)
 		var scene: Node = load(_scene_path(dir)).instantiate()
-		if scene is Room:
+		# Inherited tutorial variants share a production room's doors and art.
+		# Their own tutorial tests cover the variant; walk each authored room once.
+		if scene is Room and str(scene.get_meta("room_key", dir)) == dir:
 			rooms.append(dir)
 		scene.free()
 	return rooms
@@ -60,13 +65,16 @@ func _scene_path(room: String) -> String:
 	return "res://maps/%s/%s.tscn" % [room, room]
 
 func _check_cold_start() -> void:
-	var main: String = ProjectSettings.get_setting("application/run/main_scene")
+	var main := _scene_path("main_hall")
 	get_tree().change_scene_to_file(main)
 	await get_tree().scene_changed
 	await get_tree().physics_frame
 	var scene := get_tree().current_scene
 	var player: Node2D = get_tree().get_first_node_in_group("player")
 	var start := scene.get_node_or_null("SpawnPoints/start")
+	if player == null:
+		_fail("cold start: Main Hall has no player")
+		return
 	if scene.name != "MainHall" or start == null or player.global_position != start.global_position:
 		_fail("cold start: %s in %s, player at %s" % [main, scene.name, player.global_position])
 		return
@@ -188,7 +196,7 @@ func _check_room_art(room: String) -> void:
 	var missing := []
 	for node in entities.get_children():
 		if node.get_node_or_null("Body") is StaticBody2D and node.get_node_or_null("Sprite") == null \
-				and not SPRITELESS.get(room, []).has(str(node.name)):
+				and not SPRITELESS.get(scene.get_meta("room_key", room), []).has(str(node.name)):
 			missing.append(str(node.name))
 	if missing.is_empty():
 		_pass("%s: every furniture collider has a sprite" % room)

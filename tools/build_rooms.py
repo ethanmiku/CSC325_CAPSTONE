@@ -119,6 +119,49 @@ EXTRA_SPAWNS = {
     "main_hall": {"from_upstairs_hallway": (160, 110, "down")},
 }
 
+# Room key -> clue slug -> (interaction point, sprite filename, sprite offset), in pixels.
+CASE_CLUE_PLACEMENTS = {
+    "grand_study": {
+        "broken_pocket_watch": ((214, 138), "clue_001_watch.png", (0, -13)),
+        "bloodstained_letter_opener": ((184, 54), "clue_002_letter_opener.png", (0, -7)),
+    },
+    "attached_bathroom": {"medicine_vial": ((88, 104), "clue_006_medicine_vial.png", (6, -10))},
+    "clara_bedroom": {"torn_fabric": ((23, 196), "clue_008_torn_fabric.png", (0, 0))},
+    "snowy_backyard": {"mysterious_footprints": ((296, 168), "clue_004_footprints.png", (0, 0))},
+    "guest_room_b": {
+        "torn_letter": ((264, 38), "clue_003_torn_letter.png", (0, 0)),
+    },
+    "library_study": {"brass_key": ((56, 193), "clue_005_brass_key.png", (0, -18))},
+    "edmund_bedroom": {"financial_ledger": ((48, 165), "clue_007_ledger.png", (0, -33))},
+}
+
+# Narrow sprites need the sparkle a pixel closer to the center.
+CASE_CLUE_SPARKLE_OFFSETS = {
+    "brass_key": (4, -5),
+    "medicine_vial": (4, -5),
+}
+
+# These sprites y-sort with the player and furniture instead of drawing above them.
+CASE_CLUES_Y_SORTED = {
+    "broken_pocket_watch", "torn_letter", "bloodstained_letter_opener", "torn_fabric", "brass_key",
+}
+
+# Match solid clue footprints to their art and keep the ledger's pickup close to the desk.
+CASE_CLUE_COLLISION_SIZES = {
+    "torn_letter": (12, 14), "bloodstained_letter_opener": (14, 12), "torn_fabric": (14, 14),
+    "brass_key": (10, 10), "financial_ledger": (8, 12),
+}
+# Sort the key with the tabletop while its solid north collider sits in front of it.
+CASE_CLUE_COLLISION_OFFSETS = {"brass_key": (0, -22)}
+
+# The ledger uses one body with shapes at the near and far edges of the desk.
+CASE_CLUE_EXTRA_SHAPES = {"financial_ledger": {"NorthShape": ((8, -42), (8, 12))}}
+CASE_CLUE_ADDITIONAL_POINTS = {"brass_key": {"South": (56, 197)}}
+
+# These clues can be inspected with the player ray without blocking movement.
+CASE_OBSERVATION_SIZES = {"mysterious_footprints": (16, 16)}
+INSPECT_ONLY_LAYER = 2
+
 # Door sprite set by wall: the file name base. The generator looks for <base>_closed.png,
 # <base>_open.png and (optional) <base>_half.png in game/shared_assets/architecture/doors/.
 DEFAULT_DOOR_SPRITES = {"N": "door_n", "S": "door_s", "W": "door_w", "E": "door_e"}
@@ -541,6 +584,12 @@ def build_room(room, root_name, assets, links):
 
     # Everything from here on uses the patched layout
     apply_patches(room, layout, grid)
+    snow_trail = []
+    if room == "snowy_backyard":
+        # Keep the original trail positions and draw the new art over clean snow.
+        snow_trail = [cell for cell, (tile, _) in grid.items() if tile.startswith("prints_")]
+        for cell in snow_trail:
+            grid[cell] = grid[(19, 10)]
     overlay = make_overlay(decor_doors, True)
     by_layer = {"floor": [], "wall": [], "top": [], "over": []}
     for item in layout["decor"]:
@@ -716,6 +765,67 @@ def build_room(room, root_name, assets, links):
         else:
             scene.node(f"Top_{safe_name(item['id'])}", "Sprite2D", "Entities", props={
                 "position": vec(ix, iy), "texture": f'ExtResource("{tex}")', "centered": "false"})
+
+    # ---- physical clues (y-sorted with the player)
+    for slug, ((x, y), sprite, offset) in CASE_CLUE_PLACEMENTS.get(room, {}).items():
+        path = GAME / "entities/evidence/blackwood_manor" / f"{slug}.tres"
+        if not path.is_file():
+            problems.append(f"{room}: evidence resource for {slug} is missing")
+            continue
+        _, art = texture(sprite)
+        if not art:
+            problems.append(f"{room}: evidence sprite {sprite} is missing")
+            continue
+        clue = scene.ext_res("Resource", res_path(path))
+        clue_scene = scene.ext_res("PackedScene", "res://entities/evidence/case_clue.tscn")
+        observation_size = CASE_OBSERVATION_SIZES.get(slug)
+        collision_size = observation_size or CASE_CLUE_COLLISION_SIZES.get(slug)
+        collision_offset = CASE_CLUE_COLLISION_OFFSETS.get(slug, (0, 0))
+        extra_shapes = CASE_CLUE_EXTRA_SHAPES.get(slug, {})
+        additional_points = CASE_CLUE_ADDITIONAL_POINTS.get(slug, {})
+        inspect_only = observation_size or extra_shapes
+        props = {"position": vec(x, y), "evidence": f'ExtResource("{clue}")'}
+        sparkle_offset = CASE_CLUE_SPARKLE_OFFSETS.get(slug)
+        if sparkle_offset is not None:
+            props["sparkle_offset"] = vec(*sparkle_offset)
+        if collision_size:
+            shape = scene.rect_shape(*collision_size)
+            props["collision_shape"] = f'SubResource("{shape}")'
+        if collision_offset != (0, 0):
+            props["collision_offset"] = vec(*collision_offset)
+        if inspect_only:
+            props["collision_layer"] = str(INSPECT_ONLY_LAYER)
+        if observation_size:
+            props["scenery_path"] = 'NodePath("../../Rugs/FootprintTrail")'
+        scene.node(f"Clue_{slug}", None, "Entities", instance=clue_scene, props=props)
+        for name, (shape_offset, dimensions) in extra_shapes.items():
+            shape = scene.rect_shape(*dimensions)
+            scene.node(name, "CollisionShape2D", f"Entities/Clue_{slug}", props={
+                "position": vec(*shape_offset), "shape": f'SubResource("{shape}")',
+            })
+        for side, point in additional_points.items():
+            scene.node(f"Clue_{slug}_{side}", None, "Entities", instance=clue_scene, props={
+                "position": vec(*point), "evidence": f'ExtResource("{clue}")',
+                "collision_layer": str(INSPECT_ONLY_LAYER), "show_sparkle": "false",
+            })
+        if observation_size:
+            scene.node("FootprintTrail", "Node2D", "Rugs", props={"visible": "false"})
+            for tile_x, tile_y in snow_trail:
+                scene.node(f"Track_{tile_x}_{tile_y}", "Sprite2D", "Rugs/FootprintTrail", props={
+                    "position": vec(tile_x * TILE + TILE / 2, tile_y * TILE + TILE / 2),
+                    "scale": "Vector2(0.5, 0.5)", "texture": f'ExtResource("{art}")',
+                })
+        else:
+            art_props = {} if slug in CASE_CLUES_Y_SORTED else {"z_index": "1"}
+            art_props.update({
+                "position": vec(*offset),
+                "scale": "Vector2(0.5, 0.5)", "texture": f'ExtResource("{art}")',
+            })
+            scene.node("ClueArt", "Sprite2D", f"Entities/Clue_{slug}", props=art_props)
+            if not inspect_only:
+                width, height = collision_size or (8, 8)
+                dx, dy = collision_offset
+                blockers.append((x + dx - width / 2, y + dy - height / 2, width, height))
 
     # ---- player
     spawns = room_spawns(room, layout, links)

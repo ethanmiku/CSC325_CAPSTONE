@@ -8,10 +8,19 @@ var _discovered: Dictionary[StringName, EvidenceData] = {}
 
 
 func discover(evidence: EvidenceData) -> bool:
-	if evidence == null or not evidence.is_valid() or is_discovered(evidence.evidence_id):
+	if evidence == null or not evidence.is_valid() or not is_available(evidence) or is_discovered(evidence.evidence_id):
 		return false
 	_discovered[evidence.evidence_id] = evidence
 	evidence_discovered.emit(evidence)
+	return true
+
+
+func is_available(evidence: EvidenceData) -> bool:
+	if evidence.available_from_day > CaseProgression.current_day():
+		return false
+	for prerequisite_id in evidence.prerequisite_evidence_ids:
+		if not is_discovered(prerequisite_id):
+			return false
 	return true
 
 

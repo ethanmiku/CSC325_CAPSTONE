@@ -1,11 +1,22 @@
 extends CanvasLayer
-## Persistent readout updated by the gameplay system that owns the day.
+## Persistent gameplay UI and the single shared progression state.
+const ProgressionState = preload("res://progression/day_progression_state.gd")
+var state := ProgressionState.new()
 var day_label: Label
+var status_label: Label
 var _displayed_day := 1
+var requirements: Node
+const ALERT_SECONDS := 4.0
+const ALERT_FADE_SECONDS := 0.4
+var alert_panel: PanelContainer
+var _alert_remaining := 0.0
 
 
 func _ready() -> void:
     layer = 15
+    hide()
+    get_tree().scene_changed.connect(_update_visibility)
+    _update_visibility.call_deferred()
     var serif := SystemFont.new()
     serif.font_names = PackedStringArray(["Baskerville Old Face", "Georgia", "Noto Serif", "serif"])
     var column := VBoxContainer.new()
@@ -32,19 +43,40 @@ func _ready() -> void:
     column.add_child(rule)
     rule.draw.connect(_draw_rule.bind(rule))
 
-    set_displayed_day(_displayed_day)
-
-
-func get_displayed_day() -> int:
-    return _displayed_day
-
-
-func set_displayed_day(day: int) -> void:
-    if day < 1:
-        return
-    _displayed_day = day
-    if is_instance_valid(day_label):
-        day_label.text = "Day %d" % day
+    status_label = Label.new()
+    status_label.name = "StatusLabel"
+    status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+    style_caption(status_label, serif, 18)
+    alert_panel = PanelContainer.new()
+    alert_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var alert_style := StyleBoxFlat.new()
+    alert_style.bg_color = Color("#302020ee")
+    alert_style.border_color = Color("#d5af69")
+    alert_style.set_border_width_all(1)
+    alert_style.set_corner_radius_all(3)
+    alert_style.content_margin_left = 10
+    alert_style.content_margin_right = 10
+    alert_style.content_margin_top = 8
+    alert_style.content_margin_bottom = 8
+    alert_panel.add_theme_stylebox_override("panel", alert_style)
+    column.add_child(alert_panel)
+    alert_panel.add_child(status_label)
+    alert_panel.hide()
+    state.changed.connect(_refresh)
+    _refresh()
+    requirements = preload("res://progression/daily_requirements.gd").new()
+    requirements.name = "DailyRequirements"
+    add_child(requirements)
+    var bed_sleep := preload("res://progression/bed_sleep.gd").new()
+    bed_sleep.name = "BedSleep"
+    add_child(bed_sleep)
+    var story_events := preload("res://progression/story_events.gd").new()
+    story_events.name = "StoryEvents"
+    add_child(story_events)
+    
+func _update_visibility() -> void:
+    visible = get_tree().current_scene is Room
 
 
 func style_caption(label: Label, font: Font, point_size: int) -> void:
@@ -63,3 +95,35 @@ func _draw_rule(rule: Control) -> void:
     rule.draw_colored_polygon(PackedVector2Array([
         Vector2(80, 4), Vector2(84, 0), Vector2(88, 4), Vector2(84, 8)
     ]), brass)
+
+
+func set_displayed_day(day: int) -> void:
+    # Preserve the shared HUD API; this changes presentation, not progression state.
+    if day < 1:
+        return
+    _displayed_day = day
+    if is_instance_valid(day_label):
+        day_label.text = "Day %d" % day
+
+
+func _refresh() -> void:
+    set_displayed_day(state.current_day)
+
+
+func show_alert(message: String) -> void:
+    status_label.text = message
+    status_label.show()
+    alert_panel.modulate.a = 1.0
+    alert_panel.show()
+    _alert_remaining = ALERT_SECONDS + ALERT_FADE_SECONDS
+
+
+func _process(delta: float) -> void:
+    if not alert_panel.visible:
+        return
+    _alert_remaining = maxf(0.0, _alert_remaining - delta)
+    alert_panel.modulate.a = smoothstep(0.0, 1.0, minf(1.0, _alert_remaining / ALERT_FADE_SECONDS))
+    if is_zero_approx(_alert_remaining):
+        alert_panel.hide()
+        status_label.hide()
+        status_label.text = ""

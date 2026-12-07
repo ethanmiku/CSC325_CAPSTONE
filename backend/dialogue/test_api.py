@@ -6,18 +6,33 @@ from uuid import uuid4
 
 import anthropic
 import httpx2
+from bson import ObjectId
+from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.urls import reverse
 from django.views.debug import ExceptionReporter
 from rest_framework.test import APIClient
 
-from .services import AIInvalidResponse, AITimeout, AIUnavailable, generate_reply
+from accounts.api_keys import encrypt
+from accounts.models import AnthropicKey, GameToken
+
+from .services import (
+    AIInvalidResponse, AIKeyRejected, AIRateLimited, AITimeout, AIUnavailable, generate_reply,
+)
 from .test_profiles import mock_profile_lookup
 
 
 class DialogueEndpointTests(SimpleTestCase):
     def setUp(self):
+        cache.clear()
         self.client = APIClient(enforce_csrf_checks=True)
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + 'p' * 43)
+        self.player = User(id=ObjectId(), username='detective')
+        self.tokens = self.enterContext(patch.object(GameToken.objects, 'filter'))
+        self.tokens.return_value.first.return_value = GameToken(user=self.player)
+        self.keys = self.enterContext(patch.object(AnthropicKey.objects, 'filter'))
+        self.keys.return_value.first.return_value = AnthropicKey(encrypted_key=encrypt('player-key'))
         self.url = reverse('dialogue:message')
         self.session_id = uuid4()
         self.data = {
@@ -27,16 +42,65 @@ class DialogueEndpointTests(SimpleTestCase):
         self.save_exchange = self.enterContext(patch('dialogue.views.save_exchange'))
 
     @patch('dialogue.views.generate_reply', return_value='Good evening.')
-    def test_valid_request_returns_reply_without_login_or_csrf(self, generate):
+    def test_bearer_request_returns_reply_without_browser_session_or_csrf(self, generate):
         response = self.client.post(self.url, self.data, format='json')
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {'npc_id': 'butler', 'reply': 'Good evening.'})
-        self.load_history.assert_called_once_with(game_session_id=self.session_id, npc_id='butler')
-        generate.assert_called_once_with('butler', 'Hello', [])
+        self.keys.assert_called_once_with(user_id=self.player.pk)
+        self.load_history.assert_called_once_with(
+            user_id=self.player.pk, game_session_id=self.session_id, npc_id='butler',
+        )
+        generate.assert_called_once_with('butler', 'Hello', [], api_key='player-key')
         self.save_exchange.assert_called_once_with(
-            game_session_id=self.session_id, npc_id='butler',
+            user_id=self.player.pk, game_session_id=self.session_id, npc_id='butler',
             player_message='Hello', npc_reply='Good evening.',
         )
+
+    @patch('dialogue.views.generate_reply')
+    def test_requires_a_valid_game_token_before_retrieving_key_or_history(self, generate):
+        response = APIClient().post(self.url, self.data, format='json')
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response['WWW-Authenticate'], 'Bearer')
+        self.assertEqual(response.json()['error']['code'], 'game_auth_required')
+        self.tokens.return_value.first.return_value = None
+        response = self.client.post(self.url, self.data, format='json')
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()['error']['code'], 'game_token_invalid')
+        self.keys.assert_not_called()
+        self.load_history.assert_not_called()
+        generate.assert_not_called()
+
+    @override_settings(ANTHROPIC_API_KEY='server-key')
+    @patch('dialogue.views.generate_reply')
+    def test_missing_and_unreadable_keys_do_not_fall_back_to_server_key(self, generate):
+        for key, code in (
+            (None, 'api_key_missing'),
+            (AnthropicKey(encrypted_key='invalid-ciphertext'), 'api_key_unreadable'),
+        ):
+            with self.subTest(code=code):
+                self.keys.return_value.first.return_value = key
+                response = self.client.post(self.url, self.data, format='json')
+                self.assertEqual(response.status_code, 409)
+                self.assertEqual(response.json()['error']['code'], code)
+
+        self.load_history.assert_not_called()
+        self.save_exchange.assert_not_called()
+        generate.assert_not_called()
+
+    @patch('dialogue.views.generate_reply', return_value='Good evening.')
+    def test_rate_limit_is_per_account_across_tokens(self, generate):
+        for _ in range(20):
+            self.assertEqual(self.client.post(self.url, self.data, format='json').status_code, 200)
+        self.client.credentials(HTTP_AUTHORIZATION='Bearer ' + 'q' * 43)
+        response = self.client.post(self.url, self.data, format='json')
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.json()['error']['code'], 'dialogue_rate_limited')
+        self.assertIn('Retry-After', response)
+        self.assertEqual(generate.call_count, 20)
+
+        other_player = User(id=ObjectId(), username='other')
+        self.tokens.return_value.first.return_value = GameToken(user=other_player)
+        self.assertEqual(self.client.post(self.url, self.data, format='json').status_code, 200)
 
     @patch('dialogue.views.generate_reply')
     def test_invalid_requests_never_generate(self, generate):
@@ -70,12 +134,20 @@ class DialogueEndpointTests(SimpleTestCase):
         self.load_history.assert_not_called()
         self.save_exchange.assert_not_called()
 
+    def test_rejects_client_supplied_account(self):
+        response = self.client.post(self.url, {**self.data, 'user_id': str(ObjectId())}, format='json')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('user_id', response.json()['error']['details'])
+        self.keys.assert_not_called()
+
     @patch('dialogue.views.generate_reply')
     def test_provider_errors_use_contract_envelope(self, generate):
         for error, status, code in (
             (AIUnavailable(), 503, 'ai_unavailable'),
             (AITimeout(), 504, 'ai_timeout'),
             (AIInvalidResponse(), 502, 'ai_invalid_response'),
+            (AIKeyRejected(), 409, 'api_key_rejected'),
+            (AIRateLimited(), 429, 'ai_rate_limited'),
         ):
             with self.subTest(code=code):
                 generate.side_effect = error
@@ -112,7 +184,7 @@ class DialogueEndpointTests(SimpleTestCase):
 REPORT_SECRET = 'sk-ant-dialogue-report-secret'
 
 
-@override_settings(ANTHROPIC_API_KEY='test-key', ANTHROPIC_MODEL='test-model')
+@override_settings(ANTHROPIC_API_KEY='server-key', ANTHROPIC_MODEL='test-model')
 class ClaudeServiceTests(SimpleTestCase):
     def setUp(self):
         self.enterContext(mock_profile_lookup())
@@ -122,14 +194,13 @@ class ClaudeServiceTests(SimpleTestCase):
 
         def report():
             try:
-                generate_reply('butler', 'Where were you?', [])
+                generate_reply('butler', 'Where were you?', [], api_key=REPORT_SECRET)
             except RuntimeError:
                 reporter = ExceptionReporter(request, *sys.exc_info())
                 return reporter.get_traceback_html() + reporter.get_traceback_text()
             raise AssertionError('generate_reply did not raise')
 
-        with override_settings(ANTHROPIC_API_KEY=REPORT_SECRET), \
-                patch('dialogue.services.build_npc_prompt', side_effect=RuntimeError('prompt failed')):
+        with patch('dialogue.services.build_npc_prompt', side_effect=RuntimeError('prompt failed')):
             # With DEBUG on, Django shows everything: the key is in the report.
             with override_settings(DEBUG=True):
                 self.assertIn(REPORT_SECRET, report())
@@ -158,7 +229,7 @@ class ClaudeServiceTests(SimpleTestCase):
         transport = httpx2.MockTransport(respond)
         with patch('dialogue.services.anthropic.Anthropic', side_effect=lambda **kwargs:
                    real_constructor(http_client=httpx2.Client(transport=transport), **kwargs)):
-            reply = generate_reply('butler', 'Where were you?', [])
+            reply = generate_reply('butler', 'Where were you?', [], api_key='test-key')
 
         self.assertEqual(reply, 'Good evening.')
         self.assertEqual(len(captured), 1)
@@ -176,6 +247,7 @@ class ClaudeServiceTests(SimpleTestCase):
             'Facts you know:\n'
             '- Your account is that you were preparing dinner in the kitchen.\n'
             '- You heard a loud noise.\n'
+            '- You do not know where the noise came from.\n'
             '- You say you witnessed nothing.\n\n'
             'Speak in character in first person, using a few short sentences. '
             'Use only the supplied facts when discussing the case. '
@@ -197,7 +269,7 @@ class ClaudeServiceTests(SimpleTestCase):
         ])
         history = [{'role': 'user', 'content': 'Your name?'},
                    {'role': 'assistant', 'content': 'Arthur.'}]
-        reply = generate_reply('butler', 'Where were you?', history)
+        reply = generate_reply('butler', 'Where were you?', history, api_key='test-key')
 
         self.assertEqual(reply, 'Good evening.')
         constructor.assert_called_once_with(api_key='test-key', timeout=30.0, max_retries=0)
@@ -216,9 +288,9 @@ class ClaudeServiceTests(SimpleTestCase):
         for key, model in (('', 'test-model'), ('test-key', ''),
                            ('replace-with-your-api-key', 'test-model')):
             with self.subTest(key_present=bool(key), model_present=bool(model)):
-                with override_settings(ANTHROPIC_API_KEY=key, ANTHROPIC_MODEL=model):
+                with override_settings(ANTHROPIC_MODEL=model):
                     with self.assertRaises(AIUnavailable):
-                        generate_reply('butler', 'Hello', [])
+                        generate_reply('butler', 'Hello', [], api_key=key)
         constructor.assert_not_called()
 
     @patch('dialogue.services.anthropic.Anthropic')
@@ -230,7 +302,7 @@ class ClaudeServiceTests(SimpleTestCase):
             with self.subTest(content_blocks=len(content)):
                 client.messages.create.return_value = SimpleNamespace(content=content)
                 with self.assertRaises(AIInvalidResponse):
-                    generate_reply('butler', 'Hello', [])
+                    generate_reply('butler', 'Hello', [], api_key='test-key')
 
     @patch('dialogue.services.anthropic.Anthropic')
     def test_sdk_errors_are_translated(self, constructor):
@@ -238,10 +310,14 @@ class ClaudeServiceTests(SimpleTestCase):
         for sdk_error, expected in (
             (anthropic.APITimeoutError(request=MagicMock()), AITimeout),
             (anthropic.APIConnectionError(request=MagicMock()), AIUnavailable),
-            (anthropic.APIStatusError('private', response=MagicMock(status_code=429), body=None),
-             AIUnavailable),
+            (anthropic.AuthenticationError('private', response=MagicMock(status_code=401), body=None),
+             AIKeyRejected),
+            (anthropic.PermissionDeniedError('private', response=MagicMock(status_code=403), body=None),
+             AIKeyRejected),
+            (anthropic.RateLimitError('private', response=MagicMock(status_code=429), body=None),
+             AIRateLimited),
         ):
             with self.subTest(error=type(sdk_error).__name__):
                 client.messages.create.side_effect = sdk_error
                 with self.assertRaises(expected):
-                    generate_reply('butler', 'Hello', [])
+                    generate_reply('butler', 'Hello', [], api_key='test-key')

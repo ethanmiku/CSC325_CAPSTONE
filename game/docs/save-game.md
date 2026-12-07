@@ -10,17 +10,18 @@ Saving requires an active account and a supported investigation room after the o
 
 ## Local format and restore
 
-The slot is version 1 JSON at `user://saves/<SHA-256 of stable account ID>.json`. It contains the account fingerprint, displayed day, room ID, evidence IDs in discovery order, Claude dialogue playthrough UUID, and the investigation checkpoint. The save service writes and verifies a staging file before replacing the slot. The previous file remains readable if replacement is interrupted. A successful write leaves one save per account. Use one running game instance per account on a device because simultaneous saves share the same staging file.
+The slot is version 1 JSON at `user://saves/<SHA-256 of stable account ID>.json`. It contains the account fingerprint, authoritative investigation day, room ID, evidence IDs in discovery order, Claude dialogue playthrough UUID, and the investigation checkpoint. The save service writes and verifies a staging file before replacing the slot. The previous file remains readable if replacement is interrupted. A successful write leaves one save per account. Use one running game instance per account on a device because simultaneous saves share the same staging file.
 
-Continue validates the version, account, day, evidence IDs, playthrough UUID, checkpoint, and room with its authored default spawn. It restores state before the room enters the scene tree, so the journal starts with the saved clues and the player appears at the room's default marker. The save service lists the supported rooms and authored evidence resources. Update those lists when adding saveable rooms or clues and preserve existing IDs for save compatibility.
+Continue validates the slot against the authored clue catalog, including the saved day and prerequisite order. It verifies the complete clue sequence before entering the saved room at its default spawn. Once the room is ready, it restores the dialogue UUID and starts investigation audio. A compatible live case has the saved day and an evidence sequence that is a prefix of the saved one.
 
-The current story checkpoint represents completion of the tutorial and introduction. The day field follows the existing day readout. Later day-transition logic should update that readout and can extend the format when it has additional state to restore. The restored UUID reconnects to the existing dialogue history, which can include messages sent after the manual save.
+The version 1 slot does not contain story event history. A different day or an incompatible live case returns an explicit error. New Game can start a fresh Day 1 case and rotate its dialogue UUID while retaining the manual slot. Resetting a running case is unavailable pending a progression reset contract.
 
-## Integration
+## Remaining integration for Sean
 
-- **Sean.** After authenticating, call `SaveGame.set_account_id(stable_id)` with a stable, immutable, unique account ID from the signed-in account. Use the same ID across logins, including after a display name or email change. When ending the session, call `SaveGame.set_account_id("")` and leave the current room for the sign-in flow. The next account enters gameplay through New Game or Continue so the previous account's live investigation is reset or replaced. The Settings scene exposes `%LogOutButton` as the disabled button shell.
-- **John.** After identity is set, use `SaveGame.has_save()` to enable Continue. Call `SaveGame.load_saved_game()` from the unpaused menu and show the returned message if it is nonempty. On success the service schedules the room change. For New Game, call `SaveGame.reset_for_new_game()` and enter the tutorial on `OK`. This resets live progress and starts a fresh dialogue UUID while keeping the previous slot available until an explicit save. The existing opening cutscene calls `SaveGame.begin_investigation()` as it sends the player into Main Hall.
-- **Jeffrey.** Call `DayProgression.set_displayed_day(day)` when a day transition completes. Continue restores that value before the destination room enters the tree. When day progression gains state beyond the day number, coordinate how it is restored before the room initializes and how saving stays blocked during any new transition or cutscene.
+- **Account lifecycle.** Coordinate with Angel to expose a stable, server-verified account ID that survives reconnects and credential rotation. Call `SaveGame.set_account_id(stable_id)` once the identity is verified. Clear it with `SaveGame.set_account_id("")` on logout, expiration, or account switch, and return to an account-gated screen before opening another investigation. Keep the bearer token in the authenticated dialogue flow and out of the save slot.
+- **Progression restore and reset.** Coordinate with Jeffrey on public operations to restore the authoritative day and story-event history before applying saved evidence, defer milestone dispatch during restore, and recompute requirements once all clues are verified. Define how version 1 slots load without event history. New Game must reset day, requirements, event history, active and queued notices, the HUD alert, and evidence, then queue the fresh Day 1 events once. Until this is wired, Continue returns an error when the authoritative day differs and New Game rejects an active-case reset.
+- **Title-screen handoff.** Coordinate with John on the production menu. Gate Continue on the verified account and slot, await `SaveGame.load_saved_game()`, and show its error if one is returned. Enter the tutorial only after `SaveGame.reset_for_new_game()` succeeds. Keep the opening-cutscene handoff to Main Hall and the successful Continue audio start intact.
+- **Acceptance checks.** Cold-start Day 2 and Day 3 slots, confirm the saved day and ordered clues, then check the next sleep or milestone. Start a new case from Day 3 and verify no old notices, clues, or dialogue UUID carry over. Reconnect the same account and confirm its slot is still visible. Switch accounts and verify slots and live case state stay isolated.
 
 ## Test in Godot 4.7.2
 
@@ -37,7 +38,7 @@ To try the Settings UI in a game window, run the same test scene in manual mode:
 godot --path game res://tests/save_game_test.tscn -- --manual
 ```
 
-1. The harness starts in Main Hall on Day 2 with two journal clues and a temporary account.
+1. The harness starts in Main Hall on Day 1 with two journal clues and a temporary account.
 2. Open Settings, scroll to **Save Game**, and choose **No**. Open the prompt again and choose **Yes**. Check for **Game saved.** and the disabled **Log Out** shell.
-3. Close Settings, walk upstairs, then press **F8**. The harness calls the same Continue interface and returns you to Main Hall's default spawn with Day 2 and both clues.
+3. Close Settings, walk upstairs, then press **F8**. The harness calls the same Continue interface and returns you to Main Hall's default spawn with Day 1 and both clues.
 4. Close the game window to end the session and clean up the test slot.

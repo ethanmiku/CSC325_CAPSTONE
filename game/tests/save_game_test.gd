@@ -4,7 +4,14 @@ const HALL := "res://maps/main_hall/main_hall.tscn"
 const UPSTAIRS := "res://maps/upstairs_hallway/upstairs_hallway.tscn"
 const INTRO := "res://maps/story_intro/story_intro.tscn"
 const DIALOGUE := preload("res://ui/dialogue_box/dialogue_box.tscn")
+const TITLE := "res://ui/main_screen/main_screen_preview.tscn"
+const WATCH := preload("res://entities/evidence/blackwood_manor/broken_pocket_watch.tres")
+const OPENER := preload("res://entities/evidence/blackwood_manor/bloodstained_letter_opener.tres")
+const VIAL := preload("res://entities/evidence/blackwood_manor/medicine_vial.tres")
+const FABRIC := preload("res://entities/evidence/blackwood_manor/torn_fabric.tres")
+const FOOTPRINTS := preload("res://entities/evidence/blackwood_manor/mysterious_footprints.tres")
 const LETTER := preload("res://entities/evidence/blackwood_manor/torn_letter.tres")
+const LEDGER := preload("res://entities/evidence/blackwood_manor/financial_ledger.tres")
 const KEY := preload("res://entities/evidence/blackwood_manor/brass_key.tres")
 
 var _failures := 0
@@ -19,6 +26,9 @@ func _ready() -> void:
 	SaveGame.set_account_id(account)
 	var path := "user://saves/" + account.sha256_text() + ".json"
 	await _enter(HALL)
+	var original_uuid := ClaudeDialogue.get_playthrough_id()
+	_check(SaveGame.reset_for_new_game() == OK and CaseProgression.current_day() == 1
+		and ClaudeDialogue.get_playthrough_id() != original_uuid, "Fresh New Game starts a new UUID")
 	if "--manual" in OS.get_cmdline_user_args():
 		_manual_path = path
 		SaveGame.begin_investigation()
@@ -63,7 +73,6 @@ func _ready() -> void:
 	RoomTransition.go_to(UPSTAIRS, "from_main_hall")
 	_check(not SaveGame.save_current_game().is_empty(), "Room transition blocks saving")
 	await RoomTransition.transition_finished
-	DayProgression.set_displayed_day(3)
 	_check(SaveGame.save_current_game().is_empty(), "A second save replaces the account slot")
 	var saved := FileAccess.get_file_as_string(path)
 	if saved.is_empty():
@@ -71,11 +80,10 @@ func _ready() -> void:
 		get_tree().quit(1)
 		return
 	var snapshot: Dictionary = JSON.parse_string(saved)
-	_check(snapshot.day == 3 and snapshot.room == "upstairs_hallway", "Slot records current day and room")
-	_check(snapshot.evidence_ids == [String(LETTER.evidence_id), String(KEY.evidence_id)], "Slot records evidence IDs in order")
+	_check(snapshot.day == 1 and snapshot.room == "upstairs_hallway", "Slot records current day and room")
+	_check(snapshot.evidence_ids == [String(WATCH.evidence_id), String(OPENER.evidence_id)], "Slot records evidence IDs in order")
 
 	DirAccess.make_dir_absolute(path + ".tmp")
-	DayProgression.set_displayed_day(4)
 	overlay = get_tree().current_scene.get_node("SettingsOverlay")
 	toggle = overlay.get_node("SettingsButton")
 	menu = overlay.get_node("SettingsMenu")
@@ -100,7 +108,7 @@ func _ready() -> void:
 	_write(path, saved)
 
 	SaveGame.set_account_id(account + "-other")
-	_check(not SaveGame.has_save() and not SaveGame.load_saved_game().is_empty(), "Other account cannot see or load the slot")
+	_check(not SaveGame.has_save() and not (await SaveGame.load_saved_game()).is_empty(), "Other account cannot see or load the slot")
 	SaveGame.begin_investigation()
 	_check(SaveGame.save_current_game().is_empty() and SaveGame.has_save()
 		and FileAccess.get_file_as_string(path) == saved, "Other account writes a separate slot")
@@ -108,46 +116,107 @@ func _ready() -> void:
 	SaveGame.set_account_id("")
 	_check(not SaveGame.has_save() and not SaveGame.save_current_game().is_empty(), "Signed-out client cannot access slots")
 	SaveGame.set_account_id(account)
-	_check(SaveGame.reset_for_new_game() == OK and DayProgression.get_displayed_day() == 1
-		and EvidenceState.discovered_count() == 0 and ClaudeDialogue.get_playthrough_id() != uuid
-		and SaveGame.has_save(), "New Game resets live state and keeps the manual slot")
+	_check(SaveGame.reset_for_new_game() == ERR_UNAVAILABLE and CaseProgression.current_day() == 1
+		and EvidenceState.get_discovered() == [WATCH, OPENER] and ClaudeDialogue.get_playthrough_id() == uuid
+		and SaveGame.has_save(), "New Game declines a reset it cannot complete and preserves the slot")
 
 	for change in [
 		{"version": 999}, {"account": "other"}, {"room": "../story_intro"},
-		{"day": 2.5}, {"checkpoint": "tutorial"}, {"playthrough_id": "bad-id"},
-		{"evidence_ids": ["unknown"]}, {"evidence_ids": [String(KEY.evidence_id), String(KEY.evidence_id)]},
+		{"day": 2.5}, {"day": 4}, {"checkpoint": "tutorial"}, {"playthrough_id": "bad-id"},
+		{"evidence_ids": ["unknown"]}, {"evidence_ids": [String(WATCH.evidence_id), String(LETTER.evidence_id)]}, {"evidence_ids": [String(KEY.evidence_id), String(KEY.evidence_id)]},
 	]:
 		var invalid := snapshot.duplicate()
 		invalid.merge(change, true)
 		_write(path, JSON.stringify(invalid))
-		_check(not SaveGame.has_save() and not SaveGame.load_saved_game().is_empty(), "Rejects invalid %s" % change.keys()[0])
+		_check(not SaveGame.has_save() and not (await SaveGame.load_saved_game()).is_empty(), "Rejects invalid %s" % change.keys()[0])
 	_write(path, "{broken")
-	_check(not SaveGame.load_saved_game().is_empty() and DayProgression.get_displayed_day() == 1
-		and EvidenceState.discovered_count() == 0 and ClaudeDialogue.get_playthrough_id() != uuid
+	_check(not (await SaveGame.load_saved_game()).is_empty() and CaseProgression.current_day() == 1
+		and EvidenceState.get_discovered() == [WATCH, OPENER] and ClaudeDialogue.get_playthrough_id() == uuid
 		and get_tree().current_scene.scene_file_path == UPSTAIRS, "Corrupt JSON leaves live state and room intact")
 
 	_write(path, saved)
-	await _enter(HALL)
-	var load_error := SaveGame.load_saved_game()
-	_check(load_error.is_empty(), "Continue accepts the valid slot")
+	await _enter(TITLE)
+	var music: AudioStreamPlayer = GameAudio.get_node("InvestigationMusic")
+	var footsteps: AudioStreamPlayer = GameAudio.get_node("Footstep")
+	_check(not music.playing, "Continue begins with investigation audio off")
+	ClaudeDialogue.start_new_playthrough()
+	EvidenceState.reset()
+	# Force a mid-restore disruption after preflight accepts the valid slot.
+	EvidenceState.evidence_discovered.connect(
+		func(_clue: EvidenceData) -> void: EvidenceState.reset(), CONNECT_ONE_SHOT
+	)
+	var before_failed_load := ClaudeDialogue.get_playthrough_id()
+	_check(not (await SaveGame.load_saved_game()).is_empty()
+		and EvidenceState.discovered_count() == 0 and not music.playing
+		and get_tree().current_scene.scene_file_path == TITLE
+		and ClaudeDialogue.get_playthrough_id() == before_failed_load,
+		"Continue rejects a partial application without opening the room or starting audio")
+	var load_error := await SaveGame.load_saved_game()
+	_check(load_error.is_empty(), "Continue accepts the valid Day 1 slot")
 	if load_error.is_empty():
-		await get_tree().scene_changed
 		var restored: Room = get_tree().current_scene
 		var marker: Marker2D = restored.get_node("SpawnPoints/start")
 		var player: Node2D = get_tree().get_first_node_in_group("player")
 		_check(restored.scene_file_path == UPSTAIRS and player.global_position.is_equal_approx(marker.global_position),
 			"Continue enters the saved room at its default marker")
-		_check(DayProgression.get_displayed_day() == 3 and EvidenceState.get_discovered() == [LETTER, KEY]
+		_check(CaseProgression.current_day() == 1 and EvidenceState.get_discovered() == [WATCH, OPENER]
 			and ClaudeDialogue.get_playthrough_id() == uuid and SaveGame.save_block_reason().is_empty(),
-			"Continue restores day, evidence order, UUID, and investigation checkpoint")
+			"Continue restores all clues in order, UUID, and investigation checkpoint")
+		GameAudio.update_footsteps(GameAudio.STEP_DISTANCE)
+		_check(footsteps.playing, "Continue enables gameplay footsteps")
+
+	await _enter(TITLE)
+	var later := snapshot.duplicate()
+	var day_two_ids: Array[String] = []
+	for clue in [WATCH, OPENER, VIAL, FABRIC, FOOTPRINTS, LETTER]:
+		day_two_ids.append(String(clue.evidence_id))
+	later.day = 2
+	later.room = "main_hall"
+	later.evidence_ids = day_two_ids
+	_write(path, JSON.stringify(later))
+	_check(SaveGame.has_save() and not (await SaveGame.load_saved_game()).is_empty()
+		and CaseProgression.current_day() == 1 and EvidenceState.get_discovered() == [WATCH, OPENER]
+		and not music.playing, "Cold Day 2 Continue fails without applying partial state or starting audio")
+	EvidenceState.discover(VIAL)
+	_check(DayProgression.state.end_day(1), "Day 1 advances through the authoritative state")
+	_check((await SaveGame.load_saved_game()).is_empty() and CaseProgression.current_day() == 2
+		and EvidenceState.get_discovered() == [WATCH, OPENER, VIAL, FABRIC, FOOTPRINTS, LETTER],
+		"Day 2 Continue restores all six clues when the authoritative day is already correct")
+	var fireplace := get_tree().current_scene.get_node_or_null("FireplaceAmbience") as AudioStreamPlayer2D
+	_check(fireplace != null and fireplace.playing, "Continue starts the saved room's fireplace ambience")
+
+	await _enter(TITLE)
+	later.day = 3
+	later.evidence_ids = day_two_ids + [String(LEDGER.evidence_id)]
+	_write(path, JSON.stringify(later))
+	_check(not SaveGame.has_save() and not (await SaveGame.load_saved_game()).is_empty()
+		and EvidenceState.discovered_count() == 6 and not music.playing,
+		"A slot with a missing prerequisite is rejected before any state or audio changes")
+	later.evidence_ids = day_two_ids + [String(KEY.evidence_id), String(LEDGER.evidence_id)]
+	_write(path, JSON.stringify(later))
+	_check(SaveGame.has_save() and not (await SaveGame.load_saved_game()).is_empty()
+		and CaseProgression.current_day() == 2 and not music.playing,
+		"Day 3 Continue rejects an authoritative day mismatch")
+	await get_tree().process_frame
+	_check(DayProgression.state.end_day(2), "Day 2 advances through the authoritative state")
+	_check((await SaveGame.load_saved_game()).is_empty() and CaseProgression.current_day() == 3
+		and EvidenceState.get_discovered() == [WATCH, OPENER, VIAL, FABRIC, FOOTPRINTS, LETTER, KEY, LEDGER],
+		"Day 3 Continue restores the ordered prerequisites and ledger")
+	var history := DayProgression.state.event_history()
+	_check(SaveGame.reset_for_new_game() == ERR_UNAVAILABLE and CaseProgression.current_day() == 3
+		and DayProgression.state.event_history() == history and EvidenceState.discovered_count() == 8
+		and ClaudeDialogue.get_playthrough_id() == uuid,
+		"Unavailable New Game reset leaves authoritative state and story history intact")
+	GameAudio.end_investigation()
 	DirAccess.remove_absolute(path)
+	await get_tree().create_timer(0.15).timeout
 	get_tree().quit(1 if _failures else 0)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not _manual_path.is_empty() and event is InputEventKey \
 			and event.pressed and not event.echo and event.keycode == KEY_F8:
-		var error := SaveGame.load_saved_game()
+		var error := await SaveGame.load_saved_game()
 		print("Game loaded." if error.is_empty() else error)
 		get_viewport().set_input_as_handled()
 
@@ -158,9 +227,8 @@ func _exit_tree() -> void:
 
 
 func _seed_progress() -> void:
-	DayProgression.set_displayed_day(2)
-	EvidenceState.discover(LETTER)
-	EvidenceState.discover(KEY)
+	EvidenceState.discover(WATCH)
+	EvidenceState.discover(OPENER)
 
 
 func _enter(path: String) -> void:

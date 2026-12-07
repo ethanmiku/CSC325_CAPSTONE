@@ -111,6 +111,7 @@ MONGODB_URI=your-complete-atlas-connection-string
 MONGODB_DATABASE=murder_mystery_dev
 ANTHROPIC_API_KEY=replace-with-your-api-key
 ANTHROPIC_MODEL=replace-with-selected-model-id
+API_KEY_ENCRYPTION_KEY=
 ```
 
 Generate your own Django secret key:
@@ -133,10 +134,12 @@ special characters in the username or password must be URL-encoded.
 Keep `MONGODB_DATABASE=murder_mystery_dev` to use the shared development database.
 Changes to this database can affect teammates using it.
 
-For live dialogue, replace the two `ANTHROPIC_` placeholders with your API key and
-a model ID available to your Claude API account. Leave them as placeholders if
-you only need health checks or automated tests. Dialogue returns a controlled
-`503 ai_unavailable` until configured. Restart Django after changing `.env`.
+For live player dialogue, set `ANTHROPIC_MODEL` to an available model ID and set
+`API_KEY_ENCRYPTION_KEY` using the [key storage guide](docs/accounts.md#api-key-storage).
+Use the environment's existing encryption key if you share saved-key records with
+teammates. Save your own Anthropic key on `/accounts/` after starting Django.
+The `ANTHROPIC_API_KEY` placeholder is only for optional manual live evaluation.
+Restart Django after changing `.env`.
 
 If you already have `.env`, add the new variables to it; do not copy over it.
 
@@ -220,10 +223,11 @@ python manage.py test dialogue --verbosity 2
 By default, the suite mocks Claude and skips the MongoDB integration tests.
 Django still needs the configuration variables from step 4 to load settings.
 
-Keep the development server running and open a second PowerShell terminal. Follow
-the [API contract's PowerShell examples](docs/dialogue-api.md#manual-request-examples-powershell)
-to check health, send a first message, and send a follow-up using the actual reply.
-Live dialogue requests use your Claude API account and incur API charges.
+Keep Django running and follow the [Godot dialogue test walkthrough](docs/dialogue-api.md#godot-integration-handoff)
+to link your account, save a key, and ask an NPC a question. You can also use the
+[PowerShell examples](docs/dialogue-api.md#manual-request-examples-powershell)
+to link a terminal client and send a first message and a follow-up. Live dialogue
+uses your saved Anthropic key and can incur API charges.
 
 The contract also includes an invalid-request example that returns `400` without
 calling Claude. See the [Godot integration handoff](docs/dialogue-api.md#godot-integration-handoff)
@@ -265,7 +269,8 @@ python manage.py migrate
 | MongoDB says an operation is unauthorized | Ask the administrator to check your database user's permissions. |
 | Port 8000 is already in use | Stop the other server or use `python manage.py runserver 8001`, then open port 8001 in your browser. |
 | `No module named anthropic` | Activate `.venv` and reinstall `backend/requirements.txt` from the repository root. |
-| Dialogue returns `503 ai_unavailable` | Check the key, model ID, API access/billing, provider availability, and network access. Restart Django after editing `.env`. Provider failures intentionally share a generic response. |
+| Dialogue returns a `409` key error | Open **Manage API keys** and save a working key on the same account, then resend the question. |
+| Dialogue returns `503 ai_unavailable` | Check the model ID, backend encryption configuration, provider availability, and network access. Restart Django after editing `.env`. |
 | Dialogue returns `504 ai_timeout` | The Claude request timed out. Retry manually when ready; the backend does not retry automatically. |
 | Dialogue returns `502 ai_invalid_response` | The provider reply was empty, oversized, or cut off at the token limit. |
 

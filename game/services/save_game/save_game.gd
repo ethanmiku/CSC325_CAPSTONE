@@ -9,19 +9,10 @@ const ROOMS := [
 	"snowy_backyard", "master_bedroom", "attached_bathroom", "upstairs_hallway",
 	"curio_room", "guest_room_b", "grand_study", "edmund_bedroom", "clara_bedroom",
 ]
-const EVIDENCE := [
-	preload("res://entities/evidence/blackwood_manor/bloodstained_letter_opener.tres"),
-	preload("res://entities/evidence/blackwood_manor/brass_key.tres"),
-	preload("res://entities/evidence/blackwood_manor/broken_pocket_watch.tres"),
-	preload("res://entities/evidence/blackwood_manor/financial_ledger.tres"),
-	preload("res://entities/evidence/blackwood_manor/medicine_vial.tres"),
-	preload("res://entities/evidence/blackwood_manor/mysterious_footprints.tres"),
-	preload("res://entities/evidence/blackwood_manor/torn_fabric.tres"),
-	preload("res://entities/evidence/blackwood_manor/torn_letter.tres"),
-]
 
 var _account_id := ""
 var _investigation := false
+var _loading := false
 
 
 ## Call after sign-in, and pass an empty string when the account session ends.
@@ -35,9 +26,10 @@ func set_account_id(account_id: String) -> void:
 func reset_for_new_game() -> Error:
 	if _gameplay_busy():
 		return ERR_BUSY
-	_investigation = false
+	# Progression and queued story events have no public case reset API yet.
+	if _investigation or CaseProgression.current_day() != 1 or EvidenceState.discovered_count() > 0:
+		return ERR_UNAVAILABLE
 	EvidenceState.reset()
-	DayProgression.set_displayed_day(1)
 	ClaudeDialogue.start_new_playthrough()
 	return OK
 
@@ -74,7 +66,7 @@ func save_current_game() -> String:
 	var snapshot := {
 		"version": VERSION,
 		"account": _account_id.sha256_text(),
-		"day": DayProgression.get_displayed_day(),
+		"day": CaseProgression.current_day(),
 		"room": get_tree().current_scene.scene_file_path.get_file().get_basename(),
 		"evidence_ids": ids,
 		"playthrough_id": ClaudeDialogue.get_playthrough_id(),
@@ -128,27 +120,56 @@ func _replace_slot(path: String, temporary_path: String) -> Error:
 	return error
 
 
-## Call from Continue. On success, await SceneTree.scene_changed if needed.
+## Await from Continue. Success means the room and investigation audio are ready.
 func load_saved_game() -> String:
 	if _gameplay_busy() or get_tree().paused:
 		return "Finish the current activity before loading."
 	var restored := _read_slot()
 	if restored.is_empty():
 		return "No valid save is available for this account."
+	# Advancing through sleep would fire live progression events. Wait for a real restore API.
+	if restored.day != CaseProgression.current_day():
+		return "This save requires restoring the investigation day, which is unavailable."
+
+	var previous := EvidenceState.get_discovered()
+	var evidence: Array[EvidenceData] = restored.evidence
+	# Rewinding discoveries could leave already-triggered story events in the current case.
+	if previous != evidence.slice(0, previous.size()):
+		return "This save requires resetting the current investigation, which is unavailable."
+
+	var account := _account_id
+	_loading = true
+	for clue in evidence.slice(previous.size()):
+		if not EvidenceState.discover(clue):
+			_restore_previous_evidence(previous)
+			_loading = false
+			return "Could not restore all saved clues."
+	if EvidenceState.get_discovered() != evidence:
+		_restore_previous_evidence(previous)
+		_loading = false
+		return "Could not restore all saved clues."
 
 	var error := get_tree().change_scene_to_packed(restored.scene)
 	if error != OK:
+		_restore_previous_evidence(previous)
+		_loading = false
 		return "Could not open the saved room."
 
-	# The new room enters the tree on the deferred scene change.
 	RoomTransition.take_pending_spawn()
-	DayProgression.set_displayed_day(restored.day)
+	await get_tree().scene_changed
+	_loading = false
+	if account != _account_id:
+		return "The account changed while loading."
 	ClaudeDialogue.restore_playthrough_id(restored.playthrough_id)
-	EvidenceState.reset()
-	for clue in restored.evidence:
-		EvidenceState.discover(clue)
 	begin_investigation()
+	GameAudio.begin_investigation()
 	return ""
+
+
+func _restore_previous_evidence(previous: Array[EvidenceData]) -> void:
+	EvidenceState.reset()
+	for clue in previous:
+		EvidenceState.discover(clue)
 
 
 func _read_slot() -> Dictionary:
@@ -172,23 +193,31 @@ func _validate(data: Variant) -> Dictionary:
 		return {}
 
 	var day: Variant = data.get("day")
-	if not (day is int or day is float) or day < 1 or day > 2147483647 or day != floor(day):
+	if not (day is int or day is float) or day < 1 or day > CaseProgression.LAST_DAY or day != floor(day):
 		return {}
 	var playthrough_id: Variant = data.get("playthrough_id")
 	if not playthrough_id is String or not _is_playthrough_uuid(playthrough_id):
 		return {}
 
 	var ids: Variant = data.get("evidence_ids")
-	if not ids is Array or ids.size() > EVIDENCE.size():
+	if not ids is Array or ids.size() > CaseProgression.CLUES.size():
 		return {}
 	var evidence: Array[EvidenceData] = []
+	var seen: Dictionary[StringName, bool] = {}
 	for id in ids:
 		if not id is String:
 			return {}
-		var index := EVIDENCE.find_custom(func(clue: EvidenceData) -> bool: return String(clue.evidence_id) == id)
-		if index == -1 or EVIDENCE[index] in evidence:
+		var index := CaseProgression.CLUES.find_custom(func(clue: EvidenceData) -> bool: return String(clue.evidence_id) == id)
+		if index == -1 or seen.has(StringName(id)):
 			return {}
-		evidence.append(EVIDENCE[index])
+		var clue: EvidenceData = CaseProgression.CLUES[index]
+		if not clue.is_valid() or clue.available_from_day > day:
+			return {}
+		for prerequisite in clue.prerequisite_evidence_ids:
+			if not seen.has(prerequisite):
+				return {}
+		seen[clue.evidence_id] = true
+		evidence.append(clue)
 
 	var room: Variant = data.get("room")
 	if not room is String or not room in ROOMS:
@@ -205,7 +234,7 @@ func _validate(data: Variant) -> Dictionary:
 
 
 func _gameplay_busy() -> bool:
-	if RoomTransition.is_busy() or ClaudeDialogue.is_pending():
+	if _loading or RoomTransition.is_busy() or ClaudeDialogue.is_pending():
 		return true
 	for dialogue in get_tree().get_nodes_in_group("save_blocking_dialogue"):
 		if dialogue.is_open():

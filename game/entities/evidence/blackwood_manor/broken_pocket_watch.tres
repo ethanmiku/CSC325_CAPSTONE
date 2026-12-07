@@ -6,4 +6,6 @@
 script = ExtResource("1")
 evidence_id = &"blackwood_broken_pocket_watch"
 evidence_name = "Broken Pocket Watch"
+location = "Grand Study, executive desk"
+available_from_day = 1
 description = "Edmund's pocket watch has a cracked glass face and damaged hands. The damage suggests that it may have been broken during a struggle."

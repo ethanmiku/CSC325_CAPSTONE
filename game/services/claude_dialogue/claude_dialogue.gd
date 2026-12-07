@@ -3,23 +3,17 @@
 extends Node
 
 ### Variables ###
-const CONFIG_PATH := "res://config/backend.json"
-const BASE_URL_ENV := "BLACKWOOD_BACKEND_URL"
-
-# Set in _ready(). See resolve_base_url().
-var base_url := ""
-
 var _http: HTTPRequest
 var _pending := false
 var _game_session_id: String
 
 ### Functions ###
 func _ready() -> void:
-	base_url = resolve_base_url()
 	# The autoload lives for the entire playthrough, including scene changes.
 	_game_session_id = _generate_session_id()
 	_http = HTTPRequest.new()
 	_http.timeout = 60.0
+	_http.max_redirects = 0
 	add_child(_http)
 
 func get_playthrough_id() -> String:
@@ -38,13 +32,19 @@ func is_pending() -> bool:
 func send_message(npc_id: String, message: String) -> Dictionary:
 	if _pending:
 		return _error("request_pending", "A dialogue request is already in progress.")
+	var token := GameAuth.access_token()
+	if token.is_empty():
+		return _error("game_auth_required", "Connect your account to interview a suspect.")
 
 	var body := JSON.stringify({
 		"game_session_id": _game_session_id,
 		"npc_id": npc_id,
 		"message": message,
 	})
-	var headers := PackedStringArray(["Content-Type: application/json", "Accept: application/json"])
+	var headers := PackedStringArray([
+		"Content-Type: application/json", "Accept: application/json", "Authorization: Bearer " + token,
+	])
+	var base_url := GameAuth.backend_url()
 
 	var err := _http.request(base_url + "/api/dialogue/message/", headers, HTTPClient.METHOD_POST, body)
 	if err != OK:
@@ -53,9 +53,13 @@ func send_message(npc_id: String, message: String) -> Dictionary:
 	_pending = true
 	var response: Array = await _http.request_completed
 	_pending = false
+	if token != GameAuth.access_token():
+		return _error("game_auth_required", "Connect your account to interview a suspect.")
 
 	var result: int = response[0]
 	var status: int = response[1]
+	if result == HTTPRequest.RESULT_SUCCESS and status == 401:
+		GameAuth.reject_token(token)
 
 	if result == HTTPRequest.RESULT_TIMEOUT:
 		return _error("timeout", "The backend took too long to respond.")
@@ -71,20 +75,6 @@ func send_message(npc_id: String, message: String) -> Dictionary:
 
 	var reply: String = data.get("reply", "")
 	return {"ok": true, "reply": reply}
-
-# The backend address comes from "base_url" in game/config/backend.json.
-# To use a backend on this computer without editing that file, launch Godot with
-# BLACKWOOD_BACKEND_URL=http://127.0.0.1:8000. 127.0.0.1 is the device running
-# the game, so a phone can't reach a backend on your computer that way.
-static func resolve_base_url() -> String:
-	var url := OS.get_environment(BASE_URL_ENV).strip_edges()
-	if url.is_empty():
-		var config = JSON.parse_string(FileAccess.get_file_as_string(CONFIG_PATH))
-		if config is Dictionary:
-			url = str(config.get("base_url", "")).strip_edges()
-	if url.is_empty():
-		push_error("No backend URL: set \"base_url\" in %s or %s." % [CONFIG_PATH, BASE_URL_ENV])
-	return url.trim_suffix("/")
 
 func _generate_session_id() -> String:
 	var bytes := Crypto.new().generate_random_bytes(16)

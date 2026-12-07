@@ -9,6 +9,8 @@ signal scripted_line_finished
 ### Variables ###
 const LOADING_DOT_INTERVAL = 0.4
 
+@export var compact_cutscene_layout := false
+
 @onready var _panel: PanelContainer = $Panel
 @onready var _speaker: Label = $Panel/Margin/VBox/Speaker
 @onready var _body: Label = $Panel/Margin/VBox/Body
@@ -37,6 +39,22 @@ func _ready() -> void:
 	_send.pressed.connect(func() -> void: _submit_question(_question.text))
 	_continue.pressed.connect(advance)
 	_close.pressed.connect(close)
+	if compact_cutscene_layout:
+		_configure_cutscene_layout()
+
+
+func _configure_cutscene_layout() -> void:
+	_panel.offset_top = _panel.offset_bottom - 144.0
+	var margin: MarginContainer = $Panel/Margin
+	margin.add_theme_constant_override("margin_top", 6)
+	margin.add_theme_constant_override("margin_bottom", 6)
+	_body.max_lines_visible = 2
+	_continue.text = "▼"
+	_continue.tooltip_text = "Continue"
+	_continue.custom_minimum_size = Vector2(48, 48)
+	var gold := Color(0.95, 0.78, 0.35)
+	for state in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color"]:
+		_continue.add_theme_color_override(state, gold)
 
 func _process(delta: float) -> void:
 	# Cycles the dots on "<speaker> is responding..." while waiting
@@ -138,6 +156,7 @@ func close() -> void:
 	visible = false
 	_loading = false
 	_typing = false
+	_question.clear()
 	closed.emit()
 
 func _show_page(index: int) -> void:

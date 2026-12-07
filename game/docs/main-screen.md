@@ -1,0 +1,48 @@
+# Main screen asset pack
+
+Three reusable Godot 4 scenes based on Figma's **Main Screen**, node `1:6`:
+
+1. `res://ui/main_screen/background.tscn` — original mansion texture, blur shader and readability gradient. Stretch to fill its parent.
+2. `res://ui/main_screen/title.tscn` — editable, centered Blackwood Manor title using Jacquard 24.
+3. `res://shared_assets/ui/menu_button.tscn` — 300 × 54 Button with gold accent, normal/hover/pressed/focus/disabled styles. Change `text` and connect `pressed`.
+
+Open `res://ui/main_screen/main_screen_preview.tscn` and press F6 to inspect the assembled layout. The title and a single column of menu buttons are centered on the screen. The layout is sized for the project's default 1152 × 648 viewport with canvas-items stretch and `expand` aspect, and it stays centered on wider phones. The components can also be instanced independently.
+
+A teal status above the buttons shows the account connection state. While approval is pending, the eight-digit code appears in gold and **Open browser** reopens the approval page.
+
+The menu buttons, in order:
+
+1. **New Game** and 2. **Continue**: disabled until gameplay routing is connected. `preview.gd` emits `menu_requested(action)` when they are pressed.
+3. **Connect Account** starts game linking. It displays the code and opens the browser approval page, which preserves the link through signup or login. Submitting the matching code takes the browser to the account page while Godot finishes connecting. The button displays **Cancel** while waiting and **Disconnect** after approval.
+4. **Manage API Keys** becomes available once the game is connected, even if the player has no saved key. It opens `<base_url>/accounts/`, where players add or remove their Anthropic API key.
+5. **Settings**: opens the same settings overlay the rooms use (`res://ui/settings_menu/settings_overlay.tscn`).
+
+`GameAuth` uses the hosted address in `game/config/backend.json` unless `BLACKWOOD_BACKEND_URL` is set. It keeps the game token in memory when the player changes scenes. The title screen opens browser pages with `OS.shell_open`. Tests replace `open_url` to capture the URLs.
+
+The main screen sets the settings overlay's `show_button_when_closed` to false, so the overlay's own button only appears as **Close Settings** while the menu is open. Esc also closes it.
+
+## Why the login form was removed
+
+Players log in or sign up on the website and approve the game link there. The title screen and dialogue test scene share the same `GameAuth` autoload. The *A Murder Mystery* subtitle was removed from the title.
+
+`preview.png` is a Godot-rendered reference. `render_preview.gd` regenerates it when run with Godot's `--script` argument using a graphics renderer.
+
+Source: https://www.figma.com/design/zzwNNu4B3vjq5VeYKZuX4K/MurderMystery-Prototype?node-id=1-6
+
+Global resources live in `res://shared_assets/`: fonts and their SIL Open Font Licenses in `fonts/`, the mansion image in `backgrounds/`, and the menu button in `ui/`. Screen-specific scenes, scripts, and the readability shader remain in `res://ui/main_screen/`.
+
+The mansion image was downloaded directly from the supplied Figma design. The shared image can also be used by settings screens without duplicating the texture.
+
+## Purpose and authors
+
+The main screen provides reusable visual assets for the title and menu layout. Following Angel’s review on PR #52, the Developer and Player account cards, sample credentials, test-account label, and autofill wiring were removed. Later the login form was replaced by links to the account website.
+
+Authors: rosaj21 (original main screen assets, PR #52); Codex (AI-assisted account-card removal, documentation, and title-screen game linking); mozzyvr with Claude Code (centered layout, account links, Settings wiring, login form and subtitle removal).
+
+## PR review
+
+Press **F5** to open the title screen. With Django running, click **Connect Account**, confirm the code appears in Godot, and approve the matching code in the browser. After Godot shows **Account connected**, verify that **Manage API Keys** opens the account page and **Disconnect** locks it again. **New Game** and **Continue** stay disabled while their scene routing is pending. To test gameplay separately, open Main Hall and press **F6**.
+
+## Validation
+
+`res://tests/main_screen_test.tscn` checks centered layout, Settings, the pending code and browser link, cancellation, and enabling **Manage API Keys** after approval. It also verifies that the connection survives a scene change.
