@@ -54,7 +54,9 @@ func _all_rooms() -> PackedStringArray:
 			continue
 		# Only room scenes (the door and movement test scenes live under maps/ too)
 		var scene: Node = load(_scene_path(dir)).instantiate()
-		if scene is Room:
+		# Inherited tutorial variants share a production room's doors and art.
+		# Their own tutorial tests cover the variant; walk each authored room once.
+		if scene is Room and str(scene.get_meta("room_key", dir)) == dir:
 			rooms.append(dir)
 		scene.free()
 	return rooms

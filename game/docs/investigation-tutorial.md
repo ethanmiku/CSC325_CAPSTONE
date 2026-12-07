@@ -29,3 +29,5 @@ Run `res://tests/investigation_intro_test.tscn` headlessly, also with `-- --prev
 Authors: John Rosario Castro; Codex (AI-assisted movement tutorial and Main Hall relocation).
 
 Door arrival uses the production door's Approach area and player collision overlap, not distance to the ring center. Players can finish from any valid part of the doorway, including a straight walk from the entrance height. The arrow disappears near the target so it cannot overshoot or turn back toward the player; the ring remains until completion. The regression test walks into the lower edge rather than lining up with the ring center. Authors: John Rosario Castro; Codex.
+
+Automatic room-travel discovery uses room_key metadata to visit each authored room once. The inherited movement tutorial shares Main Hall's geometry and is exercised by investigation_intro_test instead of duplicating all five Main Hall exits in the generic walk, keeping that test within CI's existing per-scene timeout. Explicit room-walk arguments can still target the variant for focused checks.
