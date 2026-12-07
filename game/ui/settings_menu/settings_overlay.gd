@@ -31,7 +31,6 @@ func _toggle_settings() -> bool:
 		_button.grab_focus()
 	else:
 		_button.release_focus()
-		_menu.test_sfx_player.stop()
 	return true
 
 func _exit_tree() -> void:

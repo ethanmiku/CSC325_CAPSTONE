@@ -2,8 +2,6 @@ extends Control
 
 @onready var master_slider: HSlider = %MasterVolumeSlider
 @onready var sfx_slider: HSlider = %SFXVolumeSlider
-@onready var test_button: Button = %TestSoundButton
-@onready var test_sfx_player: AudioStreamPlayer = $TestSFXPlayer
 @onready var restore_button: Button = %RestoreDefaultsButton
 @onready var dialogue_speed_option: OptionButton = %DialogueSpeedOption
 @onready var sfx_toggle: CheckBox = %SFXToggle
@@ -26,7 +24,6 @@ func _ready() -> void:
 	sfx_slider.value_changed.connect(func(_value: float) -> void: _apply_controls())
 	dialogue_speed_option.item_selected.connect(func(_index: int) -> void: _apply_controls())
 	sfx_toggle.toggled.connect(func(_enabled: bool) -> void: _apply_controls())
-	test_button.pressed.connect(func() -> void: test_sfx_player.play())
 	restore_button.pressed.connect(GameSettings.restore_defaults)
 	GameSettings.changed.connect(_refresh_controls)
 	_scroll.resized.connect(_fit_panel)
