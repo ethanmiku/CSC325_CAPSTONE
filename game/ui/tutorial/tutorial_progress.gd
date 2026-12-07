@@ -7,6 +7,7 @@ var _case_clue_reviews: Dictionary[StringName, bool] = {}
 var _case_clue_discoveries: Dictionary[StringName, bool] = {}
 var has_finished_intro := false
 var tutorial_in_progress := false
+var resume_study_lesson := false
 var storage_path := "user://tutorial_progress.cfg"
 
 func _ready() -> void:
@@ -73,5 +74,6 @@ func acknowledge_clue(clue_id: StringName) -> bool:
 	return true
 
 func _reset_case_lessons() -> void:
+	resume_study_lesson = false
 	_case_clue_reviews.clear()
 	_case_clue_discoveries.clear()

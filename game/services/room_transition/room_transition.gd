@@ -9,6 +9,8 @@ signal transition_failed
 
 ### Variables ###
 const FADE_TIME = 0.25
+const GRAND_STUDY := "res://maps/grand_study/grand_study.tscn"
+const STUDY_LESSON := "res://maps/first_clue_tutorial/first_clue_tutorial.tscn"
 
 var _pending_spawn := ""
 var _busy := false
@@ -36,6 +38,8 @@ func is_busy() -> bool:
 func go_to(scene_path: String, spawn_name: String, opens_door: bool = false) -> void:
 	if _busy:
 		return
+	if scene_path == GRAND_STUDY and TutorialProgress.resume_study_lesson:
+		scene_path = STUDY_LESSON
 	if not ResourceLoader.exists(scene_path):
 		push_error("RoomTransition: scene not found: %s" % scene_path)
 		return
