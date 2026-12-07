@@ -5,6 +5,7 @@ extends Node
 const ORDER := ["New Game", "Continue", "Connect Account", "Manage API Keys", "Settings"]
 const APPROVAL_PATH := "/accounts/game-link/test/approve/"
 const STORY_INTRO := "res://maps/story_intro/story_intro.tscn"
+const DAY_TWO_CLUE := preload("res://entities/evidence/blackwood_manor/torn_fabric.tres")
 
 var _failures := 0
 
@@ -81,7 +82,16 @@ func _run() -> void:
 	_check(not close_button.visible, "the overlay's button should hide again after closing")
 
 	_check_account_link(screen, hint)
-	# New Game opens the story intro and keeps the game token.
+	# An earlier playthrough in this run reached Day 2 with three clues (PR #104 review).
+	var old_session: String = ClaudeDialogue._game_session_id
+	for clue in CaseProgression.CLUES.slice(0, 3):
+		EvidenceState.discover(clue)
+	_check(DayProgression.state.end_day(1), "the test playthrough should reach Day 2")
+	GameAudio.play_new_day(2)
+	_check(EvidenceState.discovered_count() == 3 and EvidenceState.is_available(DAY_TWO_CLUE),
+		"the test playthrough should have three clues and Day 2 clues available")
+
+	# New Game opens the story intro, starts a fresh playthrough and keeps the game token.
 	var token := GameAuth.access_token()
 	var new_game: Button = screen.get_node("%NewGame")
 	_check(not new_game.disabled, "New Game should be enabled while connected")
@@ -90,6 +100,13 @@ func _run() -> void:
 	await RoomTransition.transition_finished
 	var scene_path := get_tree().current_scene.scene_file_path if get_tree().current_scene else ""
 	_check(scene_path == STORY_INTRO, "New Game should open the story intro, got %s" % scene_path)
+	_check(CaseProgression.current_day() == 1, "New Game should return to Day 1, got Day %d" % CaseProgression.current_day())
+	_check(DayProgression.day_label.text == "Day 1", "the day readout should show Day 1")
+	_check(not DayProgression.state.can_end_day(), "a new Day 1 should not be ready to end")
+	_check(EvidenceState.discovered_count() == 0, "New Game should clear discovered clues")
+	_check(not EvidenceState.is_available(DAY_TWO_CLUE), "Day 2 clues should be locked again")
+	_check(ClaudeDialogue._game_session_id != old_session, "New Game should start a new dialogue session")
+	_check(GameAudio._last_day_cue == 0, "New Game should let the Day 1 cue play again")
 	_check(not token.is_empty() and GameAuth.access_token() == token, "the connection should survive leaving the title screen")
 	GameAuth.disconnect_account()
 
