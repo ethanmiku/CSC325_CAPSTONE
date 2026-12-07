@@ -188,17 +188,14 @@ func _test_room_hud() -> void:
 	var display: EvidenceDisplay = room.get_node("EvidenceDisplay")
 	var journal := display.journal
 	var settings: Button = room.get_node("SettingsOverlay/SettingsButton")
-	var journal_font := journal.tab_button.get_theme_font("font")
+	var serif := preload("res://ui/story_serif.tres")
 	_check(
-		journal_font.fallbacks.size() == 1
-			and journal_font.fallbacks[0].get_font_name() == settings.get_theme_font("font").get_font_name(),
-		"CLUES uses the Settings font for the rest of the text",
+		journal.tab_button.get_theme_font("font") == serif
+			and settings.get_theme_font("font") == serif
+			and display.clue_notice.get_theme_font("font") == serif
+			and DayProgression.get_node("StoryEvents").title_label.get_theme_font("font") == serif,
+		"The day banner, Settings, CLUES, and discovery notice use the same serif",
 	)
-	var count_digit := TextLine.new()
-	count_digit.add_string("5", journal_font, journal.tab_button.get_theme_font_size("font_size"))
-	var glyphs := TextServerManager.get_primary_interface().shaped_text_get_glyphs(count_digit.get_rid())
-	_check(glyphs.size() == 1 and glyphs[0]["font_rid"] == journal_font.get_rids()[0],
-		"The CLUES count uses the clearer 5 glyph")
 	var original_size := get_tree().root.size
 	for viewport_size: Vector2i in [Vector2i(390, 844), Vector2i(844, 390)]:
 		get_tree().root.size = viewport_size

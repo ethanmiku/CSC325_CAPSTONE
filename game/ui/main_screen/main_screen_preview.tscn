@@ -1,14 +1,9 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=5 format=3]
 [ext_resource type="PackedScene" path="res://ui/main_screen/background.tscn" id="background"]
 [ext_resource type="PackedScene" path="res://ui/main_screen/title.tscn" id="title"]
 [ext_resource type="PackedScene" path="res://shared_assets/ui/menu_button.tscn" id="menu_button"]
 [ext_resource type="Script" path="res://ui/main_screen/preview.gd" id="script"]
 [ext_resource type="PackedScene" path="res://ui/settings_menu/settings_overlay.tscn" id="settings_overlay"]
-[ext_resource type="FontFile" path="res://shared_assets/fonts/silkscreen.ttf" id="silk"]
-
-[sub_resource type="FontVariation" id="hint_font"]
-base_font = ExtResource("silk")
-spacing_glyph = 2
 
 [node name="MainScreenPreview" type="Control"]
 layout_mode = 3
@@ -23,6 +18,7 @@ script = ExtResource("script")
 layout_mode = 1
 
 [node name="Center" type="CenterContainer" parent="."]
+texture_filter = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -48,10 +44,9 @@ theme_override_constants/separation = 14
 unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.2, 0.678, 0.62, 1)
+theme_override_colors/font_color = Color(1, 0.921569, 0.776471, 1)
 theme_override_colors/font_outline_color = Color(0.118, 0.09, 0.102, 0.9)
 theme_override_constants/outline_size = 5
-theme_override_fonts/font = SubResource("hint_font")
 theme_override_font_sizes/font_size = 15
 text = "Not connected."
 horizontal_alignment = 1
@@ -62,10 +57,9 @@ unique_name_in_owner = true
 visible = false
 layout_mode = 2
 mouse_filter = 2
-theme_override_colors/font_color = Color(0.941, 0.78, 0.369, 1)
+theme_override_colors/font_color = Color(0.835294, 0.686275, 0.411765, 1)
 theme_override_colors/font_outline_color = Color(0.118, 0.09, 0.102, 0.9)
 theme_override_constants/outline_size = 5
-theme_override_fonts/font = SubResource("hint_font")
 theme_override_font_sizes/font_size = 26
 horizontal_alignment = 1
 
@@ -74,8 +68,7 @@ unique_name_in_owner = true
 visible = false
 layout_mode = 2
 size_flags_horizontal = 4
-theme_override_colors/font_color = Color(0.941, 0.78, 0.369, 1)
-theme_override_fonts/font = ExtResource("silk")
+theme_override_colors/font_color = Color(0.835294, 0.686275, 0.411765, 1)
 theme_override_font_sizes/font_size = 14
 text = "Open browser"
 

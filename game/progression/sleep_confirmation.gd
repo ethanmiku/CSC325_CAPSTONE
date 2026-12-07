@@ -31,8 +31,7 @@ func _ready() -> void:
     var column := VBoxContainer.new()
     column.add_theme_constant_override("separation", 12)
     panel.add_child(column)
-    var serif := SystemFont.new()
-    serif.font_names = PackedStringArray(["Baskerville Old Face", "Georgia", "Noto Serif", "serif"])
+    var serif: Font = preload("res://ui/story_serif.tres")
     var heading := Label.new()
     heading.text = "End the day?"
     heading.add_theme_font_size_override("font_size", 32)

@@ -52,7 +52,8 @@ func _run() -> void:
 	# The account status uses the existing teal style above New Game.
 	var hint: Label = screen.get_node("%ConnectHint")
 	_check(hint.is_visible_in_tree() and hint.text == "Not connected.", "the disconnected status is missing")
-	_check(hint.get_theme_color("font_color").is_equal_approx(Color(0.2, 0.678, 0.62)), "the hint should be teal")
+	_check(hint.get_theme_color("font_color").is_equal_approx(Color("ffebc6")), "the hint uses the banner's ivory")
+	_check(hint.get_theme_font("font") == preload("res://ui/story_serif.tres"), "the main screen uses the banner serif")
 	var new_game_top: float = screen.get_node("%NewGame").global_position.y
 	_check(hint.get_global_rect().end.y <= new_game_top and new_game_top - hint.get_global_rect().end.y <= 24.0,
 		"the hint should sit just above New Game")

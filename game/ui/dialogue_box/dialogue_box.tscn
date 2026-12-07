@@ -2,17 +2,19 @@
 
 [ext_resource type="Script" path="res://ui/dialogue_box/dialogue_box.gd" id="1_script"]
 
+[ext_resource type="Theme" path="res://ui/story_controls.tres" id="story_controls"]
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
-bg_color = Color(0.1, 0.06, 0.08, 0.92)
-border_width_left = 6
-border_width_top = 6
-border_width_right = 6
-border_width_bottom = 6
-border_color = Color(0.88, 0.69, 0.25, 1)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+bg_color = Color(0.188235, 0.12549, 0.12549, 0.933333)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.835294, 0.686275, 0.411765, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
 
 [node name="DialogueBox" type="CanvasLayer"]
 layer = 10
@@ -29,6 +31,7 @@ offset_right = -40.0
 offset_bottom = -32.0
 grow_horizontal = 2
 grow_vertical = 0
+theme = ExtResource("story_controls")
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
 [node name="Margin" type="MarginContainer" parent="Panel"]
@@ -46,14 +49,14 @@ theme_override_constants/separation = 4
 
 [node name="Speaker" type="Label" parent="Panel/Margin/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.95, 0.78, 0.35, 1)
+theme_override_colors/font_color = Color(0.835294, 0.686275, 0.411765, 1)
 theme_override_font_sizes/font_size = 28
 text = "Speaker"
 
 [node name="Body" type="Label" parent="Panel/Margin/VBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_colors/font_color = Color(0.96, 0.93, 0.86, 1)
+theme_override_colors/font_color = Color(1, 0.921569, 0.776471, 1)
 theme_override_font_sizes/font_size = 24
 autowrap_mode = 3
 max_lines_visible = 4

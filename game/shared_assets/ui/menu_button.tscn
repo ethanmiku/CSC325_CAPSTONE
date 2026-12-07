@@ -1,13 +1,18 @@
-[gd_scene load_steps=6 format=3]
-[ext_resource type="FontFile" path="res://shared_assets/fonts/pixelifysans.ttf" id="pixel"]
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="SystemFont" path="res://ui/story_serif.tres" id="1_serif"]
+
+[sub_resource type="FontVariation" id="MenuSerif"]
+base_font = ExtResource("1_serif")
+variation_embolden = 0.45
 
 [sub_resource type="StyleBoxFlat" id="normal"]
-bg_color = Color(0.118, 0.09, 0.102, 0.82)
+bg_color = Color(0.188235, 0.12549, 0.12549, 0.933333)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.941, 0.78, 0.369, 0.65)
+border_color = Color(0.835294, 0.686275, 0.411765, 1)
 corner_radius_top_left = 3
 corner_radius_top_right = 3
 corner_radius_bottom_left = 3
@@ -16,12 +21,12 @@ content_margin_left = 38.0
 content_margin_right = 28.0
 
 [sub_resource type="StyleBoxFlat" id="hover"]
-bg_color = Color(0.941, 0.78, 0.369, 0.15)
+bg_color = Color(0.286275, 0.188235, 0.168627, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.941, 0.78, 0.369, 1)
+border_color = Color(0.835294, 0.686275, 0.411765, 1)
 corner_radius_top_left = 3
 corner_radius_top_right = 3
 corner_radius_bottom_left = 3
@@ -30,12 +35,12 @@ content_margin_left = 38.0
 content_margin_right = 28.0
 
 [sub_resource type="StyleBoxFlat" id="pressed"]
-bg_color = Color(0.941, 0.78, 0.369, 0.3)
+bg_color = Color(0.12549, 0.086275, 0.082353, 1)
 border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.941, 0.78, 0.369, 1)
+border_color = Color(0.835294, 0.686275, 0.411765, 1)
 corner_radius_top_left = 3
 corner_radius_top_right = 3
 corner_radius_bottom_left = 3
@@ -49,7 +54,7 @@ border_width_left = 1
 border_width_top = 1
 border_width_right = 1
 border_width_bottom = 1
-border_color = Color(0.941, 0.78, 0.369, 1)
+border_color = Color(0.835294, 0.686275, 0.411765, 1)
 corner_radius_top_left = 3
 corner_radius_top_right = 3
 corner_radius_bottom_left = 3
@@ -62,11 +67,11 @@ custom_minimum_size = Vector2(300, 54)
 offset_right = 300.0
 offset_bottom = 54.0
 mouse_default_cursor_shape = 2
-theme_override_colors/font_color = Color(0.949, 0.89, 0.812, 1)
-theme_override_colors/font_disabled_color = Color(0.949, 0.89, 0.812, 1)
-theme_override_colors/font_hover_color = Color(0.949, 0.89, 0.812, 1)
-theme_override_colors/font_pressed_color = Color(0.949, 0.89, 0.812, 1)
-theme_override_fonts/font = ExtResource("pixel")
+theme_override_colors/font_color = Color(1, 0.921569, 0.776471, 1)
+theme_override_colors/font_disabled_color = Color(1, 0.921569, 0.776471, 1)
+theme_override_colors/font_hover_color = Color(1, 0.921569, 0.776471, 1)
+theme_override_colors/font_pressed_color = Color(1, 0.921569, 0.776471, 1)
+theme_override_fonts/font = SubResource("MenuSerif")
 theme_override_font_sizes/font_size = 22
 theme_override_constants/h_separation = 28
 theme_override_styles/normal = SubResource("normal")
@@ -87,4 +92,4 @@ offset_top = -10.0
 offset_right = 23.0
 offset_bottom = 10.0
 mouse_filter = 2
-color = Color(0.941, 0.78, 0.369, 1)
+color = Color(0.835294, 0.686275, 0.411765, 1)

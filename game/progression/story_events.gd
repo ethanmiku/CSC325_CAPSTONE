@@ -121,8 +121,7 @@ func _build_notice() -> void:
     column.mouse_filter = Control.MOUSE_FILTER_IGNORE
     column.add_theme_constant_override("separation", 6)
     panel.add_child(column)
-    var serif := SystemFont.new()
-    serif.font_names = PackedStringArray(["Baskerville Old Face", "Georgia", "Noto Serif", "serif"])
+    var serif: Font = preload("res://ui/story_serif.tres")
     title_label = Label.new()
     message_label = Label.new()
     for label in [title_label, message_label]:

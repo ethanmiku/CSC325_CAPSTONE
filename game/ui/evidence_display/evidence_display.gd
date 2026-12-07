@@ -64,6 +64,10 @@ func _resize_ui() -> void:
 	$Root.size = viewport_size / ui_scale
 	if is_instance_valid(journal_header):
 		_layout_room_journal(viewport_size, ui_scale)
+	else:
+		# The evidence demo has its own tab placement and no Settings button.
+		var available_height: float = $Root.size.y - journal.position.y - journal.panel.position.y - HUD_GAP
+		journal.panel.size.y = minf(_journal_panel_size.y, available_height)
 
 
 func _layout_room_journal(viewport_size: Vector2, ui_scale: float) -> void:

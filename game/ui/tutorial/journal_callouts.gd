@@ -21,8 +21,8 @@ func _make_box() -> PanelContainer:
 	var box := PanelContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("21191cf5")
-	style.border_color = Color("f3d17c")
+	style.bg_color = Color("302020ee")
+	style.border_color = Color("d5af69")
 	style.set_border_width_all(2)
 	style.set_corner_radius_all(6)
 	style.content_margin_left = 10
@@ -34,7 +34,7 @@ func _make_box() -> PanelContainer:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", 14)
-	label.add_theme_color_override("font_color", Color("f3d17c"))
+	label.add_theme_color_override("font_color", Color("ffebc6"))
 	box.add_child(label)
 	add_child(box)
 	return box

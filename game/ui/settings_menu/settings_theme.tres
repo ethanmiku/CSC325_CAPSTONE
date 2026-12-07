@@ -1,6 +1,6 @@
 [gd_resource type="Theme" format=3]
 
-[ext_resource type="FontFile" path="res://ui/settings_menu/PixelifySans.ttf" id="1"]
+[ext_resource type="SystemFont" path="res://ui/story_serif.tres" id="1"]
 
 [sub_resource type="StyleBoxFlat" id="Frame"]
 bg_color = Color(0.105, 0.074, 0.06, 1)
