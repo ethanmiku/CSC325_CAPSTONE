@@ -32,6 +32,8 @@ func _ready() -> void:
 
 
 func _play_case() -> bool:
+	var dialogue_session_id: String = ClaudeDialogue._game_session_id
+	_check(not dialogue_session_id.is_empty(), "The playthrough has a dialogue session")
 	_check_day(1)
 	await _check_locked(FOOTPRINTS)
 	await _check_locked(DAY_TWO[1])
@@ -42,6 +44,8 @@ func _play_case() -> bool:
 		_check_day(1)
 	await _sleep_to_next_day()
 	_check_day(2)
+	_check(EvidenceState.discovered_count() == DAY_ONE.size(), "Day 2 retains all Day 1 discoveries")
+	_check(ClaudeDialogue._game_session_id == dialogue_session_id, "Day 2 keeps the dialogue session used to load prior NPC exchanges")
 
 	await _check_locked(KEY)
 	for index in DAY_TWO.size():
@@ -50,6 +54,7 @@ func _play_case() -> bool:
 		_check_day(2)
 	await _sleep_to_next_day()
 	_check_day(3)
+	_check(ClaudeDialogue._game_session_id == dialogue_session_id, "Day 3 keeps the original dialogue session")
 
 	await _check_locked(LEDGER)
 	var collected_watch := await _approach(DAY_ONE[2])
@@ -186,6 +191,13 @@ func _collect(placement: Array) -> bool:
 	var animation: AnimationPlayer = sparkle.get_node("AnimationPlayer")
 	_check(sparkle.is_visible_in_tree() and animation.is_playing(),
 		"%s sparkles while available to inspect" % record.evidence_name)
+	var clue_art := clue.get_node_or_null("ClueArt") as Sprite2D
+	var art_anchor := clue_art.position if clue_art != null else Vector2.ZERO
+	_check(sparkle.position - art_anchor == Vector2(5, -5),
+		"The %s sparkle uses the shared upper-right placement" % record.evidence_name)
+	if clue_art != null and sparkle.z_index == clue_art.z_index:
+		_check(sparkle.get_index() > clue_art.get_index(),
+			"The %s sparkle draws over its own sprite" % record.evidence_name)
 	var chime := GameAudio.get_node("EvidenceChime") as AudioStreamPlayer
 	chime.stop()
 	button.pressed.emit()

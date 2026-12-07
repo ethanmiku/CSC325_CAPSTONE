@@ -6,11 +6,11 @@ Contributor: Fred Zheng. OpenAI Codex implemented and tested the Godot changes a
 
 One ambience player stays alive through room changes and keeps playing across Days 1–3. Its default trim is −20 dB on the Master bus. Opening Settings pauses movement and gameplay, and the music continues so Master Volume changes are immediately audible.
 
-The door cue plays once when a door with an opening sprite successfully changes rooms. Approaching the sprite, traversing the open staircase, and scripted scene changes are quiet. The cue and Preview Sound both use the existing SFX bus, so SFX Volume and Enable Sound Effects apply to both.
+The door cue plays once when a door with an opening sprite successfully changes rooms. Approaching the sprite, traversing the open staircase, and scripted scene changes are quiet. The door cue uses the SFX bus, so SFX Volume and Enable Sound Effects apply to it.
 
 ### Investigation effects
 
-All six effects use the SFX bus. Master Volume controls the whole mix. SFX Volume and Enable Sound Effects also cover the door and Preview Sound.
+All six effects use the SFX bus. Master Volume controls the whole mix. SFX Volume and Enable Sound Effects also cover the door cue.
 
 | Effect | Player trim | Playback |
 |---|---:|---|
@@ -44,7 +44,7 @@ Before the gain and range adjustment, an in-engine capture in Main Hall measured
 2. Copy it to `game/shared_assets/audio/atlasaudio-horror-ambience-512255.mp3`.
 3. Open the Godot project and let it import the file, or run `godot --headless --path game --import` from the repository root.
 
-Git ignores the MP3 and its `.mp3.import` sidecar while redistribution permission is pending. A checkout without the local file plays the door cue and Preview Sound normally. For local Android testing with music, use an export preset that includes all project resources so it picks up the locally imported track.
+Git ignores the MP3 and its `.mp3.import` sidecar while redistribution permission is pending. A checkout without the local file plays the door cue normally. For local Android testing with music, use an export preset that includes all project resources so it picks up the locally imported track.
 
 ## Main menu and Continue integration
 
@@ -57,7 +57,7 @@ Git ignores the MP3 and its `.mp3.import` sidecar while redistribution permissio
 From the repository root, run `godot --headless --path game res://tests/game_audio_test.tscn` after import. The test generates a silent loop for lifecycle checks when the source track is unavailable.
 
 1. In Godot 4.7.2, press **F5** to start in Main Hall. Listen for quiet ambience. Walk to the Kitchen through the east door. Listen for one opening cue and check that the music continues from its existing position.
-2. Open **Settings**. Change Master Volume while the music plays. Adjust SFX Volume and use **Preview Sound**. Turn off **Enable Sound Effects**, try Preview Sound again, close Settings, and walk through another door. Only the ambience should be audible. Restore defaults and confirm the cue returns.
+2. Open **Settings**. Change Master Volume while the music plays. Adjust SFX Volume, close Settings, and walk through a door. Turn off **Enable Sound Effects**, close Settings, and walk through another door. Only the ambience should be audible. Restore defaults and confirm the cue returns.
 3. Stop the game. Open `res://maps/story_intro/story_intro.tscn` and press **F6**. Advance through the intro. Music should start on arrival in Main Hall, and that handoff should have no door cue.
 
 For the new effects, run `godot --headless --path game res://tests/investigation_effects_test.tscn`. For a listening check:

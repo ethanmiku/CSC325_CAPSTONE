@@ -2,7 +2,7 @@
 
 Author: Claude Code (Anthropic), working with Sean Wallace.
 
-The `accounts` Django app is the website players use to create an account and store their own Anthropic API key. The game only opens these pages; it doesn't sign in itself. They are separate from the JSON API under `/api/`.
+The `accounts` Django app is the website players use to create an account and save their own Anthropic API key. Godot links to an account through the browser, then uses a game token for dialogue requests. Codex implemented game account linking and key recovery so Django can select the signed-in player's key and history.
 
 ## URLs
 
@@ -14,6 +14,9 @@ The `accounts` Django app is the website players use to create an account and st
 | `/accounts/login/` | `accounts:login` | `accounts/login.html` |
 | `/accounts/signup/` | `accounts:signup` | `accounts/signup.html` |
 | `/accounts/logout/` | `accounts:logout` | `accounts/logout.html` |
+| `/accounts/game-link/` | `accounts:game_link_start` | JSON (POST only) |
+| `/accounts/game-link/<link_id>/approve/` | `accounts:game_link_approve` | `accounts/game_link_approve.html` |
+| `/accounts/game-link/<link_id>/poll/` | `accounts:game_link_poll` | JSON (POST only) |
 | `/accounts/password-reset/` | `accounts:password_reset` | `accounts/password_reset.html` |
 | `/accounts/password-reset/sent/` | `accounts:password_reset_done` | `accounts/password_reset_done.html` |
 | `/accounts/password-reset/<uidb64>/<token>/` | `accounts:password_reset_confirm` | `accounts/password_reset_confirm.html` |
@@ -30,7 +33,7 @@ Signup, login, logout, password reset, the account page (API key) and change pas
 
 Signed in, a user bar at the top right shows "Signed in as <name>" and a menu with Account, Change password and Log out. Signed out there is no menu: the login page links to Create account and Forgot your password, and the other signed-out pages link back to the login page.
 
-`/accounts/` is the account page. It requires sign-in, and signup and login send people there.
+`/accounts/` is the account page and the default destination after signup or login. A player who starts from a game link returns to that link's approval page.
 
 All of it uses the built-in `User` model, registered through `config.apps.MongoAuthConfig`. Keep it that way rather than adding a custom model.
 
@@ -63,7 +66,7 @@ Locally with `DJANGO_DEBUG=True`, `runserver` serves them straight from the app 
 - **Email**: required, and unique ignoring case (`clean_email` checks `email__iexact`). Password reset will need it, and it's what a Google account would be matched on later. The database doesn't enforce email uniqueness; the form check does, so two signups at the same moment could both pass. That's acceptable at this stage.
 - **Password and confirmation**: checked by `AUTH_PASSWORD_VALIDATORS` in `config/settings.py` (minimum length, common passwords, all-numeric, too similar to the username or email).
 
-On success the view saves the user, logs them in with `django.contrib.auth.login` (a session cookie), and redirects to `/accounts/`. On errors it re-renders the form with Django's error messages.
+On success the view saves the user, logs them in with `django.contrib.auth.login` (a session cookie), and redirects to the local `next` path when present or `/accounts/` by default. On errors it re-renders the form with Django's error messages.
 
 Google sign-in is left for later. It would mean adding `django-allauth` and Django's sites app, registering an OAuth client in Google Cloud Console with a redirect URL for each host, keeping the client secret in `.env`, and generating MongoDB-compatible migrations for allauth's models. Allauth links Google accounts to the same built-in `User`, so nothing here has to change for it.
 
@@ -75,6 +78,18 @@ Google sign-in is left for later. It would mean adding `django-allauth` and Djan
 - **No hints.** A wrong password and an unknown account get the same message ("Please enter a correct username and password…"), and the backend runs the password hasher even when no account matches, as Django's `ModelBackend` does, so response time doesn't reveal which accounts exist.
 - **Where it goes after.** `LOGIN_REDIRECT_URL` is `accounts:home`. A `?next=` on the login URL is followed only if it points at this site; anything else falls back to `/accounts/`. Someone already signed in who opens the login page is sent straight on (`redirect_authenticated_user`).
 - **One backend.** `AUTHENTICATION_BACKENDS` lists only `UsernameOrEmailBackend`, which replaces Django's `ModelBackend` rather than adding to it. With two backends, the `login(request, user)` call after signup would need an explicit `backend=` argument. It subclasses `ModelBackend`, so permissions and the `/admin/` login keep working.
+
+## Game account linking
+
+1. **Connect Account** on the Godot title screen or **Connect account** in the dialogue test scene sends `POST /accounts/game-link/`. A `201` response includes `confirmation_code`, `approval_path`, `poll_path`, `poll_secret`, `poll_interval_seconds`, and `expires_in_seconds`.
+2. Godot displays the eight-digit code and opens `approval_path` on the backend. Login and signup preserve that approval path as their return destination, including when a player switches between the two forms. The signed-in player types the code from Godot and selects **Approve**. This POST requires CSRF protection and a matching code for that specific link. After approval, Django redirects to `/accounts/` with a confirmation message so the player can save a key before returning to Godot.
+3. Godot sends a JSON body with `poll_secret` to `poll_path` every five seconds while waiting. It receives `202 pending` until the player approves, then one `200 approved` response with `access_token` and `expires_in_seconds`. A repeated redemption returns `409 already_redeemed`. An expired or locked link returns `410 link_unavailable`, so the player starts a new link.
+
+Links expire after 10 minutes or lock after five incorrect codes. Django limits link creation to 20 requests per hour per IP and polling to 90 requests per minute per IP. Those limits return `429 rate_limited`.
+
+`accounts.0002_game_auth` creates the link and token collections. Django stores digests of the code, polling secret, and game token. Issued tokens expire after 12 hours. Godot keeps its token in memory across scene changes. **Disconnect** clears the local token and the game closes any open conversation. Browser logout ends the web session. The backend checks token expiry, revocation, and whether the associated account is active on each authenticated request.
+
+See the [dialogue API contract](dialogue-api.md) for the bearer header and handling a rejected token.
 
 ## Logout
 
@@ -124,6 +139,10 @@ The account page and the change password page are marked `@never_cache` (`Cache-
 
 **Remove key** posts to `/accounts/api-key/remove/`. It's POST only, CSRF-protected and requires sign-in. GET gets 405. It deletes the player's key and shows "API key removed."
 
+### Recover a dialogue key
+
+If a key is missing, unreadable, or rejected during an interview, select **Manage API keys** in the dialogue test scene. It opens `/accounts/` in the browser. Check the account shown there, save a working key, then return to Godot and select **Send**. Godot keeps the question editable, and Django reads the latest saved key on the next request. Successful replies, closing the conversation, and disconnecting clear the draft.
+
 ### Change password vs. forgot password
 
 - **Change password** (`/accounts/password/`, `_PasswordChange`, a subclass of `PasswordChangeView`) is for a signed-in player. It asks for the current password and the new one twice, runs `AUTH_PASSWORD_VALIDATORS`, keeps the player signed in, and returns to the account page with "Your password has been changed." No email is involved.
@@ -148,7 +167,7 @@ Encryption is in `accounts/api_keys.py` (`encrypt`, `decrypt`), keyed by the `AP
 - Encrypting or decrypting without a valid one raises `ImproperlyConfigured` with the command above. The message never includes the setting's value. The account page turns this into the form error described under "Account page" rather than a 500.
 - `config/settings_ci.py` generates a fresh one for each test run.
 
-The full key is never rendered, logged or returned by the website. `AnthropicKey.get_api_key()` returns the decrypted key, ready for the dialogue endpoint. That endpoint still uses the server-wide `ANTHROPIC_API_KEY` and doesn't yet know which player is talking; connecting the two is separate work.
+The full key is never rendered, logged or returned by the website. The dialogue endpoint uses the bearer token to identify the player and calls `AnthropicKey.get_api_key()` on that player's record. Only the backend passes the decrypted key to Claude. The optional server `ANTHROPIC_API_KEY` is used by manual live evaluation.
 
 ### Error reports
 
@@ -158,7 +177,7 @@ What hides it:
 
 - `home_view` is marked `@sensitive_post_parameters('api_key')` and `@sensitive_variables('key')`; `ApiKeyForm.clean_api_key` is marked `@sensitive_variables('key')`.
 - `encrypt`, `decrypt`, `_fernet`, `check_with_anthropic` and `AnthropicKey.get_api_key` are marked `@sensitive_variables()`, which hides all their variables and those of every function they call, including the Anthropic SDK and httpx frames that hold the key in request headers.
-- `dialogue.services.generate_reply` is marked the same way for the server's `ANTHROPIC_API_KEY`.
+- `dialogue.services.generate_reply` is marked the same way for the key supplied by the dialogue view or manual evaluator. The dialogue view also marks its decrypted `api_key` local as sensitive.
 - Passwords: `signup_view` is marked `@sensitive_post_parameters('password1', 'password2')`, and `login_view` and `admin_login_view` `@sensitive_post_parameters('password')`, each as the outermost decorator so the rate-limit wrapper is covered too. Django's own `LoginView`, `PasswordChangeView` and `PasswordResetConfirmView` mark their passwords only once they run, so without this a failure before that (a database error during signup, the cache failing in the rate limit) put the plaintext password in the report.
 
 **Django only applies this when `DEBUG` is False.** With `DJANGO_DEBUG=True` (the default in `SETUP_MAC.md` and `SETUP_WIN.md`) the yellow page still shows everything, including a submitted key. That's acceptable on a developer's own machine; never run a shared or public server with `DJANGO_DEBUG=True`. The common trigger on a dev machine, a missing `API_KEY_ENCRYPTION_KEY`, is a form error rather than a 500, so it doesn't produce the page at all.
@@ -235,6 +254,7 @@ A security review of this PR found the following; each is fixed here and describ
 
 `accounts/tests.py`:
 
+- `GameLinkTests` covers keeping the approval path through signup and login, matching the code, CSRF, one-time redemption, and token authentication. `MongoDBSignupTests` also tests saving approval, issuing a single token, and rejecting it after revocation against a dedicated local MongoDB.
 - `AccountPageTests`: each URL name resolves to the path above, each signed-out page returns 200 with its template, and the account page redirects signed-out visitors to login.
 - `ApiKeyStorageTests`: encryption round-trips and hides the key; the model decrypts it; a missing `API_KEY_ENCRYPTION_KEY` gives a clear error, and a malformed one gives one without its value; the startup check returns W001, E001 or nothing; tampered ciphertext, or ciphertext from another server's key, raises `InvalidToken`.
 - `AnthropicKeyCheckTests`: the real SDK, pointed at a mock transport, sends `GET /v1/models?limit=1` with the key; 401 and 403 mean rejected; 429, 500 and network failures mean unavailable; no error text comes through.

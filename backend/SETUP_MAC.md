@@ -106,6 +106,7 @@ MONGODB_URI=your-complete-atlas-connection-string
 MONGODB_DATABASE=murder_mystery_dev
 ANTHROPIC_API_KEY=replace-with-your-api-key
 ANTHROPIC_MODEL=replace-with-selected-model-id
+API_KEY_ENCRYPTION_KEY=
 ```
 
 Generate your own secret key:
@@ -121,10 +122,12 @@ For `MONGODB_URI`, use the connection string for your database user, with all
 username/password placeholders replaced. If constructing the URI yourself,
 special characters in the username or password must be URL-encoded.
 
-For live dialogue, replace the two `ANTHROPIC_` placeholders with your API key and
-a model ID available to your Claude API account. Leave them as placeholders if
-you only need health checks or automated tests. Dialogue returns a controlled
-`503 ai_unavailable` until configured. Restart Django after changing `.env`.
+For live player dialogue, set `ANTHROPIC_MODEL` to an available model ID and set
+`API_KEY_ENCRYPTION_KEY` using the [key storage guide](docs/accounts.md#api-key-storage).
+Use the environment's existing encryption key if you share saved-key records with
+teammates. Save your own Anthropic key on `/accounts/` after starting Django.
+The `ANTHROPIC_API_KEY` placeholder is only for optional manual live evaluation.
+Restart Django after changing `.env`.
 
 If you already have `.env`, add the new variables to it; do not copy over it.
 
@@ -206,54 +209,10 @@ python manage.py test dialogue --verbosity 2
 By default, the suite mocks Claude and skips the MongoDB integration tests.
 Django still needs the configuration variables from step 4 to load settings.
 
-Leave the server running. In a second Terminal window, activate the virtual
-environment from the repository root and run this Python client. It sends a first
-message, then a follow-up using the same session ID. Both calls use your
-Claude API account and incur API charges.
-
-```bash
-source .venv/bin/activate
-python - <<'PY'
-import json
-from urllib.error import HTTPError
-from urllib.request import Request, urlopen
-from uuid import uuid4
-
-def send(payload):
-    request = Request(
-        'http://127.0.0.1:8000/api/dialogue/message/',
-        data=json.dumps(payload).encode('utf-8'),
-        headers={'Content-Type': 'application/json', 'Accept': 'application/json'},
-        method='POST',
-    )
-    try:
-        with urlopen(request, timeout=60) as response:
-            return json.load(response)
-    except HTTPError as error:
-        print('HTTP', error.code, error.read().decode('utf-8'))
-        raise SystemExit(1)
-
-game_session_id = str(uuid4())
-message = 'Where were you last night?'
-first = send({
-    'game_session_id': game_session_id,
-    'npc_id': 'butler',
-    'message': message,
-})
-print(json.dumps(first, indent=2))
-follow_up = send({
-    'game_session_id': game_session_id,
-    'npc_id': 'butler',
-    'message': 'Did you hear anything while you were there?',
-})
-print(json.dumps(follow_up, indent=2))
-PY
-```
-
-For a validation check without a paid call, use `message = ''` in this example.
-The first request should return `400 invalid_request` and the client will exit.
-For request rules and Godot responsibilities, see the
-[API contract](docs/dialogue-api.md).
+Keep Django running and follow the [Godot dialogue test walkthrough](docs/dialogue-api.md#godot-integration-handoff)
+to link your account and save a key. Ask Arthur a question, then ask a follow-up
+in the same playthrough. These calls use your saved Anthropic key and can incur
+API charges. For request fields and error codes, see the [API contract](docs/dialogue-api.md).
 
 ## Returning to work later
 
@@ -292,7 +251,8 @@ python manage.py migrate
 | TLS certificate verification fails after installing Python from python.org | Run the installer's `Install Certificates.command` in the Python 3.14 folder under Applications; keep certificate verification enabled. |
 | Port 8000 is in use | Stop the other server or run `python manage.py runserver 8001` and open http://127.0.0.1:8001/. |
 | `No module named anthropic` | Activate `.venv` and reinstall `backend/requirements.txt` from the repository root. |
-| Dialogue returns `503 ai_unavailable` | Check the key, model ID, API access/billing, provider availability, and network access. Restart Django after editing `.env`. Provider failures intentionally share a generic response. |
+| Dialogue returns a `409` key error | Open **Manage API keys** and save a working key on the same account, then resend the question. |
+| Dialogue returns `503 ai_unavailable` | Check the model ID, backend encryption configuration, provider availability, and network access. Restart Django after editing `.env`. |
 | Dialogue returns `504 ai_timeout` | The Claude request timed out. Retry manually when ready; the backend does not retry automatically. |
 | Dialogue returns `502 ai_invalid_response` | The provider reply was empty, oversized, or cut off at the token limit. |
 

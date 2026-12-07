@@ -152,7 +152,7 @@ func _check_mixer() -> void:
 	var door: AudioStreamPlayer = GameAudio.get_node("DoorOpen")
 	toggle.pressed.emit()
 	_check(AudioServer.get_bus_send(sfx) == &"Master" and music.bus == &"Master"
-		and door.bus == &"SFX" and menu.test_sfx_player.bus == &"SFX", "Master controls both paths and door and preview use SFX")
+		and door.bus == &"SFX", "Master controls both paths and the door uses SFX")
 	menu.sfx_slider.value = 30
 	_check(is_equal_approx(AudioServer.get_bus_volume_linear(sfx), 0.3)
 		and not AudioServer.is_bus_mute(sfx) and is_equal_approx(AudioServer.get_bus_volume_linear(0), 1.0),

@@ -71,6 +71,9 @@ func _ready() -> void:
     var bed_sleep := preload("res://progression/bed_sleep.gd").new()
     bed_sleep.name = "BedSleep"
     add_child(bed_sleep)
+    var story_events := preload("res://progression/story_events.gd").new()
+    story_events.name = "StoryEvents"
+    add_child(story_events)
     
 func _update_visibility() -> void:
     visible = get_tree().current_scene is Room
