@@ -1,14 +1,17 @@
 # Accounts app
 
-Author: Claude Code (Anthropic), working with Sean Wallace.
+Author: Claude Code (Anthropic), working with Sean Wallace and Angel Mendez.
 
 The `accounts` Django app is the website players use to create an account and save their own Anthropic API key. Godot links to an account through the browser, then uses a game token for dialogue requests. Codex implemented game account linking and key recovery so Django can select the signed-in player's key and history.
 
 ## URLs
 
+Codex added a temporary (302) redirect from the site root (`/`) to `/accounts/` so visitors can reach their account from the base URL. Signed-out visitors continue to `/accounts/login/?next=/accounts/` and return to the account page after signing in.
+
 | URL | URL name | Template |
 | --- | --- | --- |
 | `/accounts/` | `accounts:home` | `accounts/home.html` |
+| `/accounts/delete/` | `accounts:account_delete` | `accounts/account_delete.html` |
 | `/accounts/api-key/remove/` | `accounts:api_key_remove` | (POST only, redirects) |
 | `/accounts/password/` | `accounts:password_change` | `accounts/password_change.html` |
 | `/accounts/login/` | `accounts:login` | `accounts/login.html` |
@@ -31,7 +34,7 @@ The names follow Django's own auth views (`login`, `logout`, `password_reset`), 
 
 Signup, login, logout, password reset, the account page (API key) and change password work. Every page extends `accounts/base.html`, which holds the user bar and shows any Django messages. The pages use the Blackwood Manor theme; see Styling below.
 
-Signed in, a user bar at the top right shows "Signed in as <name>" and a menu with Account, Change password and Log out. Signed out there is no menu: the login page links to Create account and Forgot your password, and the other signed-out pages link back to the login page.
+Signed in, a user bar at the top right shows "Signed in as <name>" and a menu with Account, Change password, Log out and Delete account. Signed out there is no menu: the login page links to Create account and Forgot your password, and the other signed-out pages link back to the login page.
 
 `/accounts/` is the account page and the default destination after signup or login. A player who starts from a game link returns to that link's approval page.
 
@@ -42,7 +45,10 @@ All of it uses the built-in `User` model, registered through `config.apps.MongoA
 Sean designed the pages in HTML mockups (Figma "Main Screen" colours and type); this section describes how they were brought into the templates. Author: Claude Code (Anthropic), working with Sean Wallace.
 
 - **Files.** `accounts/static/accounts/blackwood.css` is the whole theme. It loads the pixel fonts from `fonts/` (Jacquard 24, Silkscreen, Pixelify Sans, self-hosted under the OFL, licences next to them) and the blurred manor background `mansion-blurred.png`.
-- **Layout.** One centered column: the "Blackwood Manor" title, then each page's content in `section.panel` boxes. The login page adds a teal Create account box under the login box. A GitHub link to the team repo sits at the bottom of every page; its icon is the Simple Icons mark (CC0). Under 760 px wide everything scales down.
+- **Layout.** One centered column holds the "Blackwood Manor" title and each page's panels. The login page adds a teal Create account box below the login form. Codex placed the GitHub link directly below the last panel so it follows the content on short and long pages. Its icon is the Simple Icons mark (CC0).
+- **Mobile layout.** Codex adjusted sizing at widths up to 760 px and on short touch screens in landscape so forms are easier to read and use. Panels use the available width up to their maximum. Form fields use at least 16 px text, and form buttons and the account menu use 44 px tap targets. The footer sits below the content on short screens, and the user bar truncates long names when space is limited. Safe-area padding keeps the title, forms, menu, and footer clear of screen cutouts.
+- **Mansion background.** The site uses an edge-to-edge viewport. The mansion and its overlay are fixed to the largest viewport height so the crop stays steady as browser controls expand and collapse. Codex added a matching document backdrop for screen edges where Safari can clip the fixed layers. Browsers with scroll-driven animation keep this backdrop aligned as the page scrolls. The mobile layout uses the small viewport height to keep content placement steady, and the root disables vertical overscroll where supported. On narrow portrait screens, the crop centers on the mansion and the overlay fades vertically.
+- **Page polish.** Codex aligned panel headings and form spacing and gave status messages, form errors, and rate limits solid backgrounds for readability. The shared template sets the browser theme color to match the page and uses the game's brass key artwork for the favicon.
 - **User bar.** A `<details>` element, so the menu opens without JavaScript. It's in `base.html`'s `userbar` block and only shows when signed in. `login.html` overrides the block to leave it out. The menu marks the current page with `aria-current="page"`.
 - **Blocks.** Besides `title` and `content`, `base.html` has `body_class` (the account page sets `account` for a wider column) and `userbar`.
 - **Labels.** Field labels have no trailing colon. Our forms and the Django forms the password pages use (`ThemedPasswordChangeForm`, `ThemedPasswordResetForm`, `ThemedSetPasswordForm`) all mix in `accounts.forms.NoLabelSuffix`.
@@ -78,6 +84,12 @@ Google sign-in is left for later. It would mean adding `django-allauth` and Djan
 - **No hints.** A wrong password and an unknown account get the same message ("Please enter a correct username and password…"), and the backend runs the password hasher even when no account matches, as Django's `ModelBackend` does, so response time doesn't reveal which accounts exist.
 - **Where it goes after.** `LOGIN_REDIRECT_URL` is `accounts:home`. A `?next=` on the login URL is followed only if it points at this site; anything else falls back to `/accounts/`. Someone already signed in who opens the login page is sent straight on (`redirect_authenticated_user`).
 - **One backend.** `AUTHENTICATION_BACKENDS` lists only `UsernameOrEmailBackend`, which replaces Django's `ModelBackend` rather than adding to it. With two backends, the `login(request, user)` call after signup would need an explicit `backend=` argument. It subclasses `ModelBackend`, so permissions and the `/admin/` login keep working.
+
+## Account deletion
+
+Codex added **Delete account** to the signed-in menu so players can permanently remove their account from mobile or desktop. Opening the page shows a confirmation form and a **Cancel** link back to the account page. Deletion requires a CSRF-protected POST with the current password. The endpoint accepts five attempts per hour per account.
+
+Django's cascade removes the saved Anthropic key, approved game links, issued game tokens, and dialogue exchanges associated with the account. After deletion, Django clears the browser session and redirects to login with a confirmation message. The dialogue API rejects the old bearer token with HTTP 401.
 
 ## Game account linking
 
@@ -263,6 +275,7 @@ A security review of this PR found the following; each is fixed here and describ
 - `ErrorReportTests`: Django's error report (HTML and text) for a database error while saving a key, and for an unexpected failure inside the SDK, doesn't contain the key. A database error during signup doesn't show either password, and the cache failing inside the login rate limit doesn't show the login password. Those passwords are module constants (`SIGNUP_PASSWORD_1`, `SIGNUP_PASSWORD_2`) at the top of the file, because the report quotes the source lines around each frame and would show a literal written in the test. The SDK test also checks that with `DEBUG` on the key *is* in the report, which shows the test reaches a frame that holds it. `dialogue/test_api.py` has the same test for `generate_reply`.
 - `AccountPageViewTests`: no key saved (the key form, no remove button), a saved key shown by its date and last four with no key form, a key without `sk-ant-`, rejected and unchecked keys not saved, a valid key saved encrypted, a missing or malformed encryption key giving a 503 form error and saving nothing, the 6th save in an hour returning 429, an over-long key or one with a space, tab, newline, control or null character rejected without calling Anthropic or saving, a 512-character key accepted, a signed-out save going to login with no call or save, a save without a CSRF token getting 403, a `user`, `user_id` or `pk` field in the form being ignored (the save is always for the signed-in user), and the account and change password pages carrying `no-store`. `get_saved_key`, `check_with_anthropic` and `AnthropicKey.objects` are mocked.
 - `ApiKeyRemoveTests`: POST removes, GET gets 405, a POST without a CSRF token gets 403, signed-out visitors go to login, and another user's id in the form is ignored.
+- `AccountDeleteTests` covers login, confirmation, CSRF, password validation, rate limits, database failures, and logout. `MongoDBSignupTests` also verifies cascade deletion and rejection of the old bearer token.
 - `PasswordChangeTests`: login required, and the form asks for the current password and the new one twice.
 - `SignupTests`: the form's fields, mismatched passwords, missing email, duplicate email, a valid signup logging in and redirecting, and the 21st POST in an hour returning 429. Username and email lookups are mocked by patching `QuerySet.exists`, and `SignupForm.save` and `login` are mocked, so no database is needed.
 - `UsernameOrEmailBackendTests`: username, email ignoring case, username tried before email, wrong password, inactive user, an email shared by two accounts, an unknown account still running the hasher. `User.objects` is patched with a fake lookup.

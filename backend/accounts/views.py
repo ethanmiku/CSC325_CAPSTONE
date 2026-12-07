@@ -3,7 +3,7 @@ import re
 
 from django.conf import settings
 from django.contrib import admin, messages
-from django.contrib.auth import login
+from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import (
     LoginView,
@@ -14,17 +14,20 @@ from django.contrib.auth.views import (
     PasswordResetView,
 )
 from django.core.exceptions import ImproperlyConfigured
+from django.db import DatabaseError
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.debug import sensitive_post_parameters, sensitive_variables
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
 
 from . import api_keys
 from .forms import (
+    AccountDeleteForm,
     ApiKeyForm,
     LoginForm,
     SignupForm,
@@ -128,6 +131,34 @@ def api_key_remove_view(request):
     AnthropicKey.objects.filter(user=request.user).delete()
     messages.info(request, 'API key removed.')
     return redirect('accounts:home')
+
+
+@never_cache
+@sensitive_post_parameters('password')
+@login_required
+@require_http_methods(['GET', 'POST'])
+@csrf_protect
+@ratelimit(key='user', rate='5/h', method='POST', block=False)
+@sensitive_variables('form')
+def account_delete_view(request):
+    template = 'accounts/account_delete.html'
+    if request.method == 'POST' and request.limited:
+        return render(request, template, {'limited': True}, status=429)
+
+    form = AccountDeleteForm(request.user, request.POST if request.method == 'POST' else None)
+    if form.is_valid():
+        try:
+            request.user.delete()
+        except DatabaseError:
+            logger.exception('Account deletion failed.')
+            form.add_error(None, 'Account deletion could not be completed. Please try again.')
+            return render(request, template, {'form': form}, status=503)
+
+        logout(request)
+        messages.success(request, 'Your account has been deleted.')
+        return redirect('accounts:login')
+
+    return render(request, template, {'form': form})
 
 
 # Rate limits count POSTs in Django's cache. Behind a reverse proxy the 'ip'
