@@ -21,7 +21,7 @@ func _ready() -> void:
 	_interact_button.pressed.connect(_interact)
 	_dialogue_box.question_submitted.connect(_ask_question)
 	_dialogue_box.closed.connect(_close_conversation)
-	_dialogue_box.scripted_line_finished.connect(_dialogue_box.close)
+	_dialogue_box.scripted_line_finished.connect(_finish_arthur_greeting)
 	GameAuth.status_changed.connect(_update_account_panel)
 	GameAuth.approval_ready.connect(_open_link_in_browser)
 	_account_action.pressed.connect(_account_action_pressed)
@@ -72,12 +72,16 @@ func _interact() -> void:
 	_player.set_controls_enabled(false)
 	_touch_controls.set_enabled(false)
 	_interact_button.set_shown(false)
-	if GameAuth.access_token().is_empty():
+	if _npc_id == ARTHUR_ID:
 		_dialogue_box.show_scripted_line(target.name, _arthur_greeting())
 		return
 	_dialogue_box.open(target.name)
-	if _npc_id == ARTHUR_ID:
-		_dialogue_box.show_reply(_arthur_greeting())
+
+func _finish_arthur_greeting() -> void:
+	if GameAuth.access_token().is_empty():
+		_dialogue_box.close()
+	else:
+		_dialogue_box.open($Arthur.name)
 
 func _arthur_greeting() -> String:
 	return ArthurDayDialogue.greeting_for_day(

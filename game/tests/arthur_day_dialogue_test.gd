@@ -32,11 +32,12 @@ func _check_playtest(checks: Dictionary) -> void:
 	var player = room.get_node("Player")
 	player.position = arthur.position + Vector2(0, -48)
 	player.face("down")
-	await get_tree().physics_frame
+	for _frame in range(3):
+		await get_tree().physics_frame
 	var dialogue := room.get_node("DialogueBox") as DialogueBox
-	room._interact()
+	await _tap_key(KEY_ENTER)
 	await get_tree().process_frame
-	checks["Arthur speaks without an account on Day 1"] = dialogue.is_open() and _reply_text(dialogue).contains("first rounds")
+	checks["Enter opens Arthur's Day 1 greeting without an account"] = dialogue.is_open() and _reply_text(dialogue).contains("first rounds")
 	for _page in range(8):
 		if not dialogue.is_open():
 			break
@@ -44,15 +45,55 @@ func _check_playtest(checks: Dictionary) -> void:
 	checks["Finishing the greeting restores player control"] = not dialogue.is_open() and player._controls_enabled
 	dialogue.close()
 
-	var advance := InputEventKey.new()
-	advance.physical_keycode = KEY_N
-	advance.pressed = true
-	room._unhandled_input(advance)
+	await _tap_key(KEY_N)
 	checks["The test shortcut advances the investigation to Day 2"] = CaseProgression.current_day() == 2
 	checks["The watch is recorded in the current investigation"] = EvidenceState.is_discovered(ArthurDayDialogue.POCKET_WATCH_ID)
-	room._interact()
+	await _check_signed_in_greeting(room, dialogue, checks)
+
+
+func _check_signed_in_greeting(room: Node, dialogue: DialogueBox, checks: Dictionary) -> void:
+	var submitted: Array[String] = []
+	dialogue.question_submitted.disconnect(Callable(room, "_ask_question"))
+	dialogue.question_submitted.connect(func(question: String) -> void: submitted.append(question))
+	GameAuth._token = "dialogue-test-token"
+	GameAuth._token_expires_ms = Time.get_ticks_msec() + 60_000
+	await get_tree().physics_frame
 	await get_tree().process_frame
-	checks["Arthur mentions the recorded watch on Day 2"] = dialogue.is_open() and _reply_text(dialogue).contains("broken pocket watch")
+	var interaction := room.get_node("InteractionButton/Button") as Button
+	var click_position := interaction.get_global_transform_with_canvas() * (interaction.size / 2.0)
+	for pressed in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = click_position
+		click.global_position = click_position
+		click.pressed = pressed
+		get_viewport().push_input(click, true)
+		await get_tree().process_frame
+	await get_tree().process_frame
+	checks["The on-screen button opens Arthur's Day 2 greeting"] = dialogue.is_open() and _reply_text(dialogue).contains("broken pocket watch")
+
+	var question := dialogue.get_node("Panel/Margin/VBox/QuestionRow/Question") as LineEdit
+	checks["Question input stays hidden during the signed-in greeting"] = dialogue.is_open() and not question.is_visible_in_tree()
+	question.text_submitted.emit("Sent too early")
+	checks["The greeting does not accept an early question"] = submitted.is_empty()
+	for _page in range(8):
+		if question.is_visible_in_tree():
+			break
+		await _tap_key(KEY_ENTER)
+	checks["Finishing the greeting focuses question input"] = question.is_visible_in_tree() and question.has_focus()
+	question.text = "What did you find?"
+	await _tap_key(KEY_ENTER)
+	checks["Enter submits a question after the greeting"] = submitted == ["What did you find?"]
+
+
+func _tap_key(key: Key) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = pressed
+		get_viewport().push_input(event, true)
+		await get_tree().process_frame
 
 
 func _reply_text(dialogue: DialogueBox) -> String:
