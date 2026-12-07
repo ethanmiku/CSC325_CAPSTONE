@@ -17,6 +17,9 @@ const SETTINGS_OVERLAY = preload("res://ui/settings_menu/settings_overlay.tscn")
 const EVIDENCE_INTERACTOR = preload("res://entities/player/interactor.tscn")
 const EVIDENCE_DISPLAY = preload("res://ui/evidence_display/evidence_display.tscn")
 const INTERACTION_BUTTON = preload("res://ui/interaction_button/interaction_button.tscn")
+const EVE = preload("res://entities/eve_appleton/eve.tscn")
+const EVE_ROOM := "res://maps/dining_room/dining_room.tscn"
+const EVE_POSITION := Vector2(56, 127)
 
 @export var default_spawn := "start"
 # True in rooms small enough to show whole: the camera sits on the room's centre instead of
@@ -42,6 +45,15 @@ func _ready() -> void:
 		_fit_camera()
 		_camera.reset_smoothing()
 	_setup_evidence_interaction(settings_overlay.get_node("SettingsButton") as Control)
+	_place_eve()
+
+# Greetings query live state on every interaction; no day-change respawn is needed.
+func _place_eve() -> void:
+	if scene_file_path != EVE_ROOM or $Entities.has_node("Eve"):
+		return
+	var eve := EVE.instantiate() as Node2D
+	eve.position = EVE_POSITION
+	$Entities.add_child(eve)
 
 func _setup_evidence_interaction(settings_button: Control) -> void:
 	var button := get_node_or_null("InteractionButton") as InteractionButton

@@ -12,6 +12,7 @@ const LOADING_DOT_INTERVAL = 0.4
 @export var compact_cutscene_layout := false
 
 @onready var _panel: PanelContainer = $Panel
+@onready var _margin: MarginContainer = $Panel/Margin
 @onready var _speaker: Label = $Panel/Margin/VBox/Speaker
 @onready var _body: Label = $Panel/Margin/VBox/Body
 @onready var _question_row: HBoxContainer = $Panel/Margin/VBox/QuestionRow
@@ -175,7 +176,10 @@ func _finish_page() -> void:
 # Splits text into pages of max_lines_visible lines, wrapped the same way the body label wraps
 func _paginate(text: String) -> PackedStringArray:
 	var paragraph := TextParagraph.new()
-	paragraph.width = _body.size.x
+	# The nested label may still have its initial size when the dialogue first opens.
+	var border_width := _panel.get_theme_stylebox("panel").get_minimum_size().x
+	var padding_width := _margin.get_theme_constant("margin_left") + _margin.get_theme_constant("margin_right")
+	paragraph.width = maxf(1.0, _panel.size.x - border_width - padding_width)
 	paragraph.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 	paragraph.add_string(text, _body.get_theme_font("font"), _body.get_theme_font_size("font_size"))
 

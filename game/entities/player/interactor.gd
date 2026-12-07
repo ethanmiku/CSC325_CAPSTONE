@@ -1,9 +1,14 @@
 class_name EvidenceInteractor
 extends Node
-## Completes an investigation on the evidence object selected by the player's ray.
+## Handles room interactions selected by the player's ray.
 
 signal clue_found(player: CharacterBody2D)
 signal display_open_changed(is_open: bool)
+
+const EVE_ID := "eve_appleton"
+const EVE_NAME := "Eve Appleton"
+const EVE_DAY_DIALOGUE = preload("res://entities/eve_appleton/eve_day_dialogue.gd")
+const DIALOGUE_BOX = preload("res://ui/dialogue_box/dialogue_box.tscn")
 
 @export var show_unavailable_button := false
 
@@ -11,18 +16,30 @@ var is_display_open: bool = false
 var _player: CharacterBody2D
 var _button: InteractionButton
 var _touch_controls: TouchControls
+var _dialogue: DialogueBox
+var _active_npc_id := ""
 
 
 func bind_controls(player: CharacterBody2D, button: InteractionButton, touch_controls: TouchControls = null) -> void:
 	_player = player
 	_button = button
 	_touch_controls = touch_controls
-	_button.pressed.connect(investigate)
+	_button.pressed.connect(_interact)
 	_update_button()
 
 
 func _physics_process(_delta: float) -> void:
 	_update_button()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_echo() or not event.is_action_pressed("ui_accept"):
+		return
+	var target := _npc_target(true)
+	if target == null:
+		return
+	get_viewport().set_input_as_handled()
+	_open_npc_dialogue(target)
 
 
 func _exit_tree() -> void:
@@ -41,12 +58,65 @@ func _evidence_target(refresh: bool = false) -> EvidenceObject:
 	return target if target != null and target.can_investigate() else null
 
 
+func _npc_target(refresh: bool = false) -> Node:
+	if not _can_use_controls():
+		return null
+	var target: Node = _player.get_interact_target(refresh)
+	if target == null:
+		return null
+	var npc_id: String = target.get_meta("npc_id", "")
+	if npc_id == EVE_ID:
+		return target
+	return null
+
+
 func _update_button() -> void:
 	if not is_instance_valid(_button):
 		return
-	var available := _evidence_target() != null
+	var available := _evidence_target() != null or _npc_target() != null
 	_button.set_available(available)
 	_button.set_shown(available or (show_unavailable_button and _can_use_controls()))
+
+
+func _interact() -> void:
+	var target := _npc_target(true)
+	if target != null:
+		_open_npc_dialogue(target)
+	else:
+		investigate()
+
+
+func _open_npc_dialogue(target: Node) -> void:
+	if not try_open_display():
+		return
+	_active_npc_id = target.get_meta("npc_id")
+	if not is_instance_valid(_dialogue):
+		_dialogue = DIALOGUE_BOX.instantiate()
+		add_child(_dialogue)
+		_dialogue.scripted_line_finished.connect(_finish_npc_greeting)
+		_dialogue.question_submitted.connect(_ask_npc)
+		_dialogue.closed.connect(dismiss)
+	var day := CaseProgression.current_day()
+	var has_letter := EvidenceState.is_discovered(EVE_DAY_DIALOGUE.TORN_LETTER_ID)
+	var has_ledger := EvidenceState.is_discovered(EVE_DAY_DIALOGUE.LEDGER_ID)
+	var greeting := EVE_DAY_DIALOGUE.greeting_for_day(day, has_letter, has_ledger)
+	_dialogue.show_scripted_line(EVE_NAME, greeting)
+
+
+func _finish_npc_greeting() -> void:
+	if GameAuth.access_token().is_empty():
+		_dialogue.close()
+	else:
+		_dialogue.open(EVE_NAME)
+
+
+func _ask_npc(question: String) -> void:
+	_dialogue.show_loading()
+	var result := await ClaudeDialogue.send_message(_active_npc_id, question)
+	if result.ok:
+		_dialogue.show_reply(result.reply)
+	else:
+		_dialogue.show_error(result.message)
 
 
 func investigate() -> bool:
@@ -66,7 +136,7 @@ func dismiss() -> void:
 	_set_display_open(false)
 
 
-## Acquires the display lock for the journal.
+## Acquires the display lock for the journal or a conversation.
 func try_open_display() -> bool:
 	if not _can_use_controls():
 		return false
