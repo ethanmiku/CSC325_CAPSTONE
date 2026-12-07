@@ -206,6 +206,10 @@ main form button[type=submit].danger:not(.secondary) {
     color: var(--ink);
 }
 main form button[type=submit].danger:not(.secondary):hover { background: #ffb0a3; }
+main form button[type=submit].danger:not(.secondary):active {
+    background: #cc7567;
+    border-color: #cc7567;
+}
 
 .account-delete input[type=password] {
     min-height: 44px;
