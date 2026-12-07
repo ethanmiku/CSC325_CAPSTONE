@@ -11,6 +11,8 @@ var _route_day := 0
 var _route_marker
 var _panel: PanelContainer
 var _scene_links: Dictionary = {}
+var _available_doors: Array[Door] = []
+var _route_door: Door
 const GUEST_ROOM := "res://maps/guest_room/guest_room.tscn"
 const TIRED := "You're feeling tired. Sleep to begin the next investigation day and discover new clues. "
 
@@ -47,6 +49,7 @@ func _ready() -> void:
 	CaseProgression.day_changed.connect(_on_day_changed)
 	EvidenceState.evidence_discovered.connect(_on_evidence_discovered)
 	EvidenceState.discoveries_reset.connect(_refresh)
+	TutorialProgress.progress_reset.connect(_reset)
 	get_tree().scene_changed.connect(_refresh)
 	hide()
 
@@ -129,15 +132,22 @@ func _update_route() -> void:
 			_message.text = TIRED + "Go to your bed in the ground-floor Guest Room to rest."
 
 func _next_door(room: Room) -> Door:
-	var best: Door
-	var distance := 100000
+	var available: Array[Door] = []
 	for node in room.get_node("Doors").get_children():
 		if node is Door and not node.locked:
-			var steps := _distance_to_guest(node.target_scene)
-			if steps >= 0 and steps < distance:
-				distance = steps
-				best = node
-	return best
+			available.append(node)
+	if available == _available_doors:
+		return _route_door
+
+	_available_doors = available
+	_route_door = null
+	var distance := 100000
+	for door in available:
+		var steps := _distance_to_guest(door.target_scene)
+		if steps >= 0 and steps < distance:
+			distance = steps
+			_route_door = door
+	return _route_door
 
 func _distance_to_guest(start: String) -> int:
 	var queue: Array = [[start, 0]]
@@ -176,6 +186,8 @@ func _links_for(path: String) -> Array:
 
 func _clear_route() -> void:
 	_route_day = 0
+	_available_doors.clear()
+	_route_door = null
 	hide()
 	if is_instance_valid(_route_marker):
 		_route_marker.queue_free()
