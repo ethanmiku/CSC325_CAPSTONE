@@ -15,6 +15,12 @@ var _investigation := false
 var _loading := false
 
 
+func _ready() -> void:
+	# Follow the linked account: connecting sets it, Disconnect and Log Out clear it.
+	GameAuth.status_changed.connect(func() -> void: set_account_id(GameAuth.account_id()))
+	set_account_id(GameAuth.account_id())
+
+
 ## Call after sign-in, and pass an empty string when the account session ends.
 func set_account_id(account_id: String) -> void:
 	if _account_id != account_id:

@@ -22,6 +22,7 @@ func _ready() -> void:
 	# Keep this harness alive when the current room is replaced.
 	get_tree().current_scene = null
 	await get_tree().process_frame
+	_check_account_follows_game_auth()
 	var account := "save-test-" + Crypto.new().generate_random_bytes(16).hex_encode()
 	SaveGame.set_account_id(account)
 	var path := "user://saves/" + account.sha256_text() + ".json"
@@ -224,6 +225,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _exit_tree() -> void:
 	if not _manual_path.is_empty():
 		DirAccess.remove_absolute(_manual_path)
+
+
+func _check_account_follows_game_auth() -> void:
+	var token := "t".repeat(GameAuth.CREDENTIAL_LENGTH)
+	GameAuth._receive_token({"access_token": token, "expires_in_seconds": 60, "account_id": "65a1f0c2e4b0a1b2c3d4e5f6"})
+	_check(GameAuth.account_id() == "65a1f0c2e4b0a1b2c3d4e5f6" and SaveGame._account_id == GameAuth.account_id(),
+		"An approved link sets the save account from the server's account ID")
+	GameAuth._receive_token({"access_token": token, "expires_in_seconds": 60, "account_id": "../escape"})
+	_check(GameAuth.account_id().is_empty() and SaveGame._account_id.is_empty(),
+		"A malformed account ID leaves saving signed out")
+	GameAuth._receive_token({"access_token": token, "expires_in_seconds": 60, "account_id": "65a1f0c2e4b0a1b2c3d4e5f6"})
+	GameAuth.disconnect_account()
+	_check(GameAuth.account_id().is_empty() and SaveGame._account_id.is_empty(),
+		"Disconnect clears the save account")
 
 
 func _seed_progress() -> void:
