@@ -6,6 +6,7 @@ app_name = 'accounts'
 
 urlpatterns = [
     path('', views.home_view, name='home'),
+    path('delete/', views.account_delete_view, name='account_delete'),
     path('api-key/remove/', views.api_key_remove_view, name='api_key_remove'),
     path('password/', views.password_change_view, name='password_change'),
     path('login/', views.login_view, name='login'),

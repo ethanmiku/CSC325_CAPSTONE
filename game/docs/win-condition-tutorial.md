@@ -8,7 +8,7 @@ This branch builds on the US-13 day-progression branch, which builds on #85 and 
 
 The final-evidence objective follows the existing story-conclusion integration contract (Day 3 plus Brass Key and Financial Ledger). The standalone ending and its gameplay authorization remain separate work; current main's CaseProgression advances days but does not launch that ending. The tutorial does not claim to implement that integration or mark any case solved.
 
-Run res://tests/win_condition_guide_test.tscn headlessly. It checks acknowledgment, message, shared completion, non-repetition, reset, and unchanged case state both before and after collecting all authored clues. Manually review both study clues, collect the remaining Day 1 clue, confirm Sleep at the ground-floor Guest Room bed and wait for the day explanation, acknowledge the final lesson, and verify normal investigation continues.
+Run res://tests/win_condition_guide_test.tscn headlessly. It confirms sleep in the actual Guest Room, checks that the Day 2 explanation finishes before the final lesson appears, and verifies that acknowledging the lesson leaves the case and player controls intact. It also checks shared completion, non-repetition, reset, and behavior with all authored clues collected. Manually review both study clues, collect the remaining Day 1 clue, confirm Sleep at the ground-floor Guest Room bed and wait for the day explanation, acknowledge the final lesson, and verify normal investigation continues.
 
 The US-13 dependency now incorporates codex/user-story-1-sleep. Collecting clues unlocks sleep instead of advancing automatically. Evidence clearing and a coordinated New Game reset are distinct; this tutorial does not reset gameplay days.
 
@@ -19,4 +19,4 @@ Tutorial completion is stored outside Git, so restarting with F6 does not clear 
 The sleep gameplay dependency (#95) is now merged into main. This branch inherits the current baseline through #84, #85, and #93. Main's F5 entry opens the account/menu shell; New Game and Continue routing remains separate work, so use the documented F6 scene for tutorial checks.
 
 
-The explanation uses the same mahogany background, gold border/text, and 6px corners as the journal and sleep hints. Its acknowledgment button, layout, and completion rules are unchanged. Authors: John Rosario Castro; Codex (AI-assisted visual consistency).
+The explanation uses the same mahogany background, gold border/text, and 6px corners as the journal and sleep hints. The lesson appears below a visible story banner. Authors: John Rosario Castro; Codex (AI-assisted visual consistency).

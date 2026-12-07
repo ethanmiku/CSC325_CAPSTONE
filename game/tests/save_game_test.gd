@@ -22,6 +22,7 @@ func _ready() -> void:
 	# Keep this harness alive when the current room is replaced.
 	get_tree().current_scene = null
 	await get_tree().process_frame
+	_check_account_follows_game_auth()
 	var account := "save-test-" + Crypto.new().generate_random_bytes(16).hex_encode()
 	SaveGame.set_account_id(account)
 	var path := "user://saves/" + account.sha256_text() + ".json"
@@ -55,7 +56,8 @@ func _ready() -> void:
 	var no: Button = menu.get_node("%CancelSave")
 	var feedback: Label = menu.get_node("%SaveFeedback")
 	toggle.pressed.emit()
-	_check(menu.get_node("%LogOutButton").disabled, "Log Out is disabled")
+	_check(save_button.visible and menu.get_node("%LogOutButton").visible and not menu.get_node("%LogOutButton").disabled,
+		"Room Settings shows Save Game and an enabled Log Out")
 	save_button.pressed.emit()
 	_check(no.is_visible_in_tree() and not SaveGame.has_save(), "Save Game prompts before writing")
 	no.pressed.emit()
@@ -116,9 +118,6 @@ func _ready() -> void:
 	SaveGame.set_account_id("")
 	_check(not SaveGame.has_save() and not SaveGame.save_current_game().is_empty(), "Signed-out client cannot access slots")
 	SaveGame.set_account_id(account)
-	_check(SaveGame.reset_for_new_game() == ERR_UNAVAILABLE and CaseProgression.current_day() == 1
-		and EvidenceState.get_discovered() == [WATCH, OPENER] and ClaudeDialogue.get_playthrough_id() == uuid
-		and SaveGame.has_save(), "New Game declines a reset it cannot complete and preserves the slot")
 
 	for change in [
 		{"version": 999}, {"account": "other"}, {"room": "../story_intro"},
@@ -145,12 +144,10 @@ func _ready() -> void:
 	EvidenceState.evidence_discovered.connect(
 		func(_clue: EvidenceData) -> void: EvidenceState.reset(), CONNECT_ONE_SHOT
 	)
-	var before_failed_load := ClaudeDialogue.get_playthrough_id()
 	_check(not (await SaveGame.load_saved_game()).is_empty()
-		and EvidenceState.discovered_count() == 0 and not music.playing
-		and get_tree().current_scene.scene_file_path == TITLE
-		and ClaudeDialogue.get_playthrough_id() == before_failed_load,
-		"Continue rejects a partial application without opening the room or starting audio")
+		and EvidenceState.discovered_count() == 0 and CaseProgression.current_day() == 1 and not music.playing
+		and get_tree().current_scene.scene_file_path == TITLE and ClaudeDialogue.get_playthrough_id() != uuid,
+		"A partial restore falls back to a fresh case without opening the room or starting audio")
 	var load_error := await SaveGame.load_saved_game()
 	_check(load_error.is_empty(), "Continue accepts the valid Day 1 slot")
 	if load_error.is_empty():
@@ -174,14 +171,18 @@ func _ready() -> void:
 	later.room = "main_hall"
 	later.evidence_ids = day_two_ids
 	_write(path, JSON.stringify(later))
-	_check(SaveGame.has_save() and not (await SaveGame.load_saved_game()).is_empty()
-		and CaseProgression.current_day() == 1 and EvidenceState.get_discovered() == [WATCH, OPENER]
-		and not music.playing, "Cold Day 2 Continue fails without applying partial state or starting audio")
-	EvidenceState.discover(VIAL)
-	_check(DayProgression.state.end_day(1), "Day 1 advances through the authoritative state")
-	_check((await SaveGame.load_saved_game()).is_empty() and CaseProgression.current_day() == 2
-		and EvidenceState.get_discovered() == [WATCH, OPENER, VIAL, FABRIC, FOOTPRINTS, LETTER],
-		"Day 2 Continue restores all six clues when the authoritative day is already correct")
+	var story_events := DayProgression.get_node("StoryEvents")
+	# A notice left over from the case in memory must not follow the player into the save.
+	story_events.pending.append("story_day_1")
+	DayProgression.show_alert("Old alert")
+	_check(CaseProgression.current_day() == 1 and SaveGame.has_save()
+		and (await SaveGame.load_saved_game()).is_empty() and CaseProgression.current_day() == 2
+		and EvidenceState.get_discovered() == [WATCH, OPENER, VIAL, FABRIC, FOOTPRINTS, LETTER]
+		and ClaudeDialogue.get_playthrough_id() == uuid,
+		"Cold Day 2 Continue restores the day, all six clues in order, and the UUID")
+	_check(not "story_day_1" in story_events.pending and not DayProgression.state.event_history().has("story_day_1")
+		and "story_day_2" in story_events.pending and not DayProgression.alert_panel.visible,
+		"Day 2 Continue drops old notices and only queues the current day's")
 	var fireplace := get_tree().current_scene.get_node_or_null("FireplaceAmbience") as AudioStreamPlayer2D
 	_check(fireplace != null and fireplace.playing, "Continue starts the saved room's fireplace ambience")
 
@@ -194,19 +195,16 @@ func _ready() -> void:
 		"A slot with a missing prerequisite is rejected before any state or audio changes")
 	later.evidence_ids = day_two_ids + [String(KEY.evidence_id), String(LEDGER.evidence_id)]
 	_write(path, JSON.stringify(later))
-	_check(SaveGame.has_save() and not (await SaveGame.load_saved_game()).is_empty()
-		and CaseProgression.current_day() == 2 and not music.playing,
-		"Day 3 Continue rejects an authoritative day mismatch")
-	await get_tree().process_frame
-	_check(DayProgression.state.end_day(2), "Day 2 advances through the authoritative state")
-	_check((await SaveGame.load_saved_game()).is_empty() and CaseProgression.current_day() == 3
+	_check(SaveGame.has_save() and (await SaveGame.load_saved_game()).is_empty()
+		and CaseProgression.current_day() == 3
 		and EvidenceState.get_discovered() == [WATCH, OPENER, VIAL, FABRIC, FOOTPRINTS, LETTER, KEY, LEDGER],
-		"Day 3 Continue restores the ordered prerequisites and ledger")
-	var history := DayProgression.state.event_history()
-	_check(SaveGame.reset_for_new_game() == ERR_UNAVAILABLE and CaseProgression.current_day() == 3
-		and DayProgression.state.event_history() == history and EvidenceState.discovered_count() == 8
-		and ClaudeDialogue.get_playthrough_id() == uuid,
-		"Unavailable New Game reset leaves authoritative state and story history intact")
+		"Cold Day 3 Continue restores the ordered prerequisites and ledger")
+	_check(SaveGame.reset_for_new_game() == OK and CaseProgression.current_day() == 1
+		and EvidenceState.discovered_count() == 0 and ClaudeDialogue.get_playthrough_id() != uuid
+		and DayProgression.state.event_history().keys() == ["story_day_1"]
+		and story_events.pending == ["story_day_1"] and SaveGame.has_save()
+		and not SaveGame.save_block_reason().is_empty(),
+		"New Game from Day 3 resets the case and notices, rotates the UUID, and keeps the slot")
 	GameAudio.end_investigation()
 	DirAccess.remove_absolute(path)
 	await get_tree().create_timer(0.15).timeout
@@ -224,6 +222,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _exit_tree() -> void:
 	if not _manual_path.is_empty():
 		DirAccess.remove_absolute(_manual_path)
+
+
+func _check_account_follows_game_auth() -> void:
+	var token := "t".repeat(GameAuth.CREDENTIAL_LENGTH)
+	GameAuth._receive_token({"access_token": token, "expires_in_seconds": 60, "account_id": "65a1f0c2e4b0a1b2c3d4e5f6"})
+	_check(GameAuth.account_id() == "65a1f0c2e4b0a1b2c3d4e5f6" and SaveGame._account_id == GameAuth.account_id(),
+		"An approved link sets the save account from the server's account ID")
+	GameAuth._receive_token({"access_token": token, "expires_in_seconds": 60, "account_id": "../escape"})
+	_check(GameAuth.account_id().is_empty() and SaveGame._account_id.is_empty(),
+		"A malformed account ID leaves saving signed out")
+	GameAuth._receive_token({"access_token": token, "expires_in_seconds": 60, "account_id": "65a1f0c2e4b0a1b2c3d4e5f6"})
+	GameAuth.disconnect_account()
+	_check(GameAuth.account_id().is_empty() and SaveGame._account_id.is_empty(),
+		"Disconnect clears the save account")
 
 
 func _seed_progress() -> void:

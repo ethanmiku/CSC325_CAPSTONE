@@ -44,6 +44,12 @@ func _ready() -> void:
 	get_tree().scene_changed.connect(_refresh_visibility)
 	hide()
 
+func _process(_delta: float) -> void:
+	if not visible or not _panel.visible:
+		return
+	var story_panel: PanelContainer = DayProgression.get_node("StoryEvents").panel
+	_panel.offset_top = story_panel.get_rect().end.y + 8.0 if story_panel.visible else 85.0
+
 func begin() -> void:
 	if TutorialProgress.is_completed(&"win_condition"):
 		return

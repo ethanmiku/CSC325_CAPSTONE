@@ -2,7 +2,7 @@
 
 Author: Angel Mendez and Codex, working with the Blackwood Manor team.
 
-DAC gives designated teammates a Claude chat inside the game for drafting dialogue, brainstorming clues, and discussing text they enter. Developers connect through the same browser approval flow as players, then open **Settings → Dev Console** while exploring any manor room. Closing Settings resumes the room. The title screen keeps its regular Settings menu.
+DAC gives designated teammates a Claude chat inside the game for drafting dialogue, brainstorming clues, and discussing text they enter. Developers connect through the same browser approval flow as players, then open **Settings → Dev Console** while exploring any manor room. Closing Settings resumes the room. **Dev Console** is also in the title screen's Settings once a developer account is connected.
 
 ## Set up a test backend
 

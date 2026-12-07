@@ -16,28 +16,21 @@ func _ready() -> void:
 	var door: AudioStreamPlayer = GameAudio.get_node("DoorOpen")
 	var wind: AudioStreamPlayer = GameAudio.get_node("SnowWind")
 	var footstep: AudioStreamPlayer = GameAudio.get_node("Footstep")
-	_check(music.bus == &"Master" and music.volume_db < 0.0, "Music uses Master with a quiet trim")
+	_check(music.bus == &"Master" and is_equal_approx(music.volume_db, -18.0), "Music uses Master at -18 dB")
 	_check(door.bus == &"SFX" and door.stream is AudioStreamWAV, "Door clip is available on SFX")
-	if music.stream != null:
-		_check(music.stream is AudioStreamMP3 and music.stream.loop, "Installed music uses native MP3 looping")
-		music.play(music.stream.get_length() - 0.25)
-		var installed_playback := music.get_stream_playback()
-		await get_tree().create_timer(0.65).timeout
-		_check(music.playing and music.get_stream_playback() == installed_playback
-			and music.get_playback_position() < 2.0, "Installed track wraps on the same playback")
-		music.stop()
-	else:
-		_check(not music.playing, "Missing local music is silent")
-
-	# A generated silent loop keeps these checks independent of the local asset.
-	var loop := AudioStreamWAV.new()
-	var samples := PackedByteArray()
-	samples.resize(88200)
-	loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	loop.loop_end = samples.size()
-	loop.mix_rate = 22050
-	loop.data = samples
-	music.stream = loop
+	var soundtrack := music.stream as AudioStreamMP3
+	_check(soundtrack != null, "The bundled investigation soundtrack is an imported MP3")
+	if soundtrack == null:
+		get_tree().quit(1)
+		return
+	_check(soundtrack.resource_path == "res://shared_assets/audio/GameMusic_ForestTheme_24.mp3" and soundtrack.loop,
+		"Dark Forest Theme uses native MP3 looping")
+	music.play(soundtrack.get_length() - 0.25)
+	var installed_playback := music.get_stream_playback()
+	await get_tree().create_timer(0.65).timeout
+	_check(music.playing and music.get_stream_playback() == installed_playback
+		and music.get_playback_position() < 2.0, "Dark Forest Theme wraps on the same playback")
+	music.stop()
 
 	get_tree().change_scene_to_file(BACKYARD)
 	await get_tree().scene_changed
