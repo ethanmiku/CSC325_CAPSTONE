@@ -122,12 +122,52 @@ func _run() -> void:
 	_check(GameAudio._last_day_cue == 0, "New Game should let the Day 1 cue play again")
 	_check(not token.is_empty() and GameAuth.access_token() == token, "the connection should survive leaving the title screen")
 	GameAuth.disconnect_account()
+	await _check_continue()
 
 	if _failures > 0:
 		get_tree().quit(1)
 		return
 	print("Main screen checks passed")
 	get_tree().quit(0)
+
+
+## Continue needs a connected account with a slot, then loads the saved room and day.
+func _check_continue() -> void:
+	get_tree().change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
+	await get_tree().scene_changed
+	var screen: Control = get_tree().current_scene
+	var continue_button: Button = screen.get_node("%Continue")
+	var account := "main-screen-test-" + Crypto.new().generate_random_bytes(8).hex_encode()
+	var path := "user://saves/" + account.sha256_text() + ".json"
+	DirAccess.make_dir_recursive_absolute("user://saves")
+	var slot := FileAccess.open(path, FileAccess.WRITE)
+	slot.store_string(JSON.stringify({
+		"version": 1, "account": account.sha256_text(), "day": 2, "room": "main_hall",
+		"evidence_ids": [String(CaseProgression.CLUES[0].evidence_id)],
+		"playthrough_id": "8c1a3b5e-2f4d-4a6b-9c8d-0e1f2a3b4c5d", "checkpoint": "investigation",
+	}))
+	slot.close()
+	_check(continue_button.disabled, "Continue should be disabled while disconnected")
+
+	var token_response := {"access_token": "c".repeat(43), "expires_in_seconds": 3600, "account_id": account}
+	_check(GameAuth._receive_token(token_response), "the account token should be accepted")
+	_check(not continue_button.disabled and is_equal_approx(continue_button.modulate.a, 1.0),
+		"Continue should light up for a connected account with a save")
+	continue_button.pressed.emit()
+	continue_button.pressed.emit() # A second tap while loading must be ignored.
+	await get_tree().scene_changed
+	await get_tree().process_frame
+	var scene_path := get_tree().current_scene.scene_file_path if get_tree().current_scene else ""
+	_check(scene_path == "res://maps/main_hall/main_hall.tscn", "Continue should open the saved room, got %s" % scene_path)
+	_check(CaseProgression.current_day() == 2 and EvidenceState.discovered_count() == 1,
+		"Continue should restore the saved day and clue")
+	_check(ClaudeDialogue.get_playthrough_id() == "8c1a3b5e-2f4d-4a6b-9c8d-0e1f2a3b4c5d",
+		"Continue should restore the saved dialogue session")
+	GameAuth.disconnect_account()
+	GameAudio.end_investigation()
+	DirAccess.remove_absolute(path)
+	get_tree().unload_current_scene()
+	await get_tree().create_timer(0.15).timeout
 
 
 func _check_account_link(screen: Control, hint: Label) -> void:

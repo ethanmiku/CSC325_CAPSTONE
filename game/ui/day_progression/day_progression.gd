@@ -118,6 +118,13 @@ func show_alert(message: String) -> void:
     _alert_remaining = ALERT_SECONDS + ALERT_FADE_SECONDS
 
 
+func clear_alert() -> void:
+    _alert_remaining = 0.0
+    alert_panel.hide()
+    status_label.hide()
+    status_label.text = ""
+
+
 func _process(delta: float) -> void:
     if not alert_panel.visible:
         return

@@ -76,6 +76,19 @@ func evaluate_events() -> void:
     _evaluating_events = false
 
 
+# Continue: jumps straight to a saved day. Events for earlier days stay unfired because
+# evaluate_events() only fires the current day's; the caller evaluates once clues are restored.
+func restore_day(day: int) -> void:
+    var previous_day := _current_day
+    _current_day = day
+    _activities_complete = false
+    _transitioning = false
+    _event_history.clear()
+    if previous_day != _current_day:
+        day_changed.emit(previous_day, _current_day)
+    changed.emit()
+
+
 func event_history() -> Dictionary:
     return _event_history.duplicate()
 
