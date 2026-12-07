@@ -615,6 +615,7 @@ class ThemeTests(SimpleTestCase):
         self.assertContains(response, '<link rel="icon" type="image/png" href="/static/accounts/favicon.png">')
         self.assertContains(response, '<meta name="theme-color" content="#1e171a">')
         self.assertContains(response, f'<a class="repo-link" href="{REPO_URL}"')
+        self.assertRegex(response.content.decode(), r'</main>\s*<footer>\s*<a class="repo-link"')
 
     def test_signed_out_pages_use_the_theme_without_a_user_bar(self):
         for url in self.signed_out_pages:
