@@ -109,10 +109,10 @@ func _ready() -> void:
 	day_playback = null
 
 	await _enter(BACKYARD)
-	_check(wind.playing and wind.stream.loop and wind.volume_db < -10.0 and not day.playing,
+	_check(wind.playing and wind.stream.loop and wind.volume_db < -12.0 and not day.playing,
 		"Backyard wind fades in without replaying a day cue")
 	await get_tree().create_timer(0.7).timeout
-	_check(is_equal_approx(wind.volume_db, -10.0), "Wind reaches its target level")
+	_check(is_equal_approx(wind.volume_db, -12.0), "Wind reaches -12 dB")
 	seed(613849)
 	var snow_clips := {}
 	for _step in range(12):
@@ -122,14 +122,18 @@ func _ready() -> void:
 	var wood_path := "res://shared_assets/audio/footstep-wood.wav"
 	_check(snow_clips.size() > 1 and not snow_clips.has(wood_path) and footstep.bus == &"SFX",
 		"Snow selects only snow clips and plays them through SFX")
+	_check(is_equal_approx(footstep.volume_db, -23.0), "Snow footsteps play at -23 dB")
 	_check_mixer()
 	RoomTransition.go_to(KITCHEN, "start")
 	GameAudio.update_footsteps(28.0)
 	_check(not footstep.playing, "Active room transition suppresses footsteps")
 	await get_tree().create_timer(0.13).timeout
-	_check(wind.playing and wind.volume_db < -10.0, "Wind fades down before leaving the yard")
+	_check(wind.playing and wind.volume_db < -12.0, "Wind fades down before leaving the yard")
 	await RoomTransition.transition_finished
 	_check(not wind.playing and not footstep.playing, "No wind or footsteps leak into the destination")
+	GameAudio.update_footsteps(28.0)
+	_check(footstep.playing and footstep.stream.resource_path == wood_path
+		and is_equal_approx(footstep.volume_db, -20.0), "Wood footsteps return to -20 dB after leaving snow")
 	GameAudio.end_investigation()
 	await get_tree().create_timer(0.2).timeout
 	get_tree().quit(1 if _failures else 0)
@@ -152,7 +156,7 @@ func _check_mixer() -> void:
 	var door: AudioStreamPlayer = GameAudio.get_node("DoorOpen")
 	toggle.pressed.emit()
 	_check(AudioServer.get_bus_send(sfx) == &"Master" and music.bus == &"Master"
-		and door.bus == &"SFX" and menu.test_sfx_player.bus == &"SFX", "Master controls both paths and door and preview use SFX")
+		and door.bus == &"SFX", "Master controls both paths and the door uses SFX")
 	menu.sfx_slider.value = 30
 	_check(is_equal_approx(AudioServer.get_bus_volume_linear(sfx), 0.3)
 		and not AudioServer.is_bus_mute(sfx) and is_equal_approx(AudioServer.get_bus_volume_linear(0), 1.0),

@@ -30,6 +30,7 @@ var _token_expires_ms := 0
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_base_url = _resolve_backend_url()
 	_http = HTTPRequest.new()
 	_http.timeout = 15.0

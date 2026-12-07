@@ -78,3 +78,4 @@ texture = SubResource("AtlasTexture_arthur")
 stretch_mode = 5
 
 [node name="DialogueBox" parent="." instance=ExtResource("2_dialogue")]
+compact_cutscene_layout = true

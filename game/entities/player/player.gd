@@ -17,6 +17,7 @@ const FACING_VECTORS = {
 var _direction := Vector2.ZERO
 var _facing := "down"
 var _controls_enabled := true
+var _controls_disabled_by: Dictionary[StringName, bool] = {}
 
 ### Functions ###
 # Lets doors and rooms find the player without knowing where it sits in the scene tree
@@ -52,8 +53,12 @@ func update_animation() -> void:
 	_sprite.play("walk_" + _facing)
 
 # Freezes the player in place, e.g. while a dialogue box is open
-func set_controls_enabled(enabled: bool) -> void:
-	_controls_enabled = enabled
+func set_controls_enabled(enabled: bool, owner: StringName = &"gameplay") -> void:
+	if enabled:
+		_controls_disabled_by.erase(owner)
+	else:
+		_controls_disabled_by[owner] = true
+	_controls_enabled = _controls_disabled_by.is_empty()
 	if not enabled:
 		# A joystick hidden mid-drag may never send its release, so clear the actions here
 		for action in ["left", "right", "up", "down"]:

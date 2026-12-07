@@ -2,8 +2,11 @@ extends Node
 ## One local playthrough. Survives scene changes; does not write to disk or Django.
 
 signal evidence_discovered(evidence: EvidenceData)
+signal review_state_changed
 signal discoveries_reset
 
+var journal_hint_close_count := 0
+var _reviewed: Dictionary[StringName, bool] = {}
 var _discovered: Dictionary[StringName, EvidenceData] = {}
 
 
@@ -38,5 +41,28 @@ func get_discovered() -> Array[EvidenceData]:
 
 
 func reset() -> void:
+	journal_hint_close_count = 0
 	_discovered.clear()
+	_reviewed.clear()
 	discoveries_reset.emit()
+
+
+## Review state belongs to the playthrough so unread reminders survive room changes.
+func is_unread(evidence_id: StringName) -> bool:
+	return is_discovered(evidence_id) and not _reviewed.has(evidence_id)
+
+
+func unread_count() -> int:
+	return _discovered.size() - _reviewed.size()
+
+
+func mark_reviewed(evidence_id: StringName) -> bool:
+	if not is_unread(evidence_id):
+		return false
+	_reviewed[evidence_id] = true
+	review_state_changed.emit()
+	return true
+
+
+func note_journal_closed() -> void:
+	journal_hint_close_count = mini(journal_hint_close_count + 1, 2)

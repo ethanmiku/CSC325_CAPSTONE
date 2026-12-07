@@ -44,6 +44,7 @@ func _ready() -> void:
 		return
 	_camera = _player.get_node_or_null("Camera2D")
 	var settings_overlay := SETTINGS_OVERLAY.instantiate()
+	settings_overlay.dev_console_enabled = true
 	add_child(settings_overlay)
 	_place_player()
 	if _camera:

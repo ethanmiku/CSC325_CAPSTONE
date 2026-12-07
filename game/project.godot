@@ -21,14 +21,18 @@ buses/default_bus_layout="uid://cokj5nrp37iia"
 
 [autoload]
 
+TutorialProgress="*res://ui/tutorial/tutorial_progress.gd"
+
 DayProgression="*res://ui/day_progression/day_progression.gd"
 GameAuth="*res://services/game_auth/game_auth.gd"
+DevConsole="*res://services/dev_console/dev_console.gd"
 ClaudeDialogue="*res://services/claude_dialogue/claude_dialogue.gd"
 RoomTransition="*res://services/room_transition/room_transition.gd"
 GameSettings="*res://services/game_settings/game_settings.gd"
 GameAudio="*res://services/game_audio/game_audio.gd"
 EvidenceState="*res://services/evidence_state/evidence_state.gd"
 CaseProgression="*res://services/case_progression/case_progression.gd"
+SaveGame="*res://services/save_game/save_game.gd"
 
 [display]
 
@@ -77,6 +81,7 @@ pointing/emulate_touch_from_mouse=true
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
+textures/vram_compression/import_etc2_astc=true
 rendering_device/driver.windows="d3d12"
 renderer/rendering_method="mobile"
 environment/defaults/default_clear_color=Color(0.07, 0.05, 0.06, 1)
