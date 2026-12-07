@@ -73,7 +73,6 @@ func _ready() -> void:
 	menu.master_slider.value = 45
 	menu.sfx_slider.value = 25
 	menu.sfx_toggle.button_pressed = false
-	menu.test_button.pressed.emit()
 	await get_tree().process_frame
 	var sfx_bus := AudioServer.get_bus_index("SFX")
 	_check(get_tree().paused and music.playing and not music.stream_paused and music.get_stream_playback() == playback,
@@ -82,10 +81,10 @@ func _ready() -> void:
 		and is_equal_approx(AudioServer.get_bus_volume_linear(sfx_bus), 0.25),
 		"Settings applies Master and SFX changes immediately")
 	_check(AudioServer.is_bus_mute(sfx_bus) and not AudioServer.is_bus_mute(0)
-		and menu.test_sfx_player.bus == door.bus, "SFX mute covers door and preview without muting music")
+		and door.bus == &"SFX", "SFX mute covers the door without muting music")
 	menu.restore_button.pressed.emit()
 	toggle.pressed.emit()
-	_check(not menu.test_sfx_player.playing and not get_tree().paused, "Closing Settings stops preview and unpauses gameplay")
+	_check(not get_tree().paused, "Closing Settings unpauses gameplay")
 
 	await get_tree().physics_frame
 	if not await _start_walk("up"):

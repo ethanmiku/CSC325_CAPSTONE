@@ -32,6 +32,7 @@ var _scripted := false
 
 ### Functions ###
 func _ready() -> void:
+	add_to_group("save_blocking_dialogue")
 	visible = false
 	_panel.gui_input.connect(_on_panel_gui_input)
 	_question.text_submitted.connect(_submit_question)
