@@ -3,6 +3,7 @@ from django.db import models
 from django.views.decorators.debug import sensitive_variables
 
 from . import api_keys
+from .dev_permissions import DEV_CONSOLE_CODENAME
 
 
 class AnthropicKey(models.Model):
@@ -41,3 +42,6 @@ class GameToken(models.Model):
     token_digest = models.CharField(max_length=64, unique=True)
     expires_at = models.DateTimeField(db_index=True)
     revoked_at = models.DateTimeField(null=True, default=None)
+
+    class Meta:
+        permissions = [(DEV_CONSOLE_CODENAME, 'Can use dev console')]
