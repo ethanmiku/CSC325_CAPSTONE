@@ -28,6 +28,7 @@ func _ready() -> void:
 
 func _bind() -> void:
     DayProgression.state.event_triggered.connect(_on_event)
+    DayProgression.state.playthrough_reset.connect(_clear_notices)
     for id in EVENTS:
         var definition: Dictionary = EVENTS[id]
         var condition := Callable()
@@ -49,6 +50,13 @@ func _on_discovery(_evidence: EvidenceData) -> void:
 func _on_event(id: String, _day: int) -> void:
     if EVENTS.has(id):
         pending.append(id)
+
+
+func _clear_notices() -> void:
+    pending.clear()
+    active_event = ""
+    remaining = 0.0
+    panel.hide()
 
 
 func _can_present() -> bool:
