@@ -179,6 +179,17 @@ main form button[type=submit]:not(.secondary) {
 }
 main form button[type=submit]:not(.secondary):active { filter: brightness(0.85); }
 
+main form button[type=submit].danger {
+    min-height: 44px;
+    background: #e98a7a;
+    border-color: #e98a7a;
+}
+
+.account-delete input[type=password] {
+    min-height: 44px;
+    font-size: max(16px, 1em);
+}
+
 /* Secondary = outlined, like the Log Out button in Settings */
 button.secondary {
     padding: 0.5em 1.1em;
@@ -273,6 +284,9 @@ a:hover { color: var(--cream); }
     background: rgba(30, 23, 26, 0.95);
     color: var(--cream);
 }
+
+.menu-button.danger { min-height: 44px; border-color: #e98a7a; }
+.menu-button.danger::before { background: #e98a7a; }
 
 /* ---- GitHub link, bottom center on every page (below the content on long pages) ---- */
 .repo-link {

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from unittest import skipUnless
 from unittest.mock import patch
 from urllib.parse import urlencode
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import anthropic
 import httpx2
@@ -29,6 +29,8 @@ from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from django.views.debug import ExceptionReporter
 from rest_framework.exceptions import AuthenticationFailed
+
+from dialogue.models import DialogueExchange
 
 from . import api_keys, views
 from .checks import check_api_key_encryption
@@ -580,6 +582,7 @@ class NavTests(SimpleTestCase):
         self.assertContains(response, '<a class="btn-create" href="/accounts/signup/">Create account</a>')
         self.assertNotContains(response, 'class="userbar"')
         self.assertNotContains(response, 'action="/accounts/logout/"')
+        self.assertNotContains(response, 'href="/accounts/delete/"')
 
     @patch('accounts.views.get_saved_key', return_value=None)
     def test_signed_in_nav(self, get_saved_key):
@@ -590,6 +593,7 @@ class NavTests(SimpleTestCase):
         self.assertContains(response, 'href="/accounts/" aria-current="page">Account</a>')
         self.assertContains(response, 'href="/accounts/password/">Change password</a>')
         self.assertContains(response, '<form method="post" action="/accounts/logout/">')
+        self.assertContains(response, 'href="/accounts/delete/">Delete account</a>')
         self.assertNotContains(response, 'href="/accounts/signup/"')
         self.assertNotContains(response, 'href="/accounts/login/"')
 
@@ -1195,6 +1199,88 @@ class ApiKeyRemoveTests(SimpleTestCase):
                              fetch_redirect_response=False)
 
 
+@override_settings(CACHES=TEST_CACHES)
+class AccountDeleteTests(SimpleTestCase):
+    url = '/accounts/delete/'
+
+    def setUp(self):
+        cache.clear()
+        self.user = user_with_pk()
+        self.delete = self.enterContext(patch.object(self.user, 'delete'))
+
+    def test_requires_login(self):
+        for method in (self.client.get, self.client.post):
+            with self.subTest(method=method.__name__):
+                response = method(self.url)
+                self.assertRedirects(response, '/accounts/login/?next=/accounts/delete/',
+                                     fetch_redirect_response=False)
+        self.delete.assert_not_called()
+
+    def test_get_shows_confirmation_without_deleting(self):
+        with signed_in_as(self.user):
+            response = self.client.get(self.url)
+
+        self.assertTemplateUsed(response, 'accounts/account_delete.html')
+        self.assertContains(response, 'Current password')
+        self.assertContains(response, 'csrfmiddlewaretoken')
+        self.assertContains(response, '<a href="/accounts/">Cancel</a>')
+        self.assertIn('no-store', response.headers['Cache-Control'])
+        self.delete.assert_not_called()
+
+    def test_requires_csrf_token(self):
+        client = Client(enforce_csrf_checks=True)
+        with signed_in_as(self.user):
+            response = client.post(self.url, {'password': PASSWORD})
+
+        self.assertEqual(response.status_code, 403)
+        self.delete.assert_not_called()
+
+    def test_rejects_missing_or_incorrect_password(self):
+        with signed_in_as(self.user):
+            for password, error in (('', 'This field is required.'),
+                                    ('wrong password', 'Your current password is incorrect.')):
+                with self.subTest(error=error):
+                    response = self.client.post(self.url, {'password': password})
+                    self.assertFormError(response.context['form'], 'password', error)
+
+        self.delete.assert_not_called()
+
+    @patch('accounts.views.logout', wraps=views.logout)
+    def test_valid_password_deletes_the_signed_in_user_and_logs_out(self, logout):
+        client = Client(enforce_csrf_checks=True)
+        with signed_in_as(self.user):
+            client.get(self.url)
+            response = client.post(self.url, {
+                'password': PASSWORD,
+                'csrfmiddlewaretoken': client.cookies['csrftoken'].value,
+                'user_id': str(ObjectId()),
+            })
+
+        self.delete.assert_called_once_with()
+        logout.assert_called_once()
+        self.assertRedirects(response, reverse('accounts:login'), fetch_redirect_response=False)
+        self.assertContains(client.get(reverse('accounts:login')), 'Your account has been deleted.')
+
+    def test_limits_deletion_attempts(self):
+        with signed_in_as(self.user):
+            for _ in range(5):
+                response = self.client.post(self.url, {'password': 'wrong password'})
+                self.assertEqual(response.status_code, 200)
+            response = self.client.post(self.url, {'password': PASSWORD})
+
+        self.assertContains(response, 'Too many deletion attempts.', status_code=429)
+        self.delete.assert_not_called()
+
+    @patch('accounts.views.logout')
+    def test_database_failure_keeps_the_session_and_shows_an_error(self, logout):
+        self.delete.side_effect = DatabaseError('write failed')
+        with signed_in_as(self.user), self.assertLogs('accounts.views', level='ERROR'):
+            response = self.client.post(self.url, {'password': PASSWORD})
+
+        self.assertContains(response, 'Account deletion could not be completed.', status_code=503)
+        logout.assert_not_called()
+
+
 class PasswordChangeTests(SimpleTestCase):
     url = '/accounts/password/'
 
@@ -1375,6 +1461,46 @@ class MongoDBSignupTests(TransactionTestCase):
         token.save(update_fields=['revoked_at'])
         with self.assertRaises(AuthenticationFailed):
             GameBearerAuthentication().authenticate(request)
+
+    def test_account_deletion_removes_related_data_and_invalidates_access(self):
+        self.client.post(reverse('accounts:signup'), signup_data())
+        user_id = User.objects.get(username='detective').pk
+        AnthropicKey.objects.create(
+            user_id=user_id, encrypted_key=api_keys.encrypt(API_KEY), last_four='abcd')
+        session_id = uuid4()
+        DialogueExchange.objects.create(
+            user_id=user_id, game_session_id=session_id, npc_id='arthur',
+            player_message='Where were you?', npc_reply='In the study.')
+        anonymous_exchange = DialogueExchange.objects.create(
+            game_session_id=session_id, npc_id='arthur',
+            player_message='What did you see?', npc_reply='Nothing unusual.')
+
+        link = self.client.post(reverse('accounts:game_link_start')).json()
+        approval = self.client.post(link['approval_path'], {
+            'confirmation_code': link['confirmation_code'],
+        })
+        self.assertRedirects(approval, reverse('accounts:home'), fetch_redirect_response=False)
+        game = Client()
+        poll = game.post(link['poll_path'], {'poll_secret': link['poll_secret']},
+                         content_type='application/json')
+        self.assertEqual(poll.status_code, 200)
+        authorization = f"Bearer {poll.json()['access_token']}"
+
+        response = self.client.post(reverse('accounts:account_delete'), {'password': PASSWORD})
+
+        self.assertRedirects(response, reverse('accounts:login'), fetch_redirect_response=False)
+        self.assertNotIn('_auth_user_id', self.client.session)
+        self.assertContains(self.client.get(reverse('accounts:login')), 'Your account has been deleted.')
+        self.assertFalse(User.objects.filter(pk=user_id).exists())
+        for model in (AnthropicKey, GameLink, GameToken, DialogueExchange):
+            with self.subTest(model=model.__name__):
+                self.assertFalse(model.objects.filter(user_id=user_id).exists())
+        self.assertTrue(DialogueExchange.objects.filter(pk=anonymous_exchange.pk).exists())
+
+        response = game.post(reverse('dialogue:message'), {}, content_type='application/json',
+                             HTTP_AUTHORIZATION=authorization)
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json()['error']['code'], 'game_token_invalid')
 
     def test_change_password_keeps_user_signed_in(self):
         self.client.post('/accounts/signup/', signup_data())

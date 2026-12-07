@@ -22,6 +22,7 @@
                     {% csrf_token %}
                     <button class="menu-button" type="submit">Log out</button>
                 </form>
+                <a class="menu-button danger" href="{% url 'accounts:account_delete' %}"{% if page == 'account_delete' %} aria-current="page"{% endif %}>Delete account</a>
             </nav>
         </details>
     </div>
