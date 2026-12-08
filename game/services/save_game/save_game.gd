@@ -142,7 +142,7 @@ func load_saved_game() -> String:
 	var account := _account_id
 	_loading = true
 	_investigation = false
-	if not CaseProgression.restore_case(restored.day, restored.evidence, restored.playthrough_id):
+	if not CaseProgression.restore_case(restored.day, restored.evidence):
 		CaseProgression.start_new_game()
 		_loading = false
 		return "Could not restore all saved clues."
@@ -186,6 +186,7 @@ func _validate(data: Variant) -> Dictionary:
 	var day: Variant = data.get("day")
 	if not (day is int or day is float) or day < 1 or day > CaseProgression.LAST_DAY or day != floor(day):
 		return {}
+	# Keep the version 1 format readable by previous builds.
 	var playthrough_id: Variant = data.get("playthrough_id")
 	if not playthrough_id is String or not _is_playthrough_uuid(playthrough_id):
 		return {}
@@ -221,7 +222,7 @@ func _validate(data: Variant) -> Dictionary:
 	instance.free()
 	if not valid_spawn:
 		return {}
-	return {"scene": scene, "day": int(day), "playthrough_id": playthrough_id, "evidence": evidence}
+	return {"scene": scene, "day": int(day), "evidence": evidence}
 
 
 func _gameplay_busy() -> bool:

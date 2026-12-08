@@ -166,8 +166,8 @@ func _check_continue() -> void:
 	_check(scene_path == "res://maps/main_hall/main_hall.tscn", "Continue should open the saved room, got %s" % scene_path)
 	_check(CaseProgression.current_day() == 2 and EvidenceState.discovered_count() == 1,
 		"Continue should restore the saved day and clue")
-	_check(ClaudeDialogue.get_playthrough_id() == "8c1a3b5e-2f4d-4a6b-9c8d-0e1f2a3b4c5d",
-		"Continue should restore the saved dialogue session")
+	_check(ClaudeDialogue.get_playthrough_id() != "8c1a3b5e-2f4d-4a6b-9c8d-0e1f2a3b4c5d",
+		"Continue should use a fresh dialogue session")
 	GameAuth.disconnect_account()
 	GameAudio.end_investigation()
 	DirAccess.remove_absolute(path)

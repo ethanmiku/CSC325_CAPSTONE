@@ -2,6 +2,8 @@
 
 Contributors: Fred Zheng and Sean Wallace agreed on feature scope. OpenAI Codex implemented and tested the first Godot save service and wrote the original version of this document. Sean Wallace with Claude Code (Anthropic) wired it into the game: the account ID, Continue, day restore, Quit to Title and Log Out.
 
+OpenAI Codex updated Continue to start a fresh interview session.
+
 ## Player flow
 
 1. On the title screen, **Connect Account**. Save files are per account.
@@ -27,19 +29,25 @@ The save stores a hash of the ID, never the bearer token.
 
 The save is version 1 JSON at `user://saves/<SHA-256 of account ID>.json`. It contains the account hash, investigation day, room ID, evidence IDs in discovery order, the Claude dialogue playthrough UUID, and the investigation checkpoint. The save service writes and verifies a staging file before replacing the save, and the previous file stays readable if replacement is interrupted. A successful write leaves one save per account. Use one running game per account on a device, because simultaneous saves share the same staging file.
 
+The dialogue UUID remains in the version 1 format for compatibility with older builds. Continue generates a new UUID.
+
 Saves are local only. Syncing them to MongoDB was considered and left out for time: it needs a model, endpoints, upload and download, and rules for a local save that differs from the server's.
 
 ## How Continue restores a case
 
-`SaveGame.load_saved_game()` validates the save against the authored clue catalog, including the saved day and prerequisite order. It then calls `CaseProgression.restore_case(day, evidence, playthrough_id)`, which replaces whatever case is in memory:
+`SaveGame.load_saved_game()` validates the save against the authored clue catalog, including the saved day and prerequisite order. It then calls `CaseProgression.restore_case(day, evidence)` to replace the in-memory case.
 
 1. Clears queued story notices and the HUD alert.
 2. Sets the saved day with `DayProgressionState.restore_day()`. This happens first, so clues from later days are available when they're rediscovered.
 3. Resets evidence and rediscovers each saved clue in order.
-4. Restores the dialogue UUID, so NPCs keep their conversation memory.
+4. Starts a fresh dialogue session.
 5. Evaluates the day's story events. Events from earlier days never fire again, because events only fire on their own day. The current day's notices show once as a recap.
 
 If a clue can't be restored or the room can't open, Continue starts a fresh case and returns an error, so no half-restored case is left. Once the room is ready, investigation audio starts.
+
+### NPC memory after loading
+
+Continue restores your saved room, investigation day, and discovered clues. NPCs can discuss facts those clues unlock, but they don’t remember earlier conversations after Continue. This prevents a reply from later in the investigation from reappearing if you load an older save. During uninterrupted play, interview history still follows you across rooms and is available when you return to the same NPC. The old exchanges stay in the backend under the previous dialogue session.
 
 **New Game** calls `SaveGame.reset_for_new_game()`, which runs `CaseProgression.start_new_game()`. It also clears notices and the HUD alert. The account's save is kept until the next save.
 
@@ -54,7 +62,7 @@ godot --headless --path game res://tests/main_screen_test.tscn
 godot --headless --path game res://tests/settings_test.tscn
 ```
 
-`save_game_test` covers the account ID from `GameAuth`, saving and its blocks, failed writes, account isolation, invalid saves, and cold-start Day 1, Day 2 and Day 3 restores with stale notices cleared. It also checks a New Game from Day 3. `main_screen_test` covers Continue, and `settings_test` covers the room and title menus, the leave prompt, and Log Out.
+`save_game_test` covers the account ID from `GameAuth`, saving and its blocks, failed writes, account isolation, invalid saves, and cold-start Day 1, Day 2 and Day 3 restores with stale notices cleared. It also checks a New Game from Day 3 and verifies that loading an earlier save starts a fresh interview session. `main_screen_test` covers Continue, and `settings_test` covers the room and title menus, the leave prompt, and Log Out.
 
 To try saving in a game window without a backend, run the save test in manual mode:
 
