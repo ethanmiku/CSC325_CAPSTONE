@@ -6,14 +6,17 @@ or download the MongoDB template again.
 
 ## Before you start
 
+For automated checks only, install dependencies through step 3, then run
+the CI commands in step 8. They work without Atlas, an Anthropic key, or a
+local `.env`.
+
 You need:
 
 - Python **3.14**. You can install it using the macOS installer from [python.org](https://www.python.org/downloads/macos/).
 - Git. Check with `git --version`. If macOS prompts you to install Command Line Tools, follow the prompt.
 - A code editor, such as VS Code.
-- A MongoDB Atlas connection string and database credentials from the project administrator, shared privately.
-- For live NPC replies: a Claude API key with API access and an available model ID.
-  These are not needed to run the automated dialogue tests.
+- To run the development server, a MongoDB Atlas connection string and database credentials from the project administrator, shared privately.
+- For live NPC replies, an Anthropic API key with API access and an available model ID.
 
 MongoDB runs in Atlas, so no local MongoDB server is required.
 MongoDB Compass is optional for inspecting data.
@@ -104,7 +107,7 @@ DJANGO_SECRET_KEY='your-own-generated-development-key'
 DJANGO_DEBUG=True
 MONGODB_URI=your-complete-atlas-connection-string
 MONGODB_DATABASE=murder_mystery_dev
-ANTHROPIC_API_KEY=replace-with-your-api-key
+EMAIL_HOST=
 ANTHROPIC_MODEL=replace-with-selected-model-id
 API_KEY_ENCRYPTION_KEY=
 ```
@@ -126,7 +129,9 @@ For live player dialogue, set `ANTHROPIC_MODEL` to an available model ID and set
 `API_KEY_ENCRYPTION_KEY` using the [key storage guide](docs/accounts.md#api-key-storage).
 Use the environment's existing encryption key if you share saved-key records with
 teammates. Save your own Anthropic key on `/accounts/` after starting Django.
-The `ANTHROPIC_API_KEY` placeholder is only for optional manual live evaluation.
+Set the server-side `ANTHROPIC_API_KEY` only for optional manual live evaluation.
+Leave `EMAIL_HOST` empty to print password-reset emails and links in the
+`runserver` terminal.
 Restart Django after changing `.env`.
 
 If you already have `.env`, add the new variables to it; do not copy over it.
@@ -156,11 +161,9 @@ cd backend
 python manage.py check
 ```
 
-Expected:
-
-```text
-System check identified no issues (0 silenced).
-```
+An empty `API_KEY_ENCRYPTION_KEY` produces warning `accounts.W001`. You can
+start the server, but players need a valid Fernet key configured before they
+can save Anthropic keys. An invalid Fernet key produces error `accounts.E001`.
 
 Apply the database migrations:
 
@@ -169,9 +172,10 @@ python manage.py migrate
 python manage.py seed_npc_profiles
 ```
 
-This connects to MongoDB and applies pending database setup.
-`No migrations to apply` is normal when the shared database is already configured.
-It does not reset the database.
+`migrate` applies pending migrations to the configured database.
+`seed_npc_profiles` creates missing default NPC profiles and preserves existing
+profiles. For a shared database, coordinate migration and profile updates with
+the team.
 
 Inspect migration status:
 
@@ -194,22 +198,26 @@ Leave Terminal running and open:
 - http://127.0.0.1:8000/api/health/ — should return `{"status":"ok"}`.
 - http://127.0.0.1:8000/admin/login/ — the admin login page. You do not need an admin account to view it.
 
+The root URL `/` opens the account area. Sign in or create a local account there.
+
 Stop Django with `Control+C`. Atlas keeps running independently and retains its data.
 This server runs locally on your Mac; it is not the deployed backend for players.
-The root URL `/` has no application view and returns 404.
 
-## 8. Verify NPC dialogue
+## 8. Run automated checks and try live dialogue
 
 With the virtual environment active, from `backend`, run:
 
 ```bash
-python manage.py test dialogue --verbosity 2
+python manage.py check --settings=config.settings_ci
+python manage.py test --settings=config.settings_ci --verbosity 2
 ```
 
-By default, the suite mocks Claude and skips the MongoDB integration tests.
-Django still needs the configuration variables from step 4 to load settings.
+The default suite mocks Claude and skips MongoDB integration tests. For the
+optional fixture evaluation and live evaluation, see the
+[dialogue evaluation guide](docs/dialogue-api.md#dialogue-evaluation).
 
-Keep Django running and follow the [Godot dialogue test walkthrough](docs/dialogue-api.md#godot-integration-handoff)
+To try live dialogue, keep Django running and set `BLACKWOOD_BACKEND_URL` to
+`http://127.0.0.1:8000` before launching Godot. Follow the [Godot dialogue test walkthrough](docs/dialogue-api.md#godot-integration-handoff)
 to link your account and save a key. Ask Arthur a question, then ask a follow-up
 in the same playthrough. These calls use your saved Anthropic key and can incur
 API charges. For request fields and error codes, see the [API contract](docs/dialogue-api.md).
@@ -249,7 +257,7 @@ python manage.py migrate
 | MongoDB connection times out | Check internet access, Atlas network access, cluster availability, and the connection string. |
 | MongoDB operation is unauthorized | Ask the administrator to check your database user's permissions. |
 | TLS certificate verification fails after installing Python from python.org | Run the installer's `Install Certificates.command` in the Python 3.14 folder under Applications; keep certificate verification enabled. |
-| Port 8000 is in use | Stop the other server or run `python manage.py runserver 8001` and open http://127.0.0.1:8001/. |
+| Port 8000 is in use | Stop the other server or run `python manage.py runserver 8001` and use port 8001 in the browser and in `BLACKWOOD_BACKEND_URL`. |
 | `No module named anthropic` | Activate `.venv` and reinstall `backend/requirements.txt` from the repository root. |
 | Dialogue returns a `409` key error | Open **Manage API keys** and save a working key on the same account, then resend the question. |
 | Dialogue returns `503 ai_unavailable` | Check the model ID, backend encryption configuration, provider availability, and network access. Restart Django after editing `.env`. |
@@ -267,8 +275,5 @@ Share error messages with credentials removed when asking for help.
 - [ ] Atlas permits your connection and database user.
 - [ ] Django `check` and `migrate` succeed.
 - [ ] The server responds in your browser.
-- [ ] The automated dialogue suite passes.
+- [ ] The automated backend suite passes.
 - [ ] If testing live dialogue, a first message and contextual follow-up succeed.
-
-The backend supports the local NPC dialogue MVP. The Godot client integrates with
-the endpoints described in the [API contract](docs/dialogue-api.md).
