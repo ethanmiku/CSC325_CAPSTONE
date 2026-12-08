@@ -37,17 +37,14 @@ func send_message(npc_id: String, message: String) -> Dictionary:
 	if token.is_empty():
 		return _error("game_auth_required", "Connect your account to interview a suspect.")
 
-	var body := JSON.stringify({
-		"game_session_id": _game_session_id,
-		"npc_id": npc_id,
-		"message": message,
-	})
 	var headers := PackedStringArray([
 		"Content-Type: application/json", "Accept: application/json", "Authorization: Bearer " + token,
 	])
 	var base_url := GameAuth.backend_url()
 
-	var err := _http.request(base_url + "/api/dialogue/message/", headers, HTTPClient.METHOD_POST, body)
+	var err := _http.request(
+		base_url + "/api/dialogue/message/", headers, HTTPClient.METHOD_POST, _request_body(npc_id, message),
+	)
 	if err != OK:
 		return _error("network_error", "Could not start the request (error %d)." % err)
 
@@ -76,6 +73,18 @@ func send_message(npc_id: String, message: String) -> Dictionary:
 
 	var reply: String = data.get("reply", "")
 	return {"ok": true, "reply": reply}
+
+func _request_body(npc_id: String, message: String) -> String:
+	var evidence_ids: Array[String] = []
+	for clue in EvidenceState.get_discovered():
+		evidence_ids.append(String(clue.evidence_id))
+	return JSON.stringify({
+		"game_session_id": _game_session_id,
+		"npc_id": npc_id,
+		"message": message,
+		"current_day": CaseProgression.current_day(),
+		"discovered_evidence_ids": evidence_ids,
+	})
 
 func _generate_session_id() -> String:
 	var bytes := Crypto.new().generate_random_bytes(16)

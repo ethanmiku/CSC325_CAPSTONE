@@ -7,7 +7,8 @@ only their own conversation context.
 
 ## Scope
 
-Godot sends a bearer token, a game session ID, an NPC ID, and the player's message.
+Godot sends a bearer token, a game session ID, an NPC ID, the player's message,
+the current day, and discovered evidence IDs.
 Django identifies the player from the token and uses that account to load the
 saved key and recent exchanges before generating a Claude reply. The NPC's
 profile supplies the authoritative case facts.

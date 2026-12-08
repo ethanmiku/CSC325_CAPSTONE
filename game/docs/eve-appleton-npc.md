@@ -56,17 +56,13 @@ cover impossible early-evidence combinations to ensure the day gate holds.
 ## Backend boundaries
 
 The shared service sends `eve_appleton` to `/api/dialogue/message/` with the
-existing session ID, player message and account token. No profile duplication,
-API changes, credentials or dependencies are introduced. Offline greetings work
-without an account once in the manor; after the greeting, signed-in players get
-the existing question input. Existing service errors remain dismissible.
+session ID, player message, current day, discovered evidence IDs, and account
+token. Django uses the day and clues to grant the interview disclosures shown
+above. Eve's confession is reserved for the standalone ending. See the
+[dialogue API contract](../../backend/docs/dialogue-api.md).
 
-The existing API has no day/evidence context fields. Consequently, this feature's
-later disclosures are deterministic greetings; freeform replies remain governed
-by the server-owned existing profile and conversation history. No new secrets are
-injected into player messages or server prompts. Live authentication, deployed
-profile availability and real Claude answers were not verified. The seed profile
-exists, but narrative documentation still marks production ID confirmation pending.
+Offline greetings work without an account once in the manor. After the greeting,
+signed-in players get the question input. Service errors remain dismissible.
 
 ## Verification
 

@@ -217,6 +217,12 @@ func _ready() -> void:
 		and EvidenceState.get_discovered() == [WATCH, OPENER]
 		and ClaudeDialogue.get_playthrough_id() != day_three_session,
 		"Continuing an earlier save leaves later clues and interview history behind")
+	var request: Dictionary = JSON.parse_string(ClaudeDialogue._request_body("eve_appleton", "What do you remember?"))
+	_check(request.current_day == 1
+		and request.discovered_evidence_ids == [String(WATCH.evidence_id), String(OPENER.evidence_id)]
+		and request.game_session_id == ClaudeDialogue.get_playthrough_id()
+		and request.game_session_id != day_three_session,
+		"An interview after Continue sends only the restored progress and the fresh session")
 	GameAudio.end_investigation()
 	DirAccess.remove_absolute(path)
 	await get_tree().create_timer(0.15).timeout

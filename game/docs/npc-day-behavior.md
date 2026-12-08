@@ -21,3 +21,17 @@ actions for Day 3 after the ledger is found.
 
 Run `res://tests/arthur_day_dialogue_test.tscn` for the dialogue rules and manor
 interactions. In normal play, the watch is required to reach Day 2.
+
+## Freeform interview knowledge
+
+OpenAI Codex connected investigation progress to the shared dialogue service.
+Every question sends the current day and discovered evidence IDs to Django.
+The next question reflects any newly collected clue or day change. The same
+request works for Arthur, Clara, Eve, Benedict, and Victor. Django selects which
+of each suspect's existing story facts Claude can discuss, using the day and
+clue requirements in the [dialogue API contract](../../backend/docs/dialogue-api.md).
+
+Deploy the updated backend before releasing this Godot client. After loading a
+save, interviews use the restored evidence and a fresh dialogue session. See
+[NPC memory after loading](save-game.md#npc-memory-after-loading) for what players
+lose across Continue.

@@ -76,9 +76,28 @@ func _check_playtest(checks: Dictionary) -> void:
 	checks["Finishing the greeting restores player control"] = not dialogue.is_open() and player._controls_enabled
 	dialogue.close()
 
+	var first_body := ClaudeDialogue._request_body("butler", "What did you hear?")
+	var first_request: Dictionary = JSON.parse_string(first_body)
+	checks["The playtest request includes the original fields and Day 1 with no clues"] = (
+		first_request.game_session_id == ClaudeDialogue.get_playthrough_id()
+		and first_request.npc_id == "butler" and first_request.message == "What did you hear?"
+		and first_body.contains('"current_day":1,') and first_request.discovered_evidence_ids.is_empty()
+	)
+	EvidenceState.discover(CaseProgression.CLUES[0])
+	var clue_request: Dictionary = JSON.parse_string(ClaudeDialogue._request_body("butler", "What about the watch?"))
+	checks["The next question includes a clue collected on the same day"] = (
+		clue_request.current_day == 1 and clue_request.discovered_evidence_ids == ["blackwood_broken_pocket_watch"]
+	)
 	await _tap_key(KEY_N)
 	checks["The test shortcut advances the investigation to Day 2"] = CaseProgression.current_day() == 2
 	checks["The watch is recorded in the current investigation"] = EvidenceState.is_discovered(ArthurDayDialogue.POCKET_WATCH_ID)
+	var next_day_body := ClaudeDialogue._request_body("butler", "Anything else?")
+	var next_day_request: Dictionary = JSON.parse_string(next_day_body)
+	checks["The next question sends Day 2 as an integer and keeps all Day 1 clues"] = (
+		next_day_body.contains('"current_day":2,') and next_day_request.discovered_evidence_ids == [
+			"blackwood_broken_pocket_watch", "blackwood_bloodstained_letter_opener", "blackwood_medicine_vial",
+		]
+	)
 	await _check_signed_in_greeting(room, dialogue, checks)
 	GameAuth._token = ""
 	room.queue_free()
