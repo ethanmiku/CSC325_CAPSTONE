@@ -135,5 +135,33 @@ func _run() -> void:
     notices._process(60.0)
     check(notices.active_event.is_empty() and notices.pending.is_empty() and not notices.panel.visible, "Drained queue stays empty after reevaluation and more time")
     check(not history.has("confession") and not history.has("epilogue"), "No invented ending events")
+    check(not RoomTransition.is_busy() and not CaseProgression.can_show_conclusion(),
+        "A retired ledger notice cannot open the ending after evidence is cleared")
+    for clue in CaseProgression.CLUES:
+        if clue.evidence_id != &"blackwood_financial_ledger":
+            EvidenceState.discover(clue)
+    notices._process(0.0)
+    check(not RoomTransition.is_busy(), "Day 3 with seven clues cannot open the ending")
+    collect("financial_ledger")
+    check(CaseProgression.can_show_conclusion(), "Day 3 with the key and ledger unlocks the ending")
+    get_tree().paused = true
+    notices._process(0.0)
+    check(not RoomTransition.is_busy(), "An open menu postpones the ending")
+    get_tree().paused = false
+    var interactor: EvidenceInteractor = get_tree().current_scene.get_node("EvidenceDisplay").interactor
+    check(interactor.try_open_display(), "Dialogue or Clues can acquire the interaction lock")
+    notices._process(0.0)
+    check(not RoomTransition.is_busy(), "An open interaction postpones the ending")
+    interactor.dismiss()
+    var transitions: Array[String] = []
+    RoomTransition.transition_started.connect(func(path: String, _spawn: String): transitions.append(path))
+    notices._process(0.0)
+    if RoomTransition.is_busy():
+        notices._process(0.0)
+        await RoomTransition.transition_finished
+        notices._process(0.0)
+    check(transitions == [notices.CONCLUSION_SCENE], "The game starts the ending once")
+    check(get_tree().current_scene.scene_file_path == notices.CONCLUSION_SCENE,
+        "The production transition loads the ending scene")
     print("STORY EVENTS RESULT passes=%d failures=%d" % [passes, failures])
     get_tree().quit(1 if failures else 0)

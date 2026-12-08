@@ -7,6 +7,7 @@ const EVENTS := {
     "story_day_3": {"day": 3, "title": "Day 3 — The Truth", "text": "Continue the investigation. The remaining evidence may explain what happened."},
     "story_ledger_revelation": {"day": 3, "clue": &"blackwood_financial_ledger", "title": "The ledger's revelation", "text": "The ledger names Lazarus Appleton and records compensation to Eve, his mother."},
 }
+const CONCLUSION_SCENE := "res://maps/story_conclusion/story_conclusion.tscn"
 const DELAY_SECONDS := 0.25
 const FADE_IN_SECONDS := 1.2
 const NOTICE_SECONDS := 5.0
@@ -17,6 +18,7 @@ var remaining := 0.0
 var panel: PanelContainer
 var title_label: Label
 var message_label: Label
+var _conclusion_started := false
 
 
 func _ready() -> void:
@@ -41,6 +43,7 @@ func _bind() -> void:
 
 # New Game and Continue call this so the previous case's notices don't carry over.
 func clear_notices() -> void:
+    _conclusion_started = false
     pending.clear()
     active_event = ""
     remaining = 0.0
@@ -61,10 +64,7 @@ func _on_event(id: String, _day: int) -> void:
 
 
 func _clear_notices() -> void:
-    pending.clear()
-    active_event = ""
-    remaining = 0.0
-    panel.hide()
+    clear_notices()
 
 
 func _can_present() -> bool:
@@ -87,17 +87,22 @@ func _process(delta: float) -> void:
         remaining = DELAY_SECONDS + FADE_IN_SECONDS + NOTICE_SECONDS
         panel.modulate.a = 0.0
     panel.visible = not active_event.is_empty()
-    if panel.visible:
-        remaining -= delta
-        if remaining > NOTICE_SECONDS:
-            var fade_in := clampf((NOTICE_SECONDS + FADE_IN_SECONDS - remaining) / FADE_IN_SECONDS, 0.0, 1.0)
-            panel.modulate.a = smoothstep(0.0, 1.0, fade_in)
-        else:
-            var fade_out := clampf(-remaining / FADE_SECONDS, 0.0, 1.0)
-            panel.modulate.a = 1.0 - smoothstep(0.0, 1.0, fade_out)
-        if remaining <= -FADE_SECONDS:
-            active_event = ""
-            panel.hide()
+    if not panel.visible:
+        # Let queued story notices finish before leaving the playable room.
+        if not _conclusion_started and CaseProgression.can_show_conclusion():
+            _conclusion_started = true
+            RoomTransition.go_to(CONCLUSION_SCENE, "")
+        return
+    remaining -= delta
+    if remaining > NOTICE_SECONDS:
+        var fade_in := clampf((NOTICE_SECONDS + FADE_IN_SECONDS - remaining) / FADE_IN_SECONDS, 0.0, 1.0)
+        panel.modulate.a = smoothstep(0.0, 1.0, fade_in)
+    else:
+        var fade_out := clampf(-remaining / FADE_SECONDS, 0.0, 1.0)
+        panel.modulate.a = 1.0 - smoothstep(0.0, 1.0, fade_out)
+    if remaining <= -FADE_SECONDS:
+        active_event = ""
+        panel.hide()
 
 
 func _build_notice() -> void:
