@@ -50,7 +50,7 @@ func _transform(operation: String, encoded: String) -> String:
 		return Marshalls.raw_to_base64(iv + ciphertext)
 
 	var spec_class: Object = _java.wrap("javax.crypto.spec.GCMParameterSpec")
-	var spec: Object = spec_class.new(GCM_TAG_BITS, payload.slice(0, GCM_IV_BYTES))
+	var spec: Object = spec_class.GCMParameterSpec(GCM_TAG_BITS, payload.slice(0, GCM_IV_BYTES))
 	if spec == null:
 		return ""
 	cipher.init(cipher_class.DECRYPT_MODE, key, spec)
@@ -73,7 +73,9 @@ func _session_key(create_if_missing: bool) -> Object:
 		return key
 	var builder_class: Object = _java.wrap("android.security.keystore.KeyGenParameterSpec$Builder")
 	var properties: Object = _java.wrap("android.security.keystore.KeyProperties")
-	var builder: Object = builder_class.new(KEY_ALIAS, properties.PURPOSE_ENCRYPT | properties.PURPOSE_DECRYPT)
+	var builder: Object = builder_class.call(
+		"KeyGenParameterSpec$Builder", KEY_ALIAS, properties.PURPOSE_ENCRYPT | properties.PURPOSE_DECRYPT
+	)
 	if builder == null:
 		return null
 	if builder.setBlockModes(PackedStringArray(["GCM"])) == null:
