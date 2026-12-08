@@ -150,7 +150,20 @@ func _check_continue() -> void:
 	_check(continue_button.disabled, "Continue should be disabled while disconnected")
 
 	var token_response := {"access_token": "c".repeat(43), "expires_in_seconds": 3600, "account_id": account}
-	_check(GameAuth._receive_token(token_response), "the account token should be accepted")
+	if OS.has_feature("windows"):
+		var store := GameAuth.WindowsSessionStore.new("user://main-screen-session-%s.dat" % account)
+		GameAuth._session_store = store
+		store.save_session({
+			"access_token": token_response.access_token,
+			"account_id": account,
+			"backend_url": GameAuth.backend_url(),
+			"expires_unix_ms": GameAuth._unix_time_ms() + 3_600_000,
+		})
+		GameAuth._restore_session()
+		_check(GameAuth.account_id() == account, "restoring the session should restore the saved account")
+		_check(not screen.get_node("%NewGame").disabled, "restoring a session should enable New Game")
+	else:
+		_check(GameAuth._receive_token(token_response), "the account token should be accepted")
 	_check(not continue_button.disabled and is_equal_approx(continue_button.modulate.a, 1.0),
 		"Continue should light up for a connected account with a save")
 	continue_button.pressed.emit()
@@ -164,6 +177,7 @@ func _check_continue() -> void:
 	_check(ClaudeDialogue.get_playthrough_id() == "8c1a3b5e-2f4d-4a6b-9c8d-0e1f2a3b4c5d",
 		"Continue should restore the saved dialogue session")
 	GameAuth.disconnect_account()
+	GameAuth._session_store = null
 	GameAudio.end_investigation()
 	DirAccess.remove_absolute(path)
 	get_tree().unload_current_scene()
@@ -221,4 +235,10 @@ func _check_account_link(screen: Control, hint: Label) -> void:
 	_check(new_game.disabled and new_game.modulate.a < 1.0, "disconnecting should grey out New Game")
 	new_game.pressed.emit()
 	_check(not RoomTransition.is_busy() and get_tree().current_scene == screen, "New Game should do nothing while disconnected")
+	_check(GameAuth._receive_token(token_response), "the token should be accepted again")
+	_check(GameAuth._token_expires_unix_ms > GameAuth._unix_time_ms(), "approval should set a future absolute expiration")
+	GameAuth._token_expires_unix_ms = GameAuth._unix_time_ms() - 1
+	_check(GameAuth.access_token().is_empty(), "absolute expiration should reject the token even if the process timer has time left")
+	GameAuth._process(0.0)
+	_check(GameAuth._token_expires_unix_ms == 0, "expiry should clear the absolute expiration")
 	_check(GameAuth._receive_token(token_response), "the token should be available for the scene transition check")
