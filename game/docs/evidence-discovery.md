@@ -16,7 +16,8 @@ and description are available in **CLUES**.
 | `entities/player/player.gd` | Resolves the nearest collider in the player's facing direction through `InteractRay`. |
 | `entities/player/interactor.gd` and `.tscn` | Uses the existing interaction button to investigate the evidence the ray hits. |
 | `services/evidence_state/` | `EvidenceState` AutoLoad that retains discovered clue resources for the playthrough. |
-| `ui/evidence_display/` | Discovery notice and clue journal. |
+| `ui/evidence_display/` | Discovery notice. |
+| `ui/evidence_journal/` | Clue journal. |
 | `maps/evidence_demo/` | Playable demo using the production player and shared interaction button. |
 | `tests/evidence_discovery_test.gd` and `.tscn` | Headless discovery regression suite. |
 
@@ -39,8 +40,9 @@ and description are available in **CLUES**.
   `get_discovered() -> Array[EvidenceData]` returns the
   records in discovery order, including after the source room is freed.
   Treat those records as authored content.
-- `EvidenceState.reset()` clears the playthrough's discoveries. The data stays
-  in memory and is available to a future journal or NPC dialogue integration.
+- The clue journal reads discovered evidence from `EvidenceState`. NPC interview
+  requests send the discovered clue IDs to the backend so it can select facts
+  available to the player. `EvidenceState.reset()` clears the discoveries.
 
 ## Authoring objects
 
