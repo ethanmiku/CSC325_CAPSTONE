@@ -42,6 +42,8 @@ func _ready() -> void:
 	var far_eve: Control = ending.get_node("Artwork/Morning/FarEve")
 	var near_eve: Control = ending.get_node("Artwork/Morning/NearEve")
 	var end_card: Control = ending.get_node("EndCard")
+	var return_button: Button = end_card.get_node("Text/ReturnToMainMenu")
+	_check(not return_button.visible, "Return appears after the ending only")
 
 	while not next.is_visible_in_tree():
 		await get_tree().process_frame
@@ -100,6 +102,20 @@ func _ready() -> void:
 		"The final card shows the title and leaves both identities unresolved")
 	dialogue.advance()
 	_check(_finished == 1, "The ending completes once and stays on the title card")
+	_check(return_button.is_visible_in_tree() and return_button.has_focus(),
+		"The final card offers a focused Return to Main Menu button")
+	get_tree().current_scene = null
+	var return_key := InputEventAction.new()
+	return_key.action = &"ui_accept"
+	return_key.pressed = true
+	get_viewport().push_input(return_key)
+	return_key = return_key.duplicate()
+	return_key.pressed = false
+	get_viewport().push_input(return_key)
+	_check(RoomTransition.is_busy(), "Keyboard accept starts the return to the title")
+	if RoomTransition.is_busy():
+		await RoomTransition.transition_finished
+		_check(get_tree().current_scene.scene_file_path == ending.MAIN_MENU, "Return loads the main menu")
 	print("Story conclusion tests: %d failures" % _failures)
 	get_tree().quit(1 if _failures else 0)
 

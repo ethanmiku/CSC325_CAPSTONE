@@ -176,6 +176,15 @@ theme_override_font_sizes/font_size = 20
 text = "Which Eve was the real Eve?"
 horizontal_alignment = 1
 
+[node name="ReturnToMainMenu" type="Button" parent="EndCard/Text"]
+visible = false
+custom_minimum_size = Vector2(0, 48)
+layout_mode = 2
+size_flags_horizontal = 4
+theme_override_colors/font_color = Color(0.95, 0.78, 0.35, 1)
+theme_override_font_sizes/font_size = 20
+text = "Return to Main Menu"
+
 [node name="Growl" type="AudioStreamPlayer" parent="."]
 bus = &"SFX"
 

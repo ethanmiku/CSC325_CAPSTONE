@@ -4,6 +4,7 @@ signal ending_finished
 
 enum Chapter { TRUTH, MORNING, EPILOGUE, END_CARD }
 
+const MAIN_MENU := "res://ui/main_screen/main_screen_preview.tscn"
 const FADE_TIME := 0.4
 const CHAPTERS := [
 	[
@@ -34,6 +35,7 @@ const CHAPTERS := [
 @onready var _morning: Control = $Artwork/Morning
 @onready var _near_eve: Control = $Artwork/Morning/NearEve
 @onready var _end_card: Control = $EndCard
+@onready var _return_button: Button = $EndCard/Text/ReturnToMainMenu
 @onready var _black: ColorRect = $Black
 @onready var _growl: AudioStreamPlayer = $Growl
 @onready var _dialogue: DialogueBox = $DialogueBox
@@ -44,6 +46,7 @@ var _line := 0
 
 func _ready() -> void:
 	_dialogue.scripted_line_finished.connect(_advance_line)
+	_return_button.pressed.connect(_return_to_main_menu)
 	_show_line()
 
 
@@ -70,6 +73,8 @@ func _advance_line() -> void:
 				_artwork.hide()
 				_end_card.show()
 				await _fade(_end_card, 1.0)
+				_return_button.show()
+				_return_button.grab_focus()
 				ending_finished.emit()
 				return
 
@@ -79,6 +84,10 @@ func _advance_line() -> void:
 		elif _line == CHAPTERS[Chapter.EPILOGUE].size() - 1 and _growl.stream != null:
 			_growl.play()
 	_show_line()
+
+
+func _return_to_main_menu() -> void:
+	RoomTransition.go_to(MAIN_MENU, "")
 
 
 func _fade(target: CanvasItem, alpha: float) -> void:

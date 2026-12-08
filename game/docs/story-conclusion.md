@@ -27,4 +27,4 @@ regains control and the notice queue is empty.
 
 Integration author: Codex, at John Rosario Castro's request.
 
-The scene emits `ending_finished` once the final card is fully visible. A future progression or menu controller can connect to that signal if it needs to record completion or offer a return path. The standalone scene holds on the final card for review.
+The final card reveals a Return to Main Menu button after the fade. The button receives keyboard focus and supports tapping.
