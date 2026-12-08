@@ -15,7 +15,8 @@ func _ready() -> void:
 	var day_one := ArthurDayDialogue.greeting_for_day(1, false)
 	var checks := {
 		"Day 1 has an opening greeting": not day_one.is_empty(),
-		"Day 1 keeps its greeting after discovery": ArthurDayDialogue.greeting_for_day(1, true) == day_one,
+		"Day 1 does not reveal an undiscovered watch": not day_one.contains("pocket watch"),
+		"Day 1 acknowledges the watch after discovery": ArthurDayDialogue.greeting_for_day(1, true).contains("broken pocket watch"),
 		"Day 2 has a different greeting": ArthurDayDialogue.greeting_for_day(2, false) != day_one,
 		"Day 2 does not reveal an undiscovered watch": not ArthurDayDialogue.greeting_for_day(2, false).contains("pocket watch"),
 		"Day 2 acknowledges the watch after discovery": ArthurDayDialogue.greeting_for_day(2, true).contains("broken pocket watch"),
@@ -88,6 +89,12 @@ func _check_playtest(checks: Dictionary) -> void:
 	checks["The next question includes a clue collected on the same day"] = (
 		clue_request.current_day == 1 and clue_request.discovered_evidence_ids == ["blackwood_broken_pocket_watch"]
 	)
+	await _tap_key(KEY_ENTER)
+	await get_tree().process_frame
+	checks["Reopening Arthur's Day 1 greeting acknowledges the newly discovered watch"] = (
+		dialogue.is_open() and _reply_text(dialogue).contains("broken pocket watch")
+	)
+	dialogue.close()
 	await _tap_key(KEY_N)
 	checks["The test shortcut advances the investigation to Day 2"] = CaseProgression.current_day() == 2
 	checks["The watch is recorded in the current investigation"] = EvidenceState.is_discovered(ArthurDayDialogue.POCKET_WATCH_ID)

@@ -19,7 +19,7 @@ EVIDENCE_IDS = frozenset({
 # Each entry specifies the earliest day, required clue (if any), and approved fact.
 DISCLOSURES = {
     'butler': (
-        (2, POCKET_WATCH, "You heard the player found Edmund's broken pocket watch. Tell them to keep it safe."),
+        (1, POCKET_WATCH, "You heard the player found Edmund's broken pocket watch. Tell them to keep it safe."),
         (3, FINANCIAL_LEDGER, 'You remember what Mr. Blackwood did to the boy and regret staying silent.'),
     ),
     'clara_blackwood': (

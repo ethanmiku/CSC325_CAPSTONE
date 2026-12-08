@@ -139,7 +139,7 @@ class DialogueEndpointTests(SimpleTestCase):
     def test_claude_prompt_respects_all_five_suspects_disclosures(self, anthropic_client):
         generate = anthropic_client.return_value.__enter__.return_value.messages.create
         generate.return_value = SimpleNamespace(content=[SimpleNamespace(type='text', text='Good evening.')])
-        for npc_id, day_two_clue, day_two_fact, day_three_fact in (
+        for npc_id, first_clue, first_fact, day_three_fact in (
             ('butler', POCKET_WATCH, 'broken pocket watch', 'regret staying silent'),
             ('clara_blackwood', TORN_LETTER, 'Lazarus, a boy who lived', 'reading what he did to that boy'),
             ('eve_appleton', TORN_LETTER, "Lazarus's name makes you uneasy", 'Lazarus was your son'),
@@ -147,12 +147,14 @@ class DialogueEndpointTests(SimpleTestCase):
             ('victor_cain', TORN_LETTER, 'Lazarus was your childhood friend', 'Lazarus Appleton never came home'),
         ):
             cache.clear()
-            for day, ids, day_two_allowed, day_three_allowed in (
-                (1, [day_two_clue, FINANCIAL_LEDGER], False, False),
+            for day, ids, first_fact_allowed, day_three_allowed in (
+                (1, [], False, False),
+                (1, [first_clue], npc_id == 'butler', False),
                 (2, [], False, False),
-                (2, [day_two_clue, FINANCIAL_LEDGER], True, False),
-                (3, [day_two_clue], True, False),
-                (3, [day_two_clue, FINANCIAL_LEDGER], True, True),
+                (2, [first_clue], True, False),
+                (2, [first_clue, FINANCIAL_LEDGER], True, False),
+                (3, [first_clue], True, False),
+                (3, [first_clue, FINANCIAL_LEDGER], True, True),
             ):
                 with self.subTest(npc=npc_id, day=day, clues=ids), mock_profile_lookup():
                     response = self.client.post(self.url, {
@@ -160,7 +162,7 @@ class DialogueEndpointTests(SimpleTestCase):
                     }, format='json')
                     self.assertEqual(response.status_code, 200)
                     prompt = generate.call_args.kwargs['system']
-                    self.assertEqual(day_two_fact in prompt, day_two_allowed)
+                    self.assertEqual(first_fact in prompt, first_fact_allowed)
                     self.assertEqual(day_three_fact in prompt, day_three_allowed)
                     self.assertEqual('forest legend' in prompt, npc_id == 'benedict_saintclair' and day >= 2)
                     if npc_id == 'eve_appleton':
