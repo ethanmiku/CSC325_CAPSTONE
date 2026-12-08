@@ -68,9 +68,12 @@ func _session_key(create_if_missing: bool) -> Object:
 	keystore.load(null)
 	if _java.get_exception() != null:
 		return null
-	var key: Object = keystore.getKey(KEY_ALIAS, null)
-	if key != null or not create_if_missing or _java.get_exception() != null:
-		return key
+	# getKey takes a char array, which Godot's Java bridge cannot pass as null.
+	var entry: Object = keystore.getEntry(KEY_ALIAS, null)
+	if entry != null:
+		return entry.getSecretKey()
+	if not create_if_missing or _java.get_exception() != null:
+		return null
 	var builder_class: Object = _java.wrap("android.security.keystore.KeyGenParameterSpec$Builder")
 	var properties: Object = _java.wrap("android.security.keystore.KeyProperties")
 	var builder: Object = builder_class.call(
