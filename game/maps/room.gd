@@ -63,6 +63,10 @@ func _ready() -> void:
 	_place_clara()
 	_place_visiting_suspect()
 	_place_eve()
+	var location := preload("res://ui/current_location/current_location.gd").new()
+	location.name = "CurrentLocationDisplay"
+	location.room = self
+	add_child(location)
 	if get_meta("room_key", "") == "grand_study" and TutorialProgress.resume_study_lesson:
 		var lesson := preload("res://maps/first_clue_tutorial/first_clue_tutorial.gd").new()
 		lesson.name = "FirstClueTutorial"
