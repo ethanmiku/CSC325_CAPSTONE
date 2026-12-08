@@ -4,6 +4,9 @@ var failures := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	await get_tree().process_frame
+	var stories = DayProgression.get_node("StoryEvents")
+	stories.set_process(false)
+	stories.clear_notices()
 	get_tree().current_scene = null
 	for pair in [["main_hall", "Main Hall"], ["guest_room", "Guest Room"], ["clara_bedroom", "Clara's Bedroom"]]:
 		RoomTransition.go_to("res://maps/%s/%s.tscn" % [pair[0], pair[0]], "start")
@@ -56,6 +59,21 @@ func _ready() -> void:
 	badge._process(0.1)
 	check(badge.visible and is_equal_approx(badge._elapsed, before_dialogue + 0.1),
 		"The notice resumes from the same point when the conversation closes")
+	for viewport_size in [Vector2i(960, 540), Vector2i(390, 844)]:
+		get_tree().root.size = viewport_size
+		get_tree().root.content_scale_size = viewport_size
+		await get_tree().process_frame
+		badge._process(0.0)
+		var before_story: float = badge._elapsed
+		stories.panel.position = badge.panel.position + Vector2(0, badge.panel.size.y - 2)
+		stories.panel.show()
+		badge._process(5)
+		check(stories.panel.visible and not badge.visible and is_equal_approx(badge._elapsed, before_story),
+			"Overlapping story notice has priority and preserves room reading time at %s" % viewport_size)
+		stories.panel.hide()
+		badge._process(0.1)
+		check(badge.visible and is_equal_approx(badge._elapsed, before_story + 0.1),
+			"The room notice resumes after the story notice disappears")
 	get_tree().paused = true
 	var elapsed: float = badge._elapsed
 	badge._process(5)

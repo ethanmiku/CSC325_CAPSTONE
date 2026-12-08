@@ -16,4 +16,6 @@ Room names come from existing room_key metadata with readable capitalization and
 Run `res://tests/current_location_test.tscn` with **F6** to check transitions, room names, centering, pause behavior, and fade timing.
 
 
-The room notice loads Pixelify Sans from shared_assets/fonts/pixelifysans.ttf, which is byte-identical to the previous settings-menu copy. Its compact panel design, typography, position, and fade timing are unchanged. Authors: John Rosario Castro; Codex (AI-assisted shared-asset cleanup).
+Authors: John Rosario Castro and Codex.
+
+The banner uses the Settings theme font. If a story notice overlaps the room name, the room banner hides and resumes its remaining display time after the story notice clears.

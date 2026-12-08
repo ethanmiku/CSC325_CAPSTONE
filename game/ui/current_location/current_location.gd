@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Room-owned, one-shot entry notice. Reading time pauses behind gameplay overlays.
-const FONT = preload("res://shared_assets/fonts/pixelifysans.ttf")
+const SETTINGS_THEME = preload("res://ui/settings_menu/settings_theme.tres")
 const FADE_IN_SECONDS := 0.25
 const HOLD_SECONDS := 4.0
 const FADE_OUT_SECONDS := 0.6
@@ -29,7 +29,7 @@ func _ready() -> void:
 	add_child(panel)
 	room_label = Label.new()
 	room_label.name = "RoomName"
-	room_label.add_theme_font_override("font", FONT)
+	room_label.theme = SETTINGS_THEME
 	room_label.add_theme_font_size_override("font_size", 28)
 	room_label.add_theme_color_override("font_color", Color(1, 0.83, 0.42))
 	room_label.add_theme_color_override("font_outline_color", Color(0.1, 0.07, 0.06))
@@ -73,8 +73,14 @@ func _layout() -> void:
 	visible = not _finished and not get_tree().paused and not RoomTransition.is_busy()
 	if display != null and (display.journal.panel.visible or display.interactor.is_display_open):
 		hide()
-	var width := minf(FONT.get_string_size(room_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x + 36, maxf(1, viewport_size.x - 32))
+	var width := minf(room_label.get_theme_font("font").get_string_size(room_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x + 36, maxf(1, viewport_size.x - 32))
 	room_label.position = Vector2(18, 8)
 	room_label.size = Vector2(maxf(1, width - 36), 0)
 	panel.size = Vector2(width, room_label.size.y + 16)
 	panel.position = Vector2((viewport_size.x - width) * 0.5, y)
+
+	var story_panel: Control = DayProgression.get_node("StoryEvents").panel
+	if story_panel != null and story_panel.is_visible_in_tree():
+		var story_bounds := story_panel.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, story_panel.size)
+		if panel.get_global_rect().intersects(story_bounds):
+			hide()
