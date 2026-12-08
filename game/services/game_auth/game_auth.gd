@@ -1,5 +1,5 @@
 extends Node
-## Links a browser account to this game and keeps the bearer token in memory.
+## Links a browser account to this game and restores a protected session when supported.
 
 signal status_changed
 signal approval_ready
@@ -11,12 +11,17 @@ const CONFIG_PATH := "res://config/backend.json"
 const BASE_URL_ENV := "BLACKWOOD_BACKEND_URL"
 const APPROVAL_INSTRUCTIONS := "Enter this code in the browser."
 
+const SessionStore = preload("res://services/game_auth/session_store.gd")
+const WindowsSessionStore = preload("res://services/game_auth/windows_session_store.gd")
+const MAX_SESSION_MS := 12 * 60 * 60 * 1000
+
 enum RequestStage { IDLE, STARTING, POLLING }
 
 var confirmation_code := ""
 var status_message := "Not connected."
 
 var _base_url := ""
+var _session_store: SessionStore
 var _http: HTTPRequest
 var _stage := RequestStage.IDLE
 var _approval_path := ""
@@ -27,6 +32,7 @@ var _next_poll_ms := 0
 var _link_expires_ms := 0
 var _token := ""
 var _token_expires_ms := 0
+var _token_expires_unix_ms := 0
 # Kept through token expiry so local saving keeps working; cleared on disconnect.
 var _account_id := ""
 
@@ -39,6 +45,12 @@ func _ready() -> void:
 	_http.max_redirects = 0
 	_http.request_completed.connect(_request_completed)
 	add_child(_http)
+	if OS.has_feature("windows") and DisplayServer.get_name() != "headless":
+		_session_store = WindowsSessionStore.new("user://game-session.dat")
+	elif OS.has_feature("android"):
+		_session_store = preload("res://services/game_auth/android_session_store.gd").create_store()
+	if _session_store != null:
+		_restore_session()
 
 
 func backend_url() -> String:
@@ -65,7 +77,17 @@ func is_connecting() -> bool:
 
 
 func access_token() -> String:
-	return _token if Time.get_ticks_msec() < _token_expires_ms else ""
+	return _token if _token_is_current(Time.get_ticks_msec()) else ""
+
+
+func _token_is_current(now_ms: int) -> bool:
+	return now_ms < _token_expires_ms and (
+		_token_expires_unix_ms == 0 or _unix_time_ms() < _token_expires_unix_ms
+	)
+
+
+func _unix_time_ms() -> int:
+	return int(Time.get_unix_time_from_system() * 1000)
 
 
 ## The linked account's stable ID from the server, or "" when none is linked.
@@ -107,7 +129,7 @@ func reject_token(token: String) -> void:
 
 func _process(_delta: float) -> void:
 	var now := Time.get_ticks_msec()
-	if not _token.is_empty() and now >= _token_expires_ms:
+	if not _token.is_empty() and not _token_is_current(now):
 		_invalidate_token("Account connection expired. Connect again.")
 	if _poll_path.is_empty():
 		return
@@ -186,12 +208,45 @@ func _receive_token(data: Dictionary) -> bool:
 		return false
 	_clear_link()
 	_token = token
-	_token_expires_ms = Time.get_ticks_msec() + int(lifetime * 1000)
+	var lifetime_ms := int(lifetime * 1000)
+	_token_expires_ms = Time.get_ticks_msec() + lifetime_ms
+	_token_expires_unix_ms = _unix_time_ms() + lifetime_ms
 	# Older backends omit the ID; saving then stays blocked until they're updated.
 	var account: Variant = data.get("account_id")
 	_account_id = account if _is_account_id(account) else ""
+	if _session_store != null:
+		_session_store.save_session({
+			"access_token": _token,
+			"account_id": _account_id,
+			"backend_url": _base_url,
+			"expires_unix_ms": _token_expires_unix_ms,
+		})
 	_set_status("Account connected.")
 	return true
+
+
+
+func _restore_session() -> void:
+	var session := _session_store.load_session()
+	if session.is_empty():
+		return
+	var token: Variant = session.get("access_token")
+	var expiry: Variant = session.get("expires_unix_ms")
+	var now := _unix_time_ms()
+	if session.get("backend_url") != _base_url or not _is_game_credential(token) or not _is_positive_number(expiry):
+		_session_store.clear()
+		return
+	var remaining_ms := int(expiry) - now
+	if remaining_ms <= 0 or remaining_ms > MAX_SESSION_MS:
+		_session_store.clear()
+		return
+	var account: Variant = session.get("account_id")
+	_token = token
+	_account_id = account if _is_account_id(account) else ""
+	_token_expires_unix_ms = int(expiry)
+	_token_expires_ms = Time.get_ticks_msec() + remaining_ms
+	_set_status("Account connected.")
+
 
 
 func _is_local_path(path: Variant) -> bool:
@@ -230,8 +285,11 @@ func _end_link(message: String) -> void:
 
 
 func _invalidate_token(message: String) -> void:
+	if _session_store != null:
+		_session_store.clear()
 	_token = ""
 	_token_expires_ms = 0
+	_token_expires_unix_ms = 0
 	_set_status(message)
 
 
