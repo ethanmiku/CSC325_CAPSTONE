@@ -41,8 +41,10 @@ class AIRateLimited(APIException):
 
 # Redact the key from production error reports, including SDK stack frames.
 @sensitive_variables()
-def generate_reply(npc_id, message, history, *, api_key):
-    system = build_npc_prompt(get_npc(npc_id))
+def generate_reply(npc_id, message, history, *, api_key, current_day=1, discovered_evidence_ids=()):
+    system = build_npc_prompt(
+        get_npc(npc_id), current_day=current_day, discovered_evidence_ids=discovered_evidence_ids,
+    )
     return request_claude_reply(message, history, api_key=api_key, system=system, max_tokens=300)
 
 

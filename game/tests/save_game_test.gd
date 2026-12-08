@@ -148,6 +148,7 @@ func _ready() -> void:
 		and EvidenceState.discovered_count() == 0 and CaseProgression.current_day() == 1 and not music.playing
 		and get_tree().current_scene.scene_file_path == TITLE and ClaudeDialogue.get_playthrough_id() != uuid,
 		"A partial restore falls back to a fresh case without opening the room or starting audio")
+	var session_before_continue := ClaudeDialogue.get_playthrough_id()
 	var load_error := await SaveGame.load_saved_game()
 	_check(load_error.is_empty(), "Continue accepts the valid Day 1 slot")
 	if load_error.is_empty():
@@ -157,8 +158,11 @@ func _ready() -> void:
 		_check(restored.scene_file_path == UPSTAIRS and player.global_position.is_equal_approx(marker.global_position),
 			"Continue enters the saved room at its default marker")
 		_check(CaseProgression.current_day() == 1 and EvidenceState.get_discovered() == [WATCH, OPENER]
-			and ClaudeDialogue.get_playthrough_id() == uuid and SaveGame.save_block_reason().is_empty(),
-			"Continue restores all clues in order, UUID, and investigation checkpoint")
+			and SaveGame.save_block_reason().is_empty(),
+			"Continue restores all clues in order and the investigation checkpoint")
+		_check(ClaudeDialogue.get_playthrough_id() != uuid
+			and ClaudeDialogue.get_playthrough_id() != session_before_continue,
+			"Continue creates a fresh dialogue session")
 		GameAudio.update_footsteps(GameAudio.STEP_DISTANCE)
 		_check(footsteps.playing, "Continue enables gameplay footsteps")
 
@@ -177,9 +181,8 @@ func _ready() -> void:
 	DayProgression.show_alert("Old alert")
 	_check(CaseProgression.current_day() == 1 and SaveGame.has_save()
 		and (await SaveGame.load_saved_game()).is_empty() and CaseProgression.current_day() == 2
-		and EvidenceState.get_discovered() == [WATCH, OPENER, VIAL, FABRIC, FOOTPRINTS, LETTER]
-		and ClaudeDialogue.get_playthrough_id() == uuid,
-		"Cold Day 2 Continue restores the day, all six clues in order, and the UUID")
+		and EvidenceState.get_discovered() == [WATCH, OPENER, VIAL, FABRIC, FOOTPRINTS, LETTER],
+		"Cold Day 2 Continue restores the day and all six clues in order")
 	_check(not "story_day_1" in story_events.pending and not DayProgression.state.event_history().has("story_day_1")
 		and "story_day_2" in story_events.pending and not DayProgression.alert_panel.visible,
 		"Day 2 Continue drops old notices and only queues the current day's")
@@ -199,12 +202,27 @@ func _ready() -> void:
 		and CaseProgression.current_day() == 3
 		and EvidenceState.get_discovered() == [WATCH, OPENER, VIAL, FABRIC, FOOTPRINTS, LETTER, KEY, LEDGER],
 		"Cold Day 3 Continue restores the ordered prerequisites and ledger")
+	var day_three_session := ClaudeDialogue.get_playthrough_id()
 	_check(SaveGame.reset_for_new_game() == OK and CaseProgression.current_day() == 1
-		and EvidenceState.discovered_count() == 0 and ClaudeDialogue.get_playthrough_id() != uuid
+		and EvidenceState.discovered_count() == 0 and ClaudeDialogue.get_playthrough_id() != day_three_session
 		and DayProgression.state.event_history().keys() == ["story_day_1"]
 		and story_events.pending == ["story_day_1"] and SaveGame.has_save()
 		and not SaveGame.save_block_reason().is_empty(),
 		"New Game from Day 3 resets the case and notices, rotates the UUID, and keeps the slot")
+	# The old slot uses the same UUID as the later interviews it must leave behind.
+	snapshot.playthrough_id = day_three_session
+	_write(path, JSON.stringify(snapshot))
+	await _enter(TITLE)
+	_check((await SaveGame.load_saved_game()).is_empty() and CaseProgression.current_day() == 1
+		and EvidenceState.get_discovered() == [WATCH, OPENER]
+		and ClaudeDialogue.get_playthrough_id() != day_three_session,
+		"Continuing an earlier save leaves later clues and interview history behind")
+	var request: Dictionary = JSON.parse_string(ClaudeDialogue._request_body("eve_appleton", "What do you remember?"))
+	_check(request.current_day == 1
+		and request.discovered_evidence_ids == [String(WATCH.evidence_id), String(OPENER.evidence_id)]
+		and request.game_session_id == ClaudeDialogue.get_playthrough_id()
+		and request.game_session_id != day_three_session,
+		"An interview after Continue sends only the restored progress and the fresh session")
 	GameAudio.end_investigation()
 	DirAccess.remove_absolute(path)
 	await get_tree().create_timer(0.15).timeout

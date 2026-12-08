@@ -78,6 +78,9 @@ class DialogueMessageView(DialogueAPIView):
         }
         api_key = load_account_api_key(scope['user_id'])
         history = get_history_messages(**scope)
-        reply = generate_reply(data['npc_id'], data['message'], history, api_key=api_key)
+        reply = generate_reply(
+            data['npc_id'], data['message'], history, api_key=api_key,
+            current_day=data['current_day'], discovered_evidence_ids=data['discovered_evidence_ids'],
+        )
         save_exchange(**scope, player_message=data['message'], npc_reply=reply)
         return Response({'npc_id': data['npc_id'], 'reply': reply})

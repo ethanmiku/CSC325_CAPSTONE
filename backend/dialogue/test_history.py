@@ -111,7 +111,10 @@ class MongoDBConversationHistoryTests(TransactionTestCase):
                 {'role': 'user', 'content': exchange.player_message},
                 {'role': 'assistant', 'content': exchange.npc_reply},
             ])
-        generate_reply.assert_called_once_with('butler', 'Were you alone?', expected, api_key='player-key')
+        generate_reply.assert_called_once_with(
+            'butler', 'Were you alone?', expected, api_key='player-key',
+            current_day=1, discovered_evidence_ids=[],
+        )
         latest, = self.history(limit=1)
         self.assertEqual(latest.player_message, 'Were you alone?')
         self.assertEqual(latest.npc_reply, response.json()['reply'])

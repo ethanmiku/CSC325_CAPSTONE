@@ -32,7 +32,7 @@ func start_new_game() -> void:
 
 ## Replaces the running case with a saved one. Returns false if a clue can't be restored;
 ## the caller then starts a new game so no partial case is left behind.
-func restore_case(day: int, evidence: Array[EvidenceData], playthrough_id: String) -> bool:
+func restore_case(day: int, evidence: Array[EvidenceData]) -> bool:
 	_clear_notices()
 	# Day first, so later days' clues are available when they are rediscovered.
 	DayProgression.state.restore_day(day)
@@ -42,7 +42,8 @@ func restore_case(day: int, evidence: Array[EvidenceData], playthrough_id: Strin
 			return false
 	if EvidenceState.get_discovered() != evidence:
 		return false
-	ClaudeDialogue.restore_playthrough_id(playthrough_id)
+	# The saved snapshot can predate interviews in its old dialogue session.
+	ClaudeDialogue.start_new_session()
 	# Fires today's events, so the current day's notices show once as a recap.
 	DayProgression.state.evaluate_events()
 	return true
