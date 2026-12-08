@@ -214,7 +214,7 @@ It needs `cryptography` (pinned in `requirements.txt`; its dependency `cffi` was
 | `EMAIL_USE_TLS` | `True` | STARTTLS on the connection |
 | `DEFAULT_FROM_EMAIL` | `Blackwood Manor <noreply@localhost>` | The sender address |
 
-These, and `API_KEY_ENCRYPTION_KEY` above, should also be listed in `backend/.env.example`, which these changes didn't edit. `config/settings_ci.py` forces `EMAIL_HOST` to empty so a local `.env` can't make tests send real mail; Django's test runner also swaps in its in-memory backend (`django.core.mail.outbox`).
+The [environment template](../.env.example) lists these email settings and `API_KEY_ENCRYPTION_KEY`. `config/settings_ci.py` sets `EMAIL_HOST` to empty to disable SMTP during tests. Django's test runner uses the in-memory email backend (`django.core.mail.outbox`).
 
 ## Passwords and rate limiting
 

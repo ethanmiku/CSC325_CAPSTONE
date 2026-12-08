@@ -193,7 +193,7 @@ scores, live evaluation, and reports, see the
 
 - Ethan Mikucki
 - Jeffery Jean
-- Fred Zhang
+- Fred Zheng
 - Sean Wallace
 - Angel Mendez Reyes
 - John Rosario Castro

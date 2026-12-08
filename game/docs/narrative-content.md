@@ -91,15 +91,15 @@ Arlen discovers the brass key and financial ledger. Disclose Lazarus's full iden
 
 The source defaults in `backend/dialogue/management/commands/seed_npc_profiles.py` use the existing NPC profile fields for Day 1 personalities, backgrounds, and testimony. Each whereabouts statement is the suspect's own account. Corroboration remains **TBD**.
 
-| Suspect | Profile ID | Status |
-| --- | --- | --- |
-| Arthur Graves | `butler` | Existing ID |
-| Clara Blackwood | `clara_blackwood` | Existing ID |
-| Benedict Saintclair | `benedict_saintclair` | Provisional, pending Angel's confirmation |
-| Eve Appleton | `eve_appleton` | Provisional, pending Angel's confirmation |
-| Victor Cain | `victor_cain` | Provisional, pending Angel's confirmation |
+| Suspect | Profile ID |
+| --- | --- |
+| Arthur Graves | `butler` |
+| Clara Blackwood | `clara_blackwood` |
+| Benedict Saintclair | `benedict_saintclair` |
+| Eve Appleton | `eve_appleton` |
+| Victor Cain | `victor_cain` |
 
-Production interviews depend on Angel's confirmation of the new IDs and the manor's NPC-to-profile bindings. The seed command creates missing records and leaves existing Arthur and Clara records as they are. Applying the revised defaults to existing records needs a separate rollout. Later testimony depends on verified day and evidence state and dialogue context selection. Eve's confession is reserved for the final revelation.
+The Godot NPC scenes use these IDs to request interviews. The seed command creates missing profiles and preserves existing ones. Use `seed_npc_profiles --update` to refresh Arthur and Clara's Day 1 facts. The backend selects later testimony using the current day and discovered clues supplied by the client. Eve's confession is reserved for the final revelation. See the [dialogue API contract](../../backend/docs/dialogue-api.md).
 
 ### Eight physical clues
 
