@@ -2,9 +2,9 @@
 
 Authors: John Rosario Castro; Codex (AI-assisted implementation).
 
-A gold pixel-text notice appears near the top center whenever a gameplay room loads. It matches the New Clue Found notice's Pixelify Sans font, gold text, and dark outline, inside a dark mahogany background with a thin gold border matching the Clues button, without a LOCATION caption. The whole panel fades together. It fades in for 0.25 seconds, holds for four seconds, and fades out for 0.6 seconds. The room owns the notice, so it clears on departure and reappears for the destination (including revisits).
+A room-name card appears near the top center whenever a gameplay room loads. Codex matched it to the day banners with the shared story serif, ivory lettering, a mahogany panel, and a thin brass border. Linear filtering keeps the lettering clear at different viewport sizes. The card fades in for 0.25 seconds, holds for four seconds, and fades out for 0.6 seconds. The room owns the notice, so it clears on departure and reappears for the destination, including revisits.
 
-Room names come from existing room_key metadata with readable capitalization and possessive names for Clara and Edmund. The notice is placed below Settings and Clues, fits narrow viewports, ignores input, and pauses its reading time during room fades, Settings, Clues, or NPC dialogue. Expired notices stay hidden until entering another room. Generated scenes, movement, and progression rules are unchanged.
+Room names come from `room_key` metadata with readable capitalization and possessive names for Clara and Edmund. The notice sits below Settings and Clues, fits narrow viewports, and ignores input. Its timer pauses behind room fades, Settings, Clues, NPC dialogue, and overlapping story notices. Expired notices stay hidden until the player enters another room.
 
 ## Verify in Godot
 
@@ -14,8 +14,3 @@ Room names come from existing room_key metadata with readable capitalization and
 4. To check the normal route after integrating with current main, press **F5**, connect an account, and select **New Game**. Finish the intro and walk into another room. If you have a compatible save, you can also use **Continue** and check the notice in the restored room.
 
 Run `res://tests/current_location_test.tscn` with **F6** to check transitions, room names, centering, pause behavior, and fade timing.
-
-
-Authors: John Rosario Castro and Codex.
-
-The banner uses the Settings theme font. If a story notice overlaps the room name, the room banner hides and resumes its remaining display time after the story notice clears.

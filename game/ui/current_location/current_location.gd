@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## Room-owned, one-shot entry notice. Reading time pauses behind gameplay overlays.
-const SETTINGS_THEME = preload("res://ui/settings_menu/settings_theme.tres")
+const STORY_THEME = preload("res://ui/story_controls.tres")
 const FADE_IN_SECONDS := 0.25
 const HOLD_SECONDS := 4.0
 const FADE_OUT_SECONDS := 0.6
@@ -18,22 +18,20 @@ func _ready() -> void:
 	layer = 9
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	panel = Panel.new()
+	panel.theme = STORY_THEME
+	panel.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.117647, 0.090196, 0.101961, 0.96)
-	style.border_color = Color(0.941176, 0.780392, 0.368627, 1)
+	style.bg_color = Color("#302020ee")
+	style.border_color = Color("#d5af69")
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(2)
+	style.set_corner_radius_all(3)
 	panel.add_theme_stylebox_override("panel", style)
 	panel.name = "RoomEntryNotice"
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(panel)
 	room_label = Label.new()
 	room_label.name = "RoomName"
-	room_label.theme = SETTINGS_THEME
 	room_label.add_theme_font_size_override("font_size", 28)
-	room_label.add_theme_color_override("font_color", Color(1, 0.83, 0.42))
-	room_label.add_theme_color_override("font_outline_color", Color(0.1, 0.07, 0.06))
-	room_label.add_theme_constant_override("outline_size", 3)
 	room_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	room_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	room_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -73,7 +71,10 @@ func _layout() -> void:
 	visible = not _finished and not get_tree().paused and not RoomTransition.is_busy()
 	if display != null and (display.journal.panel.visible or display.interactor.is_display_open):
 		hide()
-	var width := minf(room_label.get_theme_font("font").get_string_size(room_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x + 36, maxf(1, viewport_size.x - 32))
+	var font := room_label.get_theme_font("font")
+	var font_size := room_label.get_theme_font_size("font_size")
+	var text_width := font.get_string_size(room_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var width := minf(text_width + 36, maxf(1, viewport_size.x - 32))
 	room_label.position = Vector2(18, 8)
 	room_label.size = Vector2(maxf(1, width - 36), 0)
 	panel.size = Vector2(width, room_label.size.y + 16)

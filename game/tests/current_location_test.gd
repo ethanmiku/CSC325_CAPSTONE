@@ -23,6 +23,10 @@ func _ready() -> void:
 		await get_tree().process_frame
 	var room := get_tree().current_scene
 	var badge = room.get_node("CurrentLocationDisplay")
+	check(badge.room_label.get_theme_font("font") == preload("res://ui/story_serif.tres"),
+		"Room names use the day banners' serif font")
+	check(badge.room_label.get_theme_color("font_color").is_equal_approx(Color("#ffebc6")),
+		"Room names use the day banners' ivory text")
 	var button: Control = room.get_node("SettingsOverlay/SettingsButton")
 	var button_bounds: Rect2 = button.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, button.size)
 	check(not badge.panel.get_global_rect().intersects(button_bounds), "Narrow badge avoids Settings")
